@@ -101,6 +101,34 @@ def test_erase_items_with_extension(ds):
     assert ds.get_index() == {}
 
 
+def test_erase_all(ds):
+    all_parameters = [{'datatype': 'bos', 'dataset': 'ds', 'acquisition': 'acq'},
+                      {'datatype': 'bos', 'dataset': 'ds', 'acquisition': 'acq2'},
+                      {'datatype': 'borders', 'dataset': 'other', 'acquisition': 'acq', 'threshold': 3}]
+    for i, parameters in enumerate(all_parameters):
+        ds.save_data(np.arange(i + 2), parameters)
+    # a file of the save directory that is not saved data
+    not_indexed = os.path.join(ds.save_directory, 'notes.txt')
+    with open(not_indexed, 'w') as file:
+        file.write('not saved data')
+    assert len(ds.get_index()) == 3
+
+    ds.erase_all()
+
+    assert ds.get_index() == {}
+    for parameters in all_parameters:
+        assert ds.fetch_saved_data(parameters) is None
+    # only the index and the file that is not saved data are left
+    assert sorted(os.listdir(ds.save_directory)) == sorted([os.path.basename(ds.index_path), 'notes.txt'])
+
+    # data can be saved again, and erasing nothing works
+    ds.save_data(np.arange(4), all_parameters[0])
+    np.testing.assert_array_equal(ds.fetch_saved_data(all_parameters[0]), np.arange(4))
+    ds.erase_all()
+    ds.erase_all()
+    assert ds.get_index() == {}
+
+
 class Unsaveable:
     """Data that np.savez cannot save: converting it to an array fails."""
     def __array__(self, *args, **kwargs):

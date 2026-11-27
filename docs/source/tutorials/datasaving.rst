@@ -32,10 +32,12 @@ Where the data is
 -----------------
 
 The data is saved in the ``.datacache`` folder of the current folder (``datasaving.save_directory``), as ``.npz``
-files, with an index of their parameters. ``erase_items`` erases the saved data matching some parameters:
+files, with an index of their parameters. ``erase_items`` erases the saved data matching some parameters, and
+``erase_all`` all the saved data:
 
 .. code-block:: python
 
     datasaving.erase_items({'datatype': 'mydata', 'factor': 3})
+    datasaving.erase_all()
 
 See the :doc:`API reference <../api/datasaving>` for all the functions.

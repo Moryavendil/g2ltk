@@ -428,14 +428,23 @@ def erase_datatype(datatype: Optional[str] = None):
 
 def erase_all() -> None:
     """
-    Erase all cached data.
+    Erase all the saved data: every file of the index, and their entries in the index.
 
-    .. warning::
-        Not implemented.  Raises ``NotImplementedError``.
+    The save directory and the (now empty) index are kept, as well as the files of the save directory that are not
+    in the index. To delete the whole save directory, see `nuke_all`.
+
+    Returns
+    -------
+    None
     """
-    # SANITY: the original silently logged an error; raising is safer so
-    # callers aren't left thinking the operation succeeded.
-    raise NotImplementedError('erase_all() is not yet implemented')
+    index = get_index()  # only the entries whose file exists (see clean_index)
+    customlog.log_info(f'erase_all: erasing the {len(index)} saved data file(s) of "{save_directory}"')
+    for item in index:
+        file_path = os.path.join(save_directory, item)
+        if os.path.isfile(file_path):
+            os.remove(file_path)
+            customlog.log_trace(f'erase_all: deleted file "{file_path}"')
+    set_index({})
 
 
 def nuke_all() -> None:
