@@ -1,5 +1,5 @@
 """
-Tests for the saved-data index of g2ltk.datasaving and g2ltk.rivulets.datasaving:
+Tests for the saved-data index of g2ltk.datasaving:
 data is always saved and looked up under the acquisition name without its video extension.
 """
 import os
@@ -9,9 +9,8 @@ import pytest
 
 from g2ltk import customlog
 from g2ltk import datasaving
-from g2ltk.rivulets import datasaving as rivulets_datasaving
 
-MODULES = [datasaving, rivulets_datasaving]
+MODULES = [datasaving]
 
 
 @pytest.fixture(autouse=True)
@@ -20,7 +19,7 @@ def quiet_logs():
         yield
 
 
-@pytest.fixture(params=MODULES, ids=['datasaving', 'rivulets.datasaving'])
+@pytest.fixture(params=MODULES, ids=['datasaving'])
 def ds(request, tmp_path, monkeypatch):
     """The datasaving module, saving into a temporary directory"""
     module = request.param

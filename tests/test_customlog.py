@@ -7,7 +7,7 @@ import pytest
 
 from g2ltk import customlog
 
-SUBPACKAGES = ['g2ltk', 'g2ltk.videoreading', 'g2ltk.fourier', 'g2ltk.plotting', 'g2ltk.rivulets']
+SUBPACKAGES = ['g2ltk', 'g2ltk.videoreading', 'g2ltk.fourier', 'g2ltk.plotting']
 
 
 @pytest.fixture(autouse=True)

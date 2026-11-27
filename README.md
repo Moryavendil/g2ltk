@@ -16,7 +16,6 @@ This is still being built.
 |---|---|
 | `g2ltk.plotting` | `pip install "g2ltk[plot]"` |
 | `g2ltk.videoreading` | `pip install "g2ltk[video]"` |
-| `g2ltk.rivulets` | `pip install "g2ltk[full]"` (it uses both plotting and video reading) |
 
 * Package on [PyPI](https://pypi.org/project/g2ltk/)
 * Source code on  [GitHub](https://github.com/Moryavendil/g2ltk)
