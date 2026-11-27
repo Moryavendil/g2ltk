@@ -13,6 +13,9 @@ out/
 __pycache__/
 dist/
 
+# documentation built by sphinx (make html in docs/)
+docs/build/
+
 # temporary files
 deleteme_*
 tmp_*
