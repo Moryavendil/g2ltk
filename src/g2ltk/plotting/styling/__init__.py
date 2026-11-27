@@ -96,26 +96,21 @@ def figsize(w:Optional[Union[float, int, str]], h:Optional[Union[float, int, str
     """Returns the size (width, height) of a figure in inches, from a width of the style or in mm."""
     default_width = 'simple'
     width_in = figw[default_width]
+    if unit not in ('mm', 'in'):
+        raise ValueError(f"Unrecognized unit for figsize {unit!r}: use 'mm' or 'in'.")
     if isinstance(w, str):
         width_in = figw.get(w, None)
         if width_in is None:
-            customlog.log_error(f'Unrecognized figsize: {w}. Using {default_width}.')
-            width_in = figw[default_width]
-    elif unit == 'mm':
+            raise ValueError(f'Unrecognized figure width {w!r}: use a number, or one of {list(figw)}.')
+    elif unit == 'mm' and w is not None:
         width_in = float(w)*in_per_mm
-    elif unit == 'in':
+    elif unit == 'in' and w is not None:
         width_in = float(w)
-    elif w is not None:
-        customlog.log_error('Unrecognized unit for figsize: {unit}'.format(unit=unit))
 
     height_in = width_in / 1.618
     if h is None:
         if ratio is not None:
-            try:
-                ratio = float(ratio)
-            except (TypeError, ValueError):
-                customlog.log_error('This is not a ratio: {ratio}. Taking None instead.'.format(ratio=ratio))
-                ratio = None
+            ratio = float(ratio)  # raises if it is not a number
         if ratio is None:
             ratio = 1.618
         height_in = width_in / ratio # by default
@@ -123,13 +118,11 @@ def figsize(w:Optional[Union[float, int, str]], h:Optional[Union[float, int, str
         if isinstance(h, str):
             height_in = figw.get(h, None)
             if height_in is None:
-                customlog.log_error('Unrecognized figsize: {h}'.format(h=h))
+                raise ValueError(f'Unrecognized figure height {h!r}: use a number, or one of {list(figw)}.')
         elif unit == 'mm':
             height_in = float(h)*in_per_mm
-        elif unit == 'in':
-            height_in = float(h)
         else:
-            customlog.log_error('Unrecognized unit for figsize: {unit}'.format(unit=unit))
+            height_in = float(h)
 
     return (width_in, height_in)
 

@@ -18,8 +18,28 @@ __dataworkbook_acquisition_column_name_default__ = 'acquisition'
 
 possible_acquisition_column_name = ['title', 'acquisition_title']
 
-def generate_dataworkbook_path(dataset:str, root_path:Optional[str] = None) -> Optional[str]:
-    """Returns the path of the workbook (xlsx or ods) of a dataset, or None."""
+def generate_dataworkbook_path(dataset:str, root_path:Optional[str] = None) -> str:
+    """
+    Returns the path of the workbook (xlsx or ods) of a dataset.
+
+    It is the file named dataworkbook.xlsx (or dataworkbook.ods), else the only xlsx or ods file of the dataset.
+
+    Parameters
+    ----------
+    dataset : str
+    root_path : str, optional
+
+    Returns
+    -------
+    str
+
+    Raises
+    ------
+    FileNotFoundError
+        If the dataset has no workbook.
+    ValueError
+        If the dataset has several workbooks, none named dataworkbook.
+    """
     dataset_path = generate_dataset_path(dataset, root_path=root_path)
 
     ext = '.xlsx'
@@ -46,19 +66,16 @@ def generate_dataworkbook_path(dataset:str, root_path:Optional[str] = None) -> O
         datasheet_name = ods_spreadsheets[0] + '.ods'
         customlog.log_warning(f'Name of datasheet is "{datasheet_name}", consider changing to "{__dataworkbook_name_default__ + ".xlsx"}" for consistency')
     elif len(xlsx_spreadsheets) == 0 and len(ods_spreadsheets) == 0:
-        customlog.log_warning(f'No datasheet in dataset {dataset}.')
+        raise FileNotFoundError(f'No workbook (xlsx or ods file) in the dataset {dataset} ({dataset_path}).')
     else:
-        customlog.log_warning(f'To many datasheet in dataset {dataset}: {xlsx_spreadsheets+ods_spreadsheets}.')
-    if datasheet_name is None:
-        return None
+        raise ValueError(f'Too many workbooks in the dataset {dataset}: {xlsx_spreadsheets + ods_spreadsheets}. '
+                         f'Name the one to use "{__dataworkbook_name_default__}.xlsx".')
     datasheet_path = os.path.join(dataset_path, datasheet_name)
     return datasheet_path
 
-def obtain_metainfo(dataset:str, root_path:Optional[str] = None) -> Optional[Any]:
+def obtain_metainfo(dataset:str, root_path:Optional[str] = None) -> pd.DataFrame:
     """Reads the sheet describing the acquisitions in the workbook of a dataset."""
     datasheet_path = generate_dataworkbook_path(dataset, root_path=root_path)
-    if datasheet_path is None:
-        return None
 
     datasheet_file = pd.ExcelFile(datasheet_path)
     global __dataworkbook_metasheet_name_default__
@@ -71,11 +88,9 @@ def obtain_metainfo(dataset:str, root_path:Optional[str] = None) -> Optional[Any
     metainfo = pd.read_excel(datasheet_file, sheet_name=metasheet_name, skiprows=2)
     return metainfo
 
-def obtain_acquisition_titles(dataset:str, root_path:Optional[str] = None) -> Optional[np.ndarray]:
+def obtain_acquisition_titles(dataset:str, root_path:Optional[str] = None) -> np.ndarray:
     """Returns the names of the acquisitions listed in the workbook of a dataset."""
     metainfo = obtain_metainfo(dataset, root_path=root_path)
-    if metainfo is None:
-        return None
 
     meaningful_keys = [key for key in metainfo.keys() if 'unnamed' not in key.lower()]
 
@@ -87,8 +102,8 @@ def obtain_acquisition_titles(dataset:str, root_path:Optional[str] = None) -> Op
                 customlog.log_warning(f"Name of the acquisition_title column is '{acquisition_title_key}', consider changing to '{__dataworkbook_acquisition_column_name_default__}' for consistency.")
                 break
         if acquisition_title_key not in possible_acquisition_column_name:
-            customlog.log_error(f"Did not find the column corresponding to '{__dataworkbook_acquisition_column_name_default__}' in the datasheet")
-            return None
+            raise KeyError(f"The metainfo sheet of the dataset {dataset} has no column "
+                           f"'{__dataworkbook_acquisition_column_name_default__}' (nor {possible_acquisition_column_name})")
     valid = metainfo[acquisition_title_key].astype(str) != 'nan'
 
     acquisition_titles:np.ndarray = metainfo[acquisition_title_key][valid].to_numpy()
@@ -107,12 +122,9 @@ def obtain_acquisition_titles(dataset:str, root_path:Optional[str] = None) -> Op
     return acquisition_titles
 
 def load_or_create_worksheet(dataset:str, sheet_name:str, columns:Optional[List[str]]=None,
-                             root_path:Optional[str] = None) -> Optional[pd.DataFrame]:
+                             root_path:Optional[str] = None) -> pd.DataFrame:
     """Returns a sheet of the workbook of a dataset, created with the given columns if needed."""
     workbook_path = generate_dataworkbook_path(dataset, root_path=root_path)
-    if workbook_path is None:
-        customlog.log_error(f'Did not found datasheet for dataset {dataset}.')
-        return None
 
     datasheet_file = pd.ExcelFile(workbook_path)
     if sheet_name in datasheet_file.sheet_names:
@@ -158,9 +170,6 @@ def load_or_create_worksheet(dataset:str, sheet_name:str, columns:Optional[List[
 def overwrite_datasheet(dataset:str, datasheet:pd.DataFrame, sheet_name:str, root_path:Optional[str] = None):
     """Writes a DataFrame in a sheet of the workbook of a dataset, replacing it."""
     workbook_path = generate_dataworkbook_path(dataset, root_path=root_path)
-    if workbook_path is None:
-        customlog.log_error(f'Did not found datasheet for dataset {dataset}.')
-        return None
 
     with pd.ExcelWriter(workbook_path, engine='openpyxl', mode='a', if_sheet_exists='replace') as writer:
         datasheet.to_excel(writer, sheet_name=sheet_name, index=False)

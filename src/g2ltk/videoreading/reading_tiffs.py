@@ -157,7 +157,7 @@ def _read_tiff_frames(acquisition_path: str, framenumbers: np.ndarray, dtype) ->
 
     return frames
 
-def get_frames_t16(acquisition_path:str, framenumbers:np.ndarray) -> Optional[np.ndarray]:
+def get_frames_t16(acquisition_path:str, framenumbers:np.ndarray) -> np.ndarray:
     """Reads frames of a t16 video, degraded to 8 bits."""
     frames = _read_tiff_frames(acquisition_path, framenumbers, np.uint16)
 
@@ -166,15 +166,15 @@ def get_frames_t16(acquisition_path:str, framenumbers:np.ndarray) -> Optional[np
 
     return frames
 
-def get_frames_t16_conservequality(acquisition_path:str, framenumbers:np.ndarray) -> Optional[np.ndarray]:
+def get_frames_t16_conservequality(acquisition_path:str, framenumbers:np.ndarray) -> np.ndarray:
     """Reads frames of a t16 video, in 16 bits."""
     return _read_tiff_frames(acquisition_path, framenumbers, np.uint16)
 
-def get_frames_t8(acquisition_path:str, framenumbers:np.ndarray) -> Optional[np.ndarray]:
+def get_frames_t8(acquisition_path:str, framenumbers:np.ndarray) -> np.ndarray:
     """Reads frames of a t8 video."""
     return _read_tiff_frames(acquisition_path, framenumbers, np.uint8)
 
-def get_acquisition_frequency_t16(acquisition_path: str, unit = None) -> float:
+def get_acquisition_frequency_t16(acquisition_path: str) -> float:
     """Returns the acquisition frequency of a t16 video (known for a few acquisitions, else 1)."""
     if '20230309_chronos_b' in acquisition_path:
         if 'f30tiff' in acquisition_path:
@@ -228,17 +228,17 @@ def get_acquisition_frequency_t16(acquisition_path: str, unit = None) -> float:
             return 3000
         if 'f400breakuptiff' in acquisition_path:
             return 3000
-    customlog.log_warning(f'Trying to get the acquisition frequency of a t16 acquisition ({acquisition_path}). Returning 1, which is probably false.')
-    return 1.
+    raise ValueError(f'The acquisition frequency of the t16 video {acquisition_path} is unknown: tiff images do not '
+                     f'store it.')
 
-def get_acquisition_frequency_t8(acquisition_path: str, unit = None) -> float:
-    """Returns 1: the acquisition frequency of a t8 video is not known."""
-    customlog.log_warning(f'Trying to get the acquisition frequency of a t8 acquisition ({acquisition_path}). Returning 1, which is probably false.')
-    return 1.
+def get_acquisition_frequency_t8(acquisition_path: str) -> float:
+    """The acquisition frequency of a t8 video is not known: raises ValueError."""
+    raise ValueError(f'The acquisition frequency of the t8 video {acquisition_path} is unknown: tiff images do not '
+                     f'store it.')
 
 def get_acquisition_duration_t16(acquisition_path: str, framenumbers:np.ndarray, unit = None) -> float:
     """Returns the duration spanned by `framenumbers` in a t16 video."""
-    acqu_freq: float = get_acquisition_frequency_t16(acquisition_path, unit =  'Hz')
+    acqu_freq: float = get_acquisition_frequency_t16(acquisition_path)
     acqu_frames: float = len(framenumbers)
 
     return (acqu_frames - 1) / acqu_freq * seconds_to(unit)

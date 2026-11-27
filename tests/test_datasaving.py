@@ -168,7 +168,7 @@ def test_fetch_or_generate_with_extension(tmp_path, monkeypatch):
 
 
 def test_video_mode_is_disabled(tmp_path, monkeypatch):
-    # With 'framenumbers' in the parameters, fetch_or_generate_data_from_parameters returns None without generating
+    # With 'framenumbers' in the parameters, fetch_or_generate_data_from_parameters raises without generating
     save_directory = str(tmp_path / 'cache')
     monkeypatch.setattr(datasaving, 'save_directory', save_directory)
     monkeypatch.setattr(datasaving, 'index_path', os.path.join(save_directory, 'index.npz'))
@@ -178,7 +178,24 @@ def test_video_mode_is_disabled(tmp_path, monkeypatch):
         calls.append(parameters)
         return np.arange(4)
 
-    data = datasaving.fetch_or_generate('bos', dataset='ds', acquisition='acq',
-                                        parameters={'framenumbers': None}, data_generating_fn=generate)
-    assert data is None
+    with pytest.raises(NotImplementedError, match='video mode'):
+        datasaving.fetch_or_generate('bos', dataset='ds', acquisition='acq',
+                                     parameters={'framenumbers': None}, data_generating_fn=generate)
     assert calls == []
+
+
+def test_generating_none_raises(tmp_path, monkeypatch):
+    save_directory = str(tmp_path / 'cache')
+    monkeypatch.setattr(datasaving, 'save_directory', save_directory)
+    monkeypatch.setattr(datasaving, 'index_path', os.path.join(save_directory, 'index.npz'))
+    with pytest.raises(TypeError, match='returned None'):
+        datasaving.fetch_or_generate('bos', dataset='ds', acquisition='acq', data_generating_fn=lambda p: None)
+
+
+@pytest.mark.parametrize('data, parameters, error', [(None, {'datatype': 'x'}, ValueError), (np.arange(2), None, TypeError)])
+def test_save_data_without_data_or_parameters_raises(tmp_path, monkeypatch, data, parameters, error):
+    save_directory = str(tmp_path / 'cache')
+    monkeypatch.setattr(datasaving, 'save_directory', save_directory)
+    monkeypatch.setattr(datasaving, 'index_path', os.path.join(save_directory, 'index.npz'))
+    with pytest.raises(error):
+        datasaving.save_data(data, parameters)

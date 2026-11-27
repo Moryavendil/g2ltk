@@ -84,17 +84,8 @@ def get_number_of_available_frames_gcv(acquisition_path:str) -> int:
         return n_frames_rawvideo
     return n_frames_stamps
 
-def get_acquisition_frequency_gcv(acquisition_path:str, unit = None) -> float:
-    """Returns the acquisition frequency of a gcv video, from its camera timestamps."""
-    if unit is None: # default unit
-        unit = 'Hz'
-    factor:np.int64 = 1 # Multiplication factor for the time unit
-    # raw unit is in ns
-    if unit == 'Hz':
-        factor  = 1
-    else:
-        customlog.log_warning(f'Unrecognized frequency unit : {unit}')
-
+def get_acquisition_frequency_gcv(acquisition_path:str) -> float:
+    """Returns the acquisition frequency of a gcv video, in Hz, from its camera timestamps (from its meta file if frames are missing)."""
     meta_info = retrieve_meta(acquisition_path)
     freq_meta = float(meta_info['captureFrequency']) # Hz
 
@@ -104,14 +95,10 @@ def get_acquisition_frequency_gcv(acquisition_path:str, unit = None) -> float:
     full_stamps = retrieve_stamps(acquisition_path)
     camera_timestamps = get_camera_timestamps(full_stamps, unit='s')
 
+    # (the computer timestamps are too imprecise to be useful)
     freq_camera_timestamps = 1/np.mean(camera_timestamps[1:]-camera_timestamps[:-1])
 
-    # # These are too imprecise to be useful
-    # computer_timestamps = get_computer_timestamps(full_stamps, unit='s')
-    #
-    # freq_computer_timestamps = 1/np.mean(computer_timestamps[1:]-computer_timestamps[:-1])
-
-    return freq_camera_timestamps
+    return float(freq_camera_timestamps)
 
 def get_acquisition_duration_gcv(acquisition_path:str, framenumbers:np.ndarray, unit = None) -> float:
     """Returns the duration spanned by `framenumbers` in a gcv video."""
@@ -122,7 +109,7 @@ def get_acquisition_duration_gcv(acquisition_path:str, framenumbers:np.ndarray, 
 
     return np.max(camera_timestamps) - np.min(camera_timestamps)
 
-def get_times_gcv(acquisition_path:str, framenumbers:np.ndarray, unit=None) -> Optional[np.ndarray]:
+def get_times_gcv(acquisition_path:str, framenumbers:np.ndarray, unit=None) -> np.ndarray:
     """Returns the camera timestamps of `framenumbers` in a gcv video."""
     full_stamps = retrieve_stamps(acquisition_path)
     camera_timestamps = get_camera_timestamps(full_stamps, unit=unit)
@@ -131,7 +118,7 @@ def get_times_gcv(acquisition_path:str, framenumbers:np.ndarray, unit=None) -> O
 
     return times
 
-def get_frames_gcv(acquisition_path:str, framenumbers:np.ndarray) -> Optional[np.ndarray]:
+def get_frames_gcv(acquisition_path:str, framenumbers:np.ndarray) -> np.ndarray:
     """Reads frames of a gcv video."""
     return get_frames_rawvideo(acquisition_path, framenumbers=framenumbers)
 
@@ -158,9 +145,10 @@ def clear_gcv_cache() -> None:
 def retrieve_meta(acquisition_path: str) -> Meta:
     """Reads the meta file of a gcv video, as a dictionary."""
     gcv_path = gcv_path_of(acquisition_path)
-    meta_filename = [f for f in os.listdir(gcv_path) if f.endswith('.meta')][0]
-    meta_path = os.path.join(gcv_path, meta_filename)
-    if not(os.path.isfile(meta_path)): raise(Exception(f'ERROR: Problem with the {acquisition_path} meta file (it does not exist).'))
+    meta_filenames = [f for f in os.listdir(gcv_path) if f.endswith('.meta')]
+    if len(meta_filenames) != 1:
+        raise FileNotFoundError(f'The gcv video {acquisition_path} must have one meta file, not {len(meta_filenames)}')
+    meta_path = os.path.join(gcv_path, meta_filenames[0])
     # a copy, so that changing the meta returned does not change the cached one
     return dict(_parse_meta_file(meta_path, *_file_version(meta_path)))
 
@@ -225,9 +213,10 @@ def retrieve_stamps(acquisition_path:str) -> Stamps:
     # get the info in the .stamps file
     # camera time is in ns and computer time in ms
     gcv_path = gcv_path_of(acquisition_path)
-    stamps_filename = [f for f in os.listdir(gcv_path) if f.endswith('.stamps')][0]
-    stamps_path = os.path.join(gcv_path, stamps_filename)
-    if not(os.path.isfile(stamps_path)): raise(Exception(f'ERROR: Problem with the {acquisition_path} stamps file (it does not exist).'))
+    stamps_filenames = [f for f in os.listdir(gcv_path) if f.endswith('.stamps')]
+    if len(stamps_filenames) != 1:
+        raise FileNotFoundError(f'The gcv video {acquisition_path} must have one stamps file, not {len(stamps_filenames)}')
+    stamps_path = os.path.join(gcv_path, stamps_filenames[0])
     # copies, so that changing the stamps returned does not change the cached ones
     return {key: values.copy() for key, values in _parse_stamps_file(stamps_path, *_file_version(stamps_path)).items()}
 
@@ -326,7 +315,7 @@ def identify_missing_framenumbers(framenumbers:np.ndarray) -> np.ndarray:
         elif number_of_MFs == 1:
             customlog.log_trace(f'Missing frame number {first_MF}')
         else:
-            customlog.log_error(f'Non-increasing framenumbers: {framenumbers[i_MF]} followed by {framenumbers[i_MF + 1]}')
+            raise ValueError(f'Non-increasing framenumbers: {framenumbers[i_MF]} followed by {framenumbers[i_MF + 1]}')
         MF = np.concatenate((MF, np.arange(first_MF, last_MF + 1, dtype=int)))
     if len(MF) > 0:
         customlog.log_debug(f'Total: {len(MF)} missing frames')
@@ -372,7 +361,7 @@ def get_monotonic_timebound(acquisition_path:str, framenumbers:Optional[np.ndarr
 
     return float(good_times[0]), float(good_times[-1])
 
-def get_regularly_spaced_stamps(full_stamps:Stamps, start_framenumber:int = 0, end_framenumber:int = -1, interval:int  = 1) -> Optional[Stamps]:
+def get_regularly_spaced_stamps(full_stamps:Stamps, start_framenumber:int = 0, end_framenumber:int = -1, interval:int  = 1) -> Stamps:
     """
     This functions gives a selection of stamps that the user wants, from all the stamps available according to the stamps file.
 
@@ -389,9 +378,15 @@ def get_regularly_spaced_stamps(full_stamps:Stamps, start_framenumber:int = 0, e
 
     Returns
     -------
-    dict or None
-        the stamps of the frames from start_framenumber to end_framenumber, every interval frames, or None if
-        these frame numbers are not valid
+    dict
+        the stamps of the frames from start_framenumber to end_framenumber, every interval frames
+
+    Raises
+    ------
+    IndexError
+        If start_framenumber or end_framenumber are negative, or if start_framenumber is after the last frame.
+    ValueError
+        If start_framenumber is after end_framenumber, or interval is not positive.
     """
     all_framenumbers = full_stamps['framenumber']
     last_framenumber = all_framenumbers[-1]
@@ -401,17 +396,15 @@ def get_regularly_spaced_stamps(full_stamps:Stamps, start_framenumber:int = 0, e
 
     ### Check that the frames we are asking for makes sense
     if start_framenumber < 0:
-        print('Start frame < 0')
-        return None
-    if start_framenumber > last_framenumber:
-        print(f'The requested start frame ({start_framenumber}) is after the last recorded frame ({last_framenumber})')
-        return None
-    if start_framenumber > end_framenumber:
-        print(f'The requested start frame ({start_framenumber}) is after the requested end frame ({end_framenumber})')
-        return None
+        raise IndexError(f'The requested start frame ({start_framenumber}) is negative')
     if end_framenumber < 0:
-        print('End frame < 0')
-        return None
+        raise IndexError(f'The requested end frame ({end_framenumber}) is negative')
+    if start_framenumber > last_framenumber:
+        raise IndexError(f'The requested start frame ({start_framenumber}) is after the last recorded frame ({last_framenumber})')
+    if start_framenumber > end_framenumber:
+        raise ValueError(f'The requested start frame ({start_framenumber}) is after the requested end frame ({end_framenumber})')
+    if interval < 1:
+        raise ValueError(f'The interval between the frames ({interval}) must be positive')
     if end_framenumber > last_framenumber:
         customlog.log_warning(f'The requested end frame ({end_framenumber}) is after the last recorded frame ({last_framenumber}).')
         customlog.log_warning(f'Changing the end frame to {last_framenumber}. You might get less frames than expected.')
@@ -421,34 +414,21 @@ def get_regularly_spaced_stamps(full_stamps:Stamps, start_framenumber:int = 0, e
     missing_framenumbers = identify_missing_framenumbers(all_framenumbers)
     if not len(missing_framenumbers) == 0:
         customlog.log_warning(f'There are missing frames ! Frames {list(missing_framenumbers)} are missing.')
-    # here MF means missing frame (abbreviated for code lisibility)
-    MFs_after_start = missing_framenumbers >= start_framenumber
-    MFs_before_end = missing_framenumbers <= end_framenumber
-    MFs_in_requested_interval = MFs_after_start * MFs_before_end
-    there_are_MFs_in_the_request_interval:bool = 1 in MFs_in_requested_interval
-    if there_are_MFs_in_the_request_interval:
+    if np.any((missing_framenumbers >= start_framenumber) & (missing_framenumbers <= end_framenumber)):
         customlog.log_warning('There are missing frames in the requested interval. The returned frames will not be evenly spaced.')
 
     frames_correctly_spaced = (all_framenumbers - start_framenumber) % interval == 0
     frames_after_start = all_framenumbers >= start_framenumber
     frames_before_end = all_framenumbers <= end_framenumber
-    valid_frames = frames_correctly_spaced * frames_after_start * frames_before_end
+    valid_frames = frames_correctly_spaced & frames_after_start & frames_before_end
 
-    stamps_wanted = {**full_stamps}
-    for k in stamps_wanted:
-        stamps_wanted[k] = stamps_wanted[k][valid_frames]
+    stamps_wanted = {key: values[valid_frames] for key, values in full_stamps.items()}
 
-    # Last checkup !
-    #Todo: Understand why this shit seems to work
-    ## THIS PART IS A BY SHADY AND THE COMPUTING IS BIZARRE< REWRITE IT PLZ
-    n_frames_asked_for = (end_framenumber - start_framenumber + 1) // interval + (1 if (end_framenumber - start_framenumber + 1) % interval != 0 else 0) # The number we should have
-    n_frames_returned = len(stamps_wanted['framenumber']) # The frames we send back
+    # The frames start, start + interval, ... up to end: fewer only if some of them are missing (warned above)
+    n_frames_asked_for = (end_framenumber - start_framenumber) // interval + 1
+    n_frames_returned = len(stamps_wanted['framenumber'])
     if n_frames_returned != n_frames_asked_for:
-        #Todo: WARNING here
-        # This happens either if
-        # (a) there were missing frames (should be a warning before telling that from the index function) or
-        # (b) something elsed foired in this function, a supplementary check should not hurt !
-        customlog.log_warning('STAMPS ARE NOT COHERENT WITH VIDEO')
+        customlog.log_debug(f'{n_frames_returned} frames returned instead of {n_frames_asked_for}, since some are missing')
 
     return stamps_wanted
 
@@ -465,8 +445,7 @@ def get_number_of_available_frames_rawvideo(acquisition_path: str) -> int:
         # customlog.log_warning(f'Video {acquisition_path}: No rawvideo frames available.')
         return 0
     elif len(rawvideofiles) > 1:
-        customlog.log_warning(f'Video {acquisition_path}: More than one rawvideo?!')
-        return 0
+        raise ValueError(f'The gcv video {acquisition_path} has several raw video files: {rawvideofiles}')
 
     rawvideo_filename = rawvideofiles[0]
     rawvideo_path = os.path.join(gcv_path, rawvideo_filename)
@@ -508,9 +487,11 @@ def get_frames_rawvideo(acquisition_path:str, framenumbers:np.ndarray) -> np.nda
     frames = np.empty([length, height, width], np.uint8)
 
     gcv_path = gcv_path_of(acquisition_path)
-    rawvideo_filename = [f for f in os.listdir(gcv_path) if f.endswith('.raw')][0]
-    rawvideo_path = os.path.join(gcv_path, rawvideo_filename)
-    if not(os.path.isfile(rawvideo_path)): raise(Exception(f'ERROR: Problem with the {acquisition_path} rawvideo file (it does not exist).'))
+    rawvideo_filenames = [f for f in os.listdir(gcv_path) if f.endswith('.raw')]
+    if len(rawvideo_filenames) != 1:
+        raise FileNotFoundError(f'The gcv video {acquisition_path} has {len(rawvideo_filenames)} raw video files: '
+                                f'its frames can be read only from one')
+    rawvideo_path = os.path.join(gcv_path, rawvideo_filenames[0])
 
     with open(rawvideo_path, 'rb') as file:
         if length > 1 and np.all(np.diff(framenumbers) == 1):

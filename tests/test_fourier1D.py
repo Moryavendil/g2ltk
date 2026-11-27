@@ -227,3 +227,10 @@ def test_local_frequency1d_irregular_x():
     x_irregular = x + 0.02*np.sin(2*np.pi*np.arange(N)/N)
     assert np.allclose(ft.local_frequency1d(sig, x=x_irregular),
                        np.gradient(2*np.pi*4*np.arange(N)/N, x_irregular) / (2*np.pi))
+
+
+@pytest.mark.parametrize("peak_depth_dB", [0, -10, None])
+def test_peak_contour1d_needs_a_positive_depth(peak_depth_dB):
+    t, sig = generate_sig1D(1024)
+    with pytest.raises(ValueError, match='peak_depth_dB'):
+        ft.peak_contour1d(1., ft.rpsd1d(sig, t), peak_depth_dB=peak_depth_dB, x=ft.rdual1d(t))

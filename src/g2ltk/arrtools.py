@@ -43,22 +43,24 @@ def step(arr: Optional[np.ndarray]) -> float:
     Returns
     -------
     float
-        The spacing, 1. if arr is None or has less than 2 points (the spacing is then not defined),
-        and the mean spacing if the array is not regularly spaced.
+        The spacing, 1. if arr is None, and the mean spacing if the array is not regularly spaced.
+
+    Raises
+    ------
+    ValueError
+        If the array has less than 2 points, or a mean spacing of 0: its spacing is then not defined.
     """
     if arr is None:
         return 1.
     if np.size(arr) < 2:
-        customlog.log_error(f'Cannot compute the step of an array of {np.size(arr)} point(s): returning 1.')
-        return 1.
+        raise ValueError(f'Cannot compute the step of an array of {np.size(arr)} point(s): it needs at least 2.')
     if is_regularly_spaced(arr):
         return float(arr[1] - arr[0])
     darr = np.diff(arr)
     maxspan = darr.max()-darr.min()
     mean = darr.mean()
     if mean == 0:
-        customlog.log_warning('The array has a mean spacing of 0 (constant array?): its step is 0.')
-        return 0.
+        raise ValueError('The array has a mean spacing of 0 (constant array?): it has no step.')
     # relative to |mean|, so that decreasing arrays are handled like increasing ones
     relative_maxspan = maxspan / abs(mean)
     if relative_maxspan < 1e-3:
@@ -225,7 +227,7 @@ def find_extrema(y: np.ndarray, x: Optional[np.ndarray] = None, peak_category: s
     return roots, roots[is_min], roots[is_max]
 
 
-def find_global_peak(y: np.ndarray, x: Optional[np.ndarray] = None, peak_category: str = 'raw') -> Optional[float]:
+def find_global_peak(y: np.ndarray, x: Optional[np.ndarray] = None, peak_category: str = 'raw') -> float:
     """
     Finds the position of the global peak of y(x), with subpixel resolution.
 
@@ -247,8 +249,13 @@ def find_global_peak(y: np.ndarray, x: Optional[np.ndarray] = None, peak_categor
 
     Returns
     -------
-    float or None
-        The x position of the peak, or None if peak_category is not supported.
+    float
+        The x position of the peak.
+
+    Raises
+    ------
+    ValueError
+        If peak_category is not one of the values above.
     """
     if x is None:
         x = np.arange(len(y))
@@ -261,8 +268,8 @@ def find_global_peak(y: np.ndarray, x: Optional[np.ndarray] = None, peak_categor
     elif peak_category == 'min':
         gross_peak_position = x[y.argmin()]
     else:
-        customlog.log_error(f'find_global_peak: unsupported peak category: {peak_category}')
-        return None
+        raise ValueError(f"find_global_peak: unsupported peak category {peak_category!r}: "
+                         f"use 'max', 'min' or 'raw'.")
 
     try:
         peaks_positions = find_extrema(y, x=x, peak_category=peak_category)
@@ -273,7 +280,7 @@ def find_global_peak(y: np.ndarray, x: Optional[np.ndarray] = None, peak_categor
         return gross_peak_position
 
 
-def find_global_max(y: np.ndarray, x: Optional[np.ndarray] = None) -> Optional[float]:
+def find_global_max(y: np.ndarray, x: Optional[np.ndarray] = None) -> float:
     """
     Finds the global maximum of a function y(x).
     It first takes the maximum and then gets a subpixel resolution by taking the point when the derivative vanishes.
@@ -298,16 +305,15 @@ def correct_limits(arr: np.ndarray) -> Tuple[float, float]:
     return arr.min() - step(arr) / 2, arr.max() + step(arr) / 2
 
 
-def correct_extent(arr_x: np.ndarray, arr_y: np.ndarray, origin='upper') -> Optional[Tuple[float, float, float, float]]:
-    """Returns the extent for plt.imshow, for pixels centered on the values of arr_x and arr_y."""
+def correct_extent(arr_x: np.ndarray, arr_y: np.ndarray, origin='upper') -> Tuple[float, float, float, float]:
+    """Returns the extent for plt.imshow, for pixels centered on the values of arr_x and arr_y (origin 'upper' or 'lower')."""
     xlim = correct_limits(arr_x)
     ylim = correct_limits(arr_y)
     if origin == 'upper':
         return xlim[0], xlim[1], ylim[1], ylim[0]
     elif origin == 'lower':
         return xlim[0], xlim[1], ylim[0], ylim[1]
-    customlog.log_error(f"correct_extent: unsupported origin {origin!r} (use 'upper' or 'lower')")
-    return None
+    raise ValueError(f"correct_extent: unsupported origin {origin!r}: use 'upper' or 'lower'.")
 
 
 # gaussian stuff

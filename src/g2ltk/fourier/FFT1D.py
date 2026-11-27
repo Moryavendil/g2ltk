@@ -533,8 +533,11 @@ def peak_contour1d(peak_x, sig_psd: floatarray1D, peak_depth_dB: Optional[int] =
     x1_before = peak_x
     x1_after = peak_x
 
+    if peak_depth_dB is None or peak_depth_dB <= 0:
+        raise ValueError(f'peak_contour1d: peak_depth_dB must be positive, not {peak_depth_dB}')
+
     min_peak_depth_dB = 10
-    while peak_depth_dB > 0:  # infinite loop, return is in it
+    while True:  # the return is in the loop: peak_depth_dB decreases down to min_peak_depth_dB
         zintercept = attenuate_power(sig_psd[peak_index], peak_depth_dB)
         x1_intercept = interp_roots(sig_psd - zintercept, x=x)
         x1_before = peak_x
@@ -560,12 +563,6 @@ def peak_contour1d(peak_x, sig_psd: floatarray1D, peak_depth_dB: Optional[int] =
             peak_depth_dB -= 10
             if peak_depth_dB < min_peak_depth_dB: peak_depth_dB = min_peak_depth_dB
             customlog.log_debug(f"Couldn't find any valid contour: Trying peak_depth={peak_depth_dB} dB")
-    if peak_depth_dB != min_peak_depth_dB:
-        peak_depth_dB = min_peak_depth_dB
-        customlog.log_debug(f"Couldn't find any valid contour: Trying peak_depth={peak_depth_dB} dB")
-
-    customlog.log_debug(f'peak_contour1d: Around {peak_x} ({min_peak_depth_dB} dB) : {(x1_before, x1_after)}')
-    return x1_before, x1_after
 
 
 def peak_vicinity1d(peak_x, sig_psd: floatarray1D, peak_depth_dB: Optional[int] = 40, x: Optional[floatarray1D] = None,

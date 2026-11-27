@@ -146,8 +146,7 @@ def prepare_signal_for_ft2d(arr: complexarray2D,
     elif winstyle == 'circular':
         arr_windowed = arr_nozero * filters.window(window, (N0, N1), warp_kwargs={'order': 3})
     else:
-        customlog.log_warning(f'{fname}: Unrecognized 2d-windowing style: {winstyle}. Using no windowing at all.')
-        arr_windowed = arr_nozero
+        raise ValueError(f"{fname}: unrecognized 2d-windowing style {winstyle!r}: use 'outer' or 'circular'.")
 
     # padding
     nfft0, nfft1 = sanitize_nfft_2d(nfft, (N0, N1))
@@ -180,7 +179,8 @@ def _check_shapes_2d(fname: str, arr: np.ndarray, x: Optional[np.ndarray], y: Op
     Nx = len(x) if x is not None else None
     Ny = len(y) if y is not None else None
     if ((Nx is not None) and (Nx != N1)) or ((Ny is not None) and (Ny != N0)):
-        customlog.log_warning(f'{fname}: array is shaped {arr.shape} != {Ny} x {Nx}')
+        raise ValueError(f'{fname}: the array is shaped {arr.shape}, but y and x have {Ny} and {Nx} points: '
+                         f'it must be shaped (len(y), len(x)).')
 
 
 @alias_argument('zpf', 'zero_pad_factor')
@@ -825,7 +825,9 @@ def peak_contour2d(peak_x: float, peak_y: float, z: np.ndarray, peak_depth_dB: f
         The valid contours around the peak (possibly none).
     """
     if len(z.shape) != 2:
-        customlog.log_warning(f'peak_contour2d: z should be a 2D array. Its shape is {z.shape}')
+        raise ValueError(f'peak_contour2d: z must be a 2D array, not shaped {z.shape}')
+    if peak_depth_dB is None or peak_depth_dB <= 0:
+        raise ValueError(f'peak_contour2d: peak_depth_dB must be positive, not {peak_depth_dB}')
     if x is None:
         x = np.arange(z.shape[1])
     if y is None:
@@ -864,7 +866,7 @@ def peak_contour2d(peak_x: float, peak_y: float, z: np.ndarray, peak_depth_dB: f
 
     min_peak_depth_dB = 10
 
-    while peak_depth_dB > 0:  # infinite loop, return is in it
+    while True:  # the return is in the loop: peak_depth_dB decreases down to min_peak_depth_dB
         zintercept = attenuate_power(zpeak, peak_depth_dB)
 
         multipolygons = find_shapely_contours(cg, zintercept)
@@ -901,9 +903,6 @@ def peak_contour2d(peak_x: float, peak_y: float, z: np.ndarray, peak_depth_dB: f
             peak_depth_dB -= 5
             if peak_depth_dB < min_peak_depth_dB: peak_depth_dB = min_peak_depth_dB
             customlog.log_debug(f"Couldn't find any valid contour: Trying peak_depth={peak_depth_dB} dB")
-    if peak_depth_dB != min_peak_depth_dB:
-        peak_depth_dB = min_peak_depth_dB
-        customlog.log_debug(f"Couldn't find any valid contour: Trying peak_depth={peak_depth_dB} dB")
 
 
 def grid_points_in_contour(contour, x: np.ndarray[float], y: np.ndarray[float]) -> np.ndarray:

@@ -194,8 +194,13 @@ def test_frames_subregion(acquisition):
 def test_out_of_range_framenumbers(acquisition):
     acquisition_path = path_of(acquisition)
     n_frames = EXPECTED[acquisition]['n_frames']
-    assert vr.get_frames(acquisition_path, np.array([n_frames])) is None
-    assert vr.get_frames(acquisition_path, np.array([-1])) is None
+    with pytest.raises(IndexError, match=f'{n_frames} frames'):
+        vr.get_frames(acquisition_path, np.array([n_frames]))
+    with pytest.raises(IndexError, match='Negative'):
+        vr.get_frames(acquisition_path, np.array([-1]))
+    with pytest.raises(TypeError, match='integers'):
+        vr.get_frames(acquisition_path, np.array([1.5]))
+    assert vr.get_frames(acquisition_path, []).shape == (0, EXPECTED[acquisition]['height'], EXPECTED[acquisition]['width'])
 
 
 ### ROOT PATH
@@ -206,9 +211,10 @@ def test_set_default_root_path(tmp_path):
         vr.set_default_root_path(str(tmp_path))
         assert getattr(vr, '__ROOT_PATH__') == str(tmp_path)
 
-        # None and paths that are not directories are ignored
+        # None is ignored, and paths that are not directories raise
         vr.set_default_root_path(None)
-        vr.set_default_root_path(str(tmp_path / 'not_a_directory'))
+        with pytest.raises(NotADirectoryError):
+            vr.set_default_root_path(str(tmp_path / 'not_a_directory'))
         assert getattr(vr, '__ROOT_PATH__') == str(tmp_path)
     finally:
         vr.set_default_root_path(previous_root_path)
@@ -237,14 +243,71 @@ def test_describe_dataset_lists_types(tmp_path, capsys):
     assert 'TODO' not in output
 
 
-def test_missing_dataset_has_no_videos(tmp_path, capsys):
-    # a dataset that is not a directory has no videos: logged as an error, without raising
-    with customlog.verbosity('error'):
-        assert vr.find_available_videos(dataset='missing', root_path=str(tmp_path)) == []
-        assert vr.find_available_videos(dataset='missing', root_path=str(tmp_path), videotype='gcv') == []
+def test_missing_dataset_raises(tmp_path):
+    # a dataset that is not a directory
+    with pytest.raises(NotADirectoryError, match='is not a directory'):
+        vr.find_available_videos(dataset='missing', root_path=str(tmp_path))
+    with pytest.raises(NotADirectoryError, match='is not a directory'):
+        vr.find_available_videos(dataset='missing', root_path=str(tmp_path), videotype='gcv')
+    with pytest.raises(NotADirectoryError, match='is not a directory'):
         vr.describe_acquisition(dataset='missing', root_path=str(tmp_path))
+
+
+def test_no_dataset_to_auto_select(tmp_path):
+    with pytest.raises(FileNotFoundError, match='No dataset'):
+        vr.find_default_dataset(str(tmp_path))
+
+
+def test_no_acquisition_to_auto_select(tmp_path):
+    (tmp_path / 'dataset').mkdir()
+    with pytest.raises(FileNotFoundError, match='No acquisition'):
+        vr.find_default_acquisition(dataset='dataset', root_path=str(tmp_path))
+
+
+def test_unknown_videotype_raises(tmp_path):
+    (tmp_path / 'dataset').mkdir()
+    with pytest.raises(ValueError, match='avi'):
+        vr.find_available_videos(dataset='dataset', root_path=str(tmp_path), videotype='avi')
+
+
+@pytest.mark.parametrize('function', [vr.get_frames, vr.get_number_of_available_frames, vr.get_acquisition_frequency,
+                                      vr.get_t_s, vr.get_geometry])
+def test_reading_a_missing_video_raises(function):
+    with pytest.raises(FileNotFoundError, match='There is no video'):
+        function(path_of('this_video_does_not_exist'))
+
+
+def test_get_frame_without_framenumber():
+    with pytest.raises(TypeError, match='framenumber'):
+        vr.get_frame(path_of('test_mp4'))
+
+
+def test_unknown_units_raise():
+    with pytest.raises(ValueError, match='hours'):
+        vr.get_times(path_of('test_mp4'), unit='hours')
+    with pytest.raises(ValueError, match='kHz'):
+        vr.get_acquisition_frequency(path_of('test_mp4'), unit='kHz')
+
+
+def test_tiff_frequency_unknown(tmp_path):
+    frames8 = np.zeros((2, 4, 4), dtype=np.uint8)
+    acquisition_path = write_tiff_video(tmp_path / 'acq8', frames8)
+    with pytest.raises(ValueError, match='unknown'):
+        vr.get_acquisition_frequency(acquisition_path)
+    with pytest.raises(ValueError, match='unknown'):
+        vr.get_t_s(acquisition_path)
+
+
+def test_video_with_another_codec_is_not_read(tmp_path, capsys):
+    # A mkv file with another codec than FFV1 (here, the H.264 of the mp4 reference video): warned about, once
+    (tmp_path / 'acq.mkv').symlink_to(os.path.abspath(os.path.join(DATA_DIR, 'test_mp4.mp4')))
+    with customlog.verbosity('warning'):
+        assert not vr.is_this_a_mkv(str(tmp_path / 'acq'))
+        assert not vr.is_this_a_video(str(tmp_path / 'acq'))
     output = capsys.readouterr().out
-    assert 'is not a directory' in output
+    assert output.count('It is not read as a video') == 1
+    with pytest.raises(ValueError, match='codec'):
+        vr.capture_mkv(str(tmp_path / 'acq'))
 
 
 ### GCV-SPECIFIC

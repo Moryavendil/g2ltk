@@ -1,7 +1,7 @@
 import matplotlib.pyplot as plt
 
 from g2ltk.plotting import in_per_mm
-from g2ltk import log_error, log_trace, log_subtrace
+from g2ltk import log_trace, log_subtrace
 
 # The names g2ltk.plotting imports from this module: add new public functions here and to that import
 __all__ = ['force_aspect_ratio', 'subplots_adjust']
@@ -35,7 +35,7 @@ def subplots_adjust(fig: plt.Figure, left=None, bottom=None, right=None, top=Non
         factor_w = width_in
         factor_h = height_in
     else:
-        log_error('Unrecognized unit: {unit}'.format(unit=unit))
+        raise ValueError(f"Unrecognized unit {unit!r}: use 'rel', 'mm' or 'in'.")
     log_subtrace(f'subplots_adjust: unit is {unit}, factor is {factor_w, factor_h}')
 
 

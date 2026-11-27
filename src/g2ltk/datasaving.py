@@ -389,8 +389,7 @@ def erase_items(parameters: dict, total_match: bool = False) -> None:
     Parameters
     ----------
     parameters : dict
-        Query parameters forwarded to `get_items`.  If ``None``, the
-        function returns immediately.
+        Query parameters forwarded to `get_items`.
     total_match : bool, optional
         Forwarded to `get_items` (default ``False``).
 
@@ -399,7 +398,7 @@ def erase_items(parameters: dict, total_match: bool = False) -> None:
     None
     """
     if parameters is None:
-        return None
+        raise TypeError('erase_items: the parameters of the data to erase must be a dict, not None')
 
     customlog.log_trace('erase_items: starting')
     index = get_index()
@@ -480,8 +479,7 @@ def add_item_to_index(item: str, parameters: dict,
     item : str
         Filename (no directory prefix) of the file to register.
     parameters : dict
-        Parameters that generated the file.  If ``None``, the function
-        returns immediately.
+        Parameters that generated the file.
     remove_similar_older_entries : bool, optional
         If ``True``, erases the entries saved with exactly the same parameters
         (`erase_items` with ``total_match=True``) before adding the new entry,
@@ -492,7 +490,7 @@ def add_item_to_index(item: str, parameters: dict,
     None
     """
     if parameters is None:
-        return None
+        raise TypeError('add_item_to_index: the parameters of the item must be a dict, not None')
 
     # SANITY: item should be a bare filename, not a full path
     if os.sep in item:
@@ -522,22 +520,18 @@ def save_data(data: Any, parameters: dict) -> None:
     Parameters
     ----------
     data : Any
-        Data to save.  Must be serialisable by ``numpy.savez``.  If ``None``
-        the function logs a warning and returns without writing.
+        Data to save.  Must be serialisable by ``numpy.savez``, and not ``None``.
     parameters : dict
-        Parameters that produced `data`.  If ``None`` the function logs a
-        warning and returns without writing.
+        Parameters that produced `data`.
 
     Returns
     -------
     None
     """
     if parameters is None:
-        customlog.log_warning('save_data: parameters are None — skipping save')
-        return None
+        raise TypeError('save_data: the parameters of the data must be a dict, not None')
     if data is None:
-        customlog.log_warning('save_data: data is None — skipping save')
-        return None
+        raise ValueError('save_data: there is no data to save (None)')
 
     customlog.log_trace('save_data: saving item')
     filename = generate_appropriate_filename(parameters)
@@ -688,7 +682,14 @@ def fetch_or_generate_data_from_parameters(datatype: str, parameters: dict,
     Returns
     -------
     Any
-        Cached or freshly generated data, or ``None`` on unrecoverable error.
+        Cached or freshly generated data.
+
+    Raises
+    ------
+    TypeError
+        If data_generating_fn returns None.
+    NotImplementedError
+        In video mode (``'framenumbers'`` in the parameters), not available for now.
 
     Notes
     -----
@@ -723,8 +724,8 @@ def fetch_or_generate_data_from_parameters(datatype: str, parameters: dict,
         customlog.log_debug('fetch_or_generate_data_from_parameters: cache miss — generating data')
         data = data_generating_fn(parameters)
         if data is None:
-            customlog.log_error('fetch_or_generate_data_from_parameters: generation returned None')
-            return None
+            raise TypeError(f'fetch_or_generate_data_from_parameters: the data_generating_fn {data_generating_fn} '
+                            f'returned None instead of the data')
         save_data(data, parameters)
         return data
 
@@ -734,9 +735,8 @@ def fetch_or_generate_data_from_parameters(datatype: str, parameters: dict,
     # TODO: video mode is disabled for now. It relies on rivuletfinding and videoreading, which this
     #  module does not import (see the top of the file), so it could only fail with a NameError.
     #  Re-enable it once the acquisition path and number of frames can be obtained without rivuletfinding.
-    customlog.log_error('fetch_or_generate_data_from_parameters: video mode (framenumbers in parameters) '
-                        'is not available for now')
-    return None
+    raise NotImplementedError('fetch_or_generate_data_from_parameters: the video mode (framenumbers in the '
+                              'parameters) is not available for now')
 
     # Disabled video mode, kept for reference
     # # ------------------------------------------------------------------ #

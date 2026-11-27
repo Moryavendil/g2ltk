@@ -195,7 +195,8 @@ def test_gcv_number_of_frames_with_two_rawvideo_files(tmp_path):
     # Two raw video files were not detected (the check was > 2)
     shutil.copytree(os.path.join(DATA_DIR, 'test_gcv.gcv'), tmp_path / 'acq.gcv')
     shutil.copy(tmp_path / 'acq.gcv' / 'rawvideo.raw', tmp_path / 'acq.gcv' / 'other.raw')
-    assert vr.get_number_of_available_frames_rawvideo(str(tmp_path / 'acq')) == 0
+    with pytest.raises(ValueError, match='several raw video files'):
+        vr.get_number_of_available_frames_rawvideo(str(tmp_path / 'acq'))
 
 
 class FailingVideo:

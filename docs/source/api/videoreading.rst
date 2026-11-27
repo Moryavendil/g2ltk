@@ -166,6 +166,7 @@ Losslessly compressed videos (mkv)
 .. autofunction:: get_number_of_available_frames_mkv
 .. autofunction:: get_recording_settings_mkv
 .. autofunction:: get_acquisition_frequency_mkv
+.. autofunction:: get_frame_geometry_mkv
 .. autofunction:: get_frames_mkv
 
 Lossy compressed videos (mp4)

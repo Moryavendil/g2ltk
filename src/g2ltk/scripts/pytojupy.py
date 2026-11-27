@@ -28,7 +28,7 @@ def main():
 
     print('PyToJupy: Converting .py -> .ipynb')
     if len(scripts_paths) == 0:
-        print('No script specified. Aborting.')
+        print('No script specified. Aborting.', file=sys.stderr)
         sys.exit(-11)
 
     targets = {}
@@ -36,8 +36,7 @@ def main():
         if os.path.isfile(script_path) and script_path.name.endswith('.py'):
             targets[str(script_path.name)[len(prefix):-3]] = script_path
         else:
-            pass
-            #print(f'ERROR - NOTEBOOK IS NOT CORRECT ? {notebook_path}')
+            print(f'Skipping {script_path}: it is not a .py file', file=sys.stderr)
 
     # print(f'Scripts directory is: {scriptsdir}')
     print(f'Scripts to convert are: {[target for target in targets]}')
@@ -51,7 +50,7 @@ def main():
             with open(infilename) as fin:
                 text = fin.read()
         except (OSError, UnicodeDecodeError) as e:
-            print(f'ERROR - CANNOT READ {infilename}: {e}')
+            print(f'ERROR - CANNOT READ {infilename}: {e}', file=sys.stderr)
             sys.exit(-201)
 
         # restore the magic matplotlib command
@@ -95,7 +94,7 @@ def main():
             with open(outfilename, "w") as fout:
                 fout.write(jsonform)
         except (OSError, UnicodeEncodeError) as e:
-            print(f'ERROR - CANNOT WRITE {outfilename}: {e}')
+            print(f'ERROR - CANNOT WRITE {outfilename}: {e}', file=sys.stderr)
             sys.exit(-202)
 
 

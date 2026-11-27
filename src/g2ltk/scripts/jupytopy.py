@@ -36,7 +36,7 @@ def main():
 
     print('JupyToPy: Converting .ipynb -> .py')
     if len(notebook_paths) == 0:
-        print('No notebook specified. Aborting.')
+        print('No notebook specified. Aborting.', file=sys.stderr)
         sys.exit(-10)
 
     ### SELECTING WHICH NOTEBOOKS WE WILL CONVERT TO SCRIPTS
@@ -46,8 +46,7 @@ def main():
             if os.path.isfile(notebook_path) and notebook_path.name.endswith('.ipynb') and str(notebook_path.parent)== '.':
                 ipynbs.append(str(notebook_path.name)[:-6])
             else:
-                pass
-                #print(f'ERROR - NOTEBOOK IS NOT CORRECT ? {notebook_path}')
+                print(f'Skipping {notebook_path}: it is not a .ipynb file of the current directory', file=sys.stderr)
     else:
         ipynbs = [f[:-6] for f in os.listdir(maindir) if os.path.isfile(os.path.join(maindir, f)) and f.endswith('.ipynb')]
     ipynbs.sort()

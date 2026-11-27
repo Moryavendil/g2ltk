@@ -64,9 +64,7 @@ def save_frames_to_video(video_rawpath:str, frames:np.ndarray, fps:float = 25., 
 def save_acquisition_to_video(acquisition_path:str, do_timestamp:bool = True, fps:float = 25., filetype:str = 'mkv', codec:Optional[str] = None, resize_factor:int = 1):
     """Saves a gcv or t16 acquisition as a video file (mkv by default)."""
     if not(is_this_a_gcv(acquisition_path)) and not(is_this_a_t16(acquisition_path)):
-        # todo error ERROR here
-        customlog.log_error('WAW waow kois')
-        return
+        raise ValueError(f'Only gcv and t16 acquisitions can be saved as videos: {acquisition_path} is not one.')
 
     frames = get_frames(acquisition_path, framenumbers = None, subregion=None)
     frames = np.copy(frames)
@@ -138,9 +136,8 @@ def save_all_gcv_videos(dataset:str, do_timestamp:bool = True, fps:float = 25., 
 def convert_tiff_to_gcv(acquisition_path, acquisition_frequency, exposure_time, framenumbers=None, subregion=None):
     """Converts a tiff acquisition to a gcv video, saved next to it."""
     gcv_path = split_acquisition_path(acquisition_path)[0] + '_gcv' + '.gcv'
-    if os.path.isdir(gcv_path):
-        customlog.log_warning(f'FILE "{gcv_path}" ALREADY EXISTS. Aborting.')
-        return
+    if os.path.exists(gcv_path):
+        raise FileExistsError(f'Cannot convert {acquisition_path} to a gcv video: {gcv_path} already exists.')
     os.makedirs(gcv_path)
     metafilepath = os.path.join(gcv_path, 'metainfo.meta')
     rawvideofilepath = os.path.join(gcv_path, 'rawvideo.raw')

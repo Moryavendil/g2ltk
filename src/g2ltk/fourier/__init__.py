@@ -148,26 +148,26 @@ def ft(sig, x: Optional[np.ndarray] = None, y: Optional[np.ndarray] = None,
     if len(axes) == 1:
         # wrong arguments
         if y is not None:
-            raise RuntimeError('y given but 1-D transform required?')
+            raise ValueError('y given but 1-D transform required?')
         if winstyle is not None:
-            raise RuntimeError(f'winstyle given ({winstyle}) but 1-D transform required?')
+            raise ValueError(f'winstyle given ({winstyle}) but 1-D transform required?')
         # wrong size of arguments
         if len(windows) != 1:
-            raise RuntimeError(f'several windows given ({windows}) but 1-D transform required?')
+            raise ValueError(f'several windows given ({windows}) but 1-D transform required?')
         if len(nffts) != 1:
-            raise RuntimeError(f'several nffts given ({nffts}) but 1-D transform required?')
+            raise ValueError(f'several nffts given ({nffts}) but 1-D transform required?')
         if len(zpfs) != 1:
-            raise RuntimeError(f'several zpfs given ({zpfs}) but 1-D transform required?')
+            raise ValueError(f'several zpfs given ({zpfs}) but 1-D transform required?')
         return ft1d(sig, x=x, window=windows[-1], remove_mean=remove_mean,
                      nfft=nffts[-1], zpf=zpfs[-1], axis=axes[-1])
     elif len(axes) == 2:
         # wrong size of arguments
         if len(windows) != 2:
-            raise RuntimeError(f'{len(windows)} windows given ({windows}) but 2-D transform required?')
+            raise ValueError(f'{len(windows)} windows given ({windows}) but 2-D transform required?')
         if len(nffts) != 2:
-            raise RuntimeError(f'{len(nffts)} nffts given ({nffts}) but 2-D transform required?')
+            raise ValueError(f'{len(nffts)} nffts given ({nffts}) but 2-D transform required?')
         if len(zpfs) != 2:
-            raise RuntimeError(f'{len(zpfs)} zpfs given ({zpfs}) but 2-D transform required?')
+            raise ValueError(f'{len(zpfs)} zpfs given ({zpfs}) but 2-D transform required?')
         # wrong king of arguments
         if windows[0] != windows[1]:
             raise NotImplementedError(f'different windows given ({windows}) but not implemented yet')
@@ -201,7 +201,7 @@ def ift(sig_hat: complexarray1D, xdual: Optional[np.ndarray] = None, ydual: Opti
         axes = (axes,)
     if len(axes) == 1:
         if ydual is not None:
-            raise RuntimeError('ydual given but sig is 1-D?')
+            raise ValueError('ydual given but sig is 1-D?')
         return ift1d(sig_hat, xdual=xdual, axis=axes[0])
     elif len(axes) == 2:
         return ift2d(sig_hat, xdual=xdual, ydual=ydual)
@@ -251,16 +251,16 @@ def psd(sig, x: Optional[np.ndarray] = None, y: Optional[np.ndarray] = None, wel
     if len(axes) == 1:
         # wrong arguments
         if y is not None:
-            raise RuntimeError('y given but 1-D transform required?')
+            raise ValueError('y given but 1-D transform required?')
         if winstyle is not None:
-            raise RuntimeError(f'winstyle given ({winstyle}) but 1-D transform required?')
+            raise ValueError(f'winstyle given ({winstyle}) but 1-D transform required?')
         # wrong size of arguments
         if len(windows) != 1:
-            raise RuntimeError(f'several windows given ({windows}) but 1-D transform required?')
+            raise ValueError(f'several windows given ({windows}) but 1-D transform required?')
         if len(nffts) != 1:
-            raise RuntimeError(f'several nffts given ({nffts}) but 1-D transform required?')
+            raise ValueError(f'several nffts given ({nffts}) but 1-D transform required?')
         if len(zpfs) != 1:
-            raise RuntimeError(f'several zpfs given ({zpfs}) but 1-D transform required?')
+            raise ValueError(f'several zpfs given ({zpfs}) but 1-D transform required?')
         if welch_factor is not None:
             return welch1d(sig, x=x, window=windows[-1], remove_mean=remove_mean, welch_factor=welch_factor,
                            nfft=nffts[-1], zpf=zpfs[-1], axis=axes[-1])
@@ -272,11 +272,11 @@ def psd(sig, x: Optional[np.ndarray] = None, y: Optional[np.ndarray] = None, wel
             raise NotImplementedError('welch 2D not implemented yet')
         # wrong size of arguments
         if len(windows) != 2:
-            raise RuntimeError(f'{len(windows)} windows given ({windows}) but 2-D transform required?')
+            raise ValueError(f'{len(windows)} windows given ({windows}) but 2-D transform required?')
         if len(nffts) != 2:
-            raise RuntimeError(f'{len(nffts)} nffts given ({nffts}) but 2-D transform required?')
+            raise ValueError(f'{len(nffts)} nffts given ({nffts}) but 2-D transform required?')
         if len(zpfs) != 2:
-            raise RuntimeError(f'{len(zpfs)} zpfs given ({zpfs}) but 2-D transform required?')
+            raise ValueError(f'{len(zpfs)} zpfs given ({zpfs}) but 2-D transform required?')
         # wrong king of arguments
         if windows[0] != windows[1]:
             raise NotImplementedError(f'different windows given ({windows}) but not implemented yet')

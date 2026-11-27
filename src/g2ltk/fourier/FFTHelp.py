@@ -28,9 +28,10 @@ def split_2d_argument(value: Any, fname: str = 'split_2d_argument') -> Tuple[Any
         return int(value), int(value)
     try:
         v0, v1 = value
-    except (TypeError, ValueError):
-        customlog.log_warning(f'{fname}: What is this "{value}"? Expected a single value or a pair. I made it None')
-        return None, None
+    except TypeError:
+        raise TypeError(f'{fname}: expected a single value or a pair (value_axis0, value_axis1), not {value!r}') from None
+    except ValueError:
+        raise ValueError(f'{fname}: expected a pair (value_axis0, value_axis1), not {value!r}') from None
     v0 = int(v0) if isinstance(v0, numbers.Integral) else v0
     v1 = int(v1) if isinstance(v1, numbers.Integral) else v1
     return v0, v1
@@ -63,12 +64,15 @@ def sanitize_nfft_1d(nfft: dtype_nfft, N: int):
     """
     if nfft is None:
         return N
-    if isinstance(nfft, int):
+    if isinstance(nfft, numbers.Integral) and not isinstance(nfft, bool):
+        if nfft < 1:
+            raise ValueError(f'nfft must be at least 1, not {nfft}')
         return int(nfft)
-    if nfft == 'auto':
-        return next_fast_len(N)
-    customlog.log_warning(f'{"sanitize_nfft"}: What is this nfft "{nfft}"? I made it None')
-    return N
+    if isinstance(nfft, str):
+        if nfft == 'auto':
+            return next_fast_len(N)
+        raise ValueError(f"nfft must be None, an integer or 'auto', not {nfft!r}")
+    raise TypeError(f"nfft must be None, an integer or 'auto', not {nfft!r} ({type(nfft).__name__})")
 
 def sanitize_nfft_2d(nfft: dtype_nfft_2d, shape: Tuple[int, int]) -> Tuple[int, int]:
     """
@@ -109,10 +113,11 @@ def sanitize_zpf_1d(zpf):
     default_zpf = 1
     if zpf is None:
         return default_zpf
-    if isinstance(zpf, int):
-        return zpf
-    customlog.log_warning(f'{"sanitize_zpf_1d"}: What is this zpf "{zpf}" ? I made it None')
-    return default_zpf
+    if isinstance(zpf, numbers.Integral) and not isinstance(zpf, bool):
+        if zpf < 1:
+            raise ValueError(f'zpf must be at least 1, not {zpf}')
+        return int(zpf)
+    raise TypeError(f'zpf must be None or an integer, not {zpf!r} ({type(zpf).__name__})')
 
 def sanitize_zpf_2d(zpf: dtype_zpf_2d) -> Tuple[int, int]:
     """
@@ -143,5 +148,5 @@ def recommanded_welch_overlap(n: int, window: str):
         return 0
     elif window in ['hann', 'hamming', 'bartlett']:
         return n//2
-    customlog.log_warning(f'{"recommanded_overlap"}: What is this window "{window}"? I guessed 50%')
+    customlog.log_debug(f'recommanded_welch_overlap: no recommended overlap for the window {window!r}: using 50%')
     return n//2

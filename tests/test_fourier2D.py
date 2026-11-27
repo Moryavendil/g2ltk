@@ -121,8 +121,6 @@ def assert_same_result(res1, res2):
     (('auto', 4), ('auto', 4)),
     ((None, 2), (None, 2)),
     ((np.int32(5), 'auto'), (5, 'auto')),
-    ((1, 2, 3), (None, None)),
-    (2.5, (None, None)),
 ])
 def test_split_2d_argument(value, expected):
     result = split_2d_argument(value)
@@ -133,6 +131,15 @@ def test_split_2d_argument(value, expected):
             assert type(v) is int
 
 
+@pytest.mark.parametrize("value, error", [
+    ((1, 2, 3), ValueError),
+    (2.5, TypeError),
+])
+def test_split_2d_argument_invalid(value, error):
+    with pytest.raises(error):
+        split_2d_argument(value)
+
+
 @pytest.mark.parametrize("nfft, expected", [
     (None, (63, 31)),
     ('auto', (fft.next_fast_len(63), fft.next_fast_len(31))),
@@ -140,11 +147,20 @@ def test_split_2d_argument(value, expected):
     ((None, 'auto'), (63, fft.next_fast_len(31))),
     ((100, None), (100, 31)),
     (np.int64(40), (40, 40)),
-    ('banana', (63, 31)),
-    ((1, 2, 3), (63, 31)),
 ])
 def test_sanitize_nfft_2d(nfft, expected):
     assert sanitize_nfft_2d(nfft, (63, 31)) == expected
+
+
+@pytest.mark.parametrize("nfft, error", [
+    ('banana', ValueError),
+    ((1, 2, 3), ValueError),
+    (0, ValueError),
+    (40.5, TypeError),
+])
+def test_sanitize_nfft_2d_invalid(nfft, error):
+    with pytest.raises(error):
+        sanitize_nfft_2d(nfft, (63, 31))
 
 
 @pytest.mark.parametrize("zpf, expected", [
@@ -152,11 +168,20 @@ def test_sanitize_nfft_2d(nfft, expected):
     (2, (2, 2)),
     ((3, None), (3, 1)),
     (np.int64(4), (4, 4)),
-    (2.0, (1, 1)),
     ((2, 3), (2, 3)),
 ])
 def test_sanitize_zpf_2d(zpf, expected):
     assert sanitize_zpf_2d(zpf) == expected
+
+
+@pytest.mark.parametrize("zpf, error", [
+    (2.0, TypeError),
+    ((2, 'two'), TypeError),
+    (0, ValueError),
+])
+def test_sanitize_zpf_2d_invalid(zpf, error):
+    with pytest.raises(error):
+        sanitize_zpf_2d(zpf)
 
 
 @pytest.mark.parametrize("fname", dual_functions + transform_functions)
@@ -449,10 +474,16 @@ def test_window_factor2d_unknown_winstyle():
 
 
 def test_ft2d_unknown_winstyle():
-    # an unknown winstyle means no windowing at all
     x, y, sig = generate_sig2D((20, 31))
-    assert np.isclose(ft.ft2d(sig, x=x, y=y, window='hann', winstyle='banana'),
-                      ft.ft2d(sig, x=x, y=y, window='boxcar')).all()
+    with pytest.raises(ValueError, match='banana'):
+        ft.ft2d(sig, x=x, y=y, window='hann', winstyle='banana')
+
+
+def test_ft2d_coordinates_not_matching_the_array():
+    # x and y swapped: the array is shaped (len(y), len(x))
+    x, y, sig = generate_sig2D((20, 31))
+    with pytest.raises(ValueError, match='shaped'):
+        ft.ft2d(sig, x=y, y=x)
 
 
 ### PSD
@@ -899,3 +930,14 @@ def test_local_frequency2d_transpose(shape):
     fx, fy = ft.local_frequency2d(sig, x=x, y=y, orientation_reference=0.3)
     fx_t, fy_t = ft.local_frequency2d(sig.T, x=y, y=x, orientation_reference=np.pi/2 - 0.3)
     assert np.allclose(fx_t, fy.T) and np.allclose(fy_t, fx.T)
+
+
+@pytest.mark.parametrize("peak_depth_dB", [0, -10, None])
+def test_peak_contour2d_needs_a_positive_depth(peak_depth_dB):
+    with pytest.raises(ValueError, match='peak_depth_dB'):
+        ft.peak_contour2d(0., 0., np.ones((8, 10)), peak_depth_dB)
+
+
+def test_peak_contour2d_needs_a_2d_array():
+    with pytest.raises(ValueError, match='2D'):
+        ft.peak_contour2d(0., 0., np.ones((2, 8, 10)), 20)

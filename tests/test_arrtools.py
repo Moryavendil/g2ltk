@@ -43,15 +43,15 @@ def test_step_none():
 
 
 @pytest.mark.parametrize('arr', [np.array([2.]), np.array([])])
-def test_step_of_less_than_two_points(arr, capsys):
-    assert arrtools.step(arr) == 1.
-    assert 'ERROR' in capsys.readouterr().out
+def test_step_of_less_than_two_points(arr):
+    with pytest.raises(ValueError, match='at least 2'):
+        arrtools.step(arr)
 
 
-def test_step_of_constant_array(capsys):
+def test_step_of_constant_array():
     with np.errstate(all='raise'):  # no division by zero
-        assert arrtools.step(np.ones(4)) == 0.
-    assert 'WARN' in capsys.readouterr().out
+        with pytest.raises(ValueError, match='mean spacing of 0'):
+            arrtools.step(np.ones(4))
 
 
 def test_step_of_decreasing_array(capsys):
@@ -136,10 +136,9 @@ def test_find_global_peak_categories():
     assert arrtools.find_global_peak(y, x, peak_category='raw') == pytest.approx(13.6, abs=0.05)  # largest |y|
 
 
-def test_find_global_peak_unsupported_category(capsys):
-    assert arrtools.find_global_peak(np.arange(5.), peak_category='foo') is None
-    output = capsys.readouterr().out
-    assert 'ERROR' in output and 'foo' in output
+def test_find_global_peak_unsupported_category():
+    with pytest.raises(ValueError, match='foo'):
+        arrtools.find_global_peak(np.arange(5.), peak_category='foo')
 
 
 ### EXTENT
@@ -150,9 +149,9 @@ def test_correct_extent():
     assert arrtools.correct_extent(x, y, origin='lower') == (-0.5, 3.5, -0.5, 2.5)
 
 
-def test_correct_extent_unsupported_origin(capsys):
-    assert arrtools.correct_extent(np.arange(4.), np.arange(3.), origin='Upper') is None
-    assert 'ERROR' in capsys.readouterr().out
+def test_correct_extent_unsupported_origin():
+    with pytest.raises(ValueError, match='Upper'):
+        arrtools.correct_extent(np.arange(4.), np.arange(3.), origin='Upper')
 
 
 ### DEPRECATED ALIAS

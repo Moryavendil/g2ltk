@@ -158,12 +158,9 @@ def find_available_videos(dataset_path: Optional[str] = None, dataset: Optional[
     if dataset_path is not None:
         customlog.log_warning('find_available_videos: Passing a path directly is deprecated')
     else:
-        if dataset is None:  # no dataset given, and none to auto-select (find_default_dataset logged it)
-            return []
         dataset_path = generate_dataset_path(dataset, root_path=root_path)
     if not os.path.isdir(dataset_path):
-        customlog.log_error(f'Cannot find videos in dataset {dataset}: {dataset_path} is not a directory')
-        return []
+        raise NotADirectoryError(f'Cannot find videos in dataset {dataset}: {dataset_path} is not a directory')
 
     customlog.log_subtrace(f'Finding available videos of type {videotype or VIDEOTYPES} at {dataset_path}')
 
@@ -188,8 +185,7 @@ def find_available_videos(dataset_path: Optional[str] = None, dataset: Optional[
     elif videotype == 'mov':
         available_acquisitions = find_available_mov(dataset_path)
     else:
-        customlog.log_error(f'Unsupported data type: {videotype}')
-        return []
+        raise ValueError(f"Unsupported video type {videotype!r}: use one of {VIDEOTYPES}, 'tiff' or 'all'.")
     available_acquisitions.sort()
     return available_acquisitions
 
@@ -213,8 +209,7 @@ def set_default_root_path(root_path: Optional[str] = None) -> None:
     if root_path is None:
         return
     if not os.path.isdir(root_path):
-        customlog.log_error(f'Cannot set default root path to {root_path}: is not a directory.')
-        return
+        raise NotADirectoryError(f'Cannot set the default root path to {root_path}: it is not a directory.')
     __ROOT_PATH__ = root_path
 
 def describe_root_path(root_path: Optional[str] = None) -> None:
@@ -312,7 +307,7 @@ def find_default_dataset(root_path: Optional[str]):
         dataset = available_datasets[0]
         customlog.log_info(f'Auto-selected dataset {dataset}')
     else:
-        customlog.log_error(f'No datasets available at path {root_path}')
+        raise FileNotFoundError(f'No dataset (folder containing videos) in the root path {root_path}')
     return dataset
 
 def find_dataset(dataset: Optional[str] = None, root_path: Optional[str] = None):
@@ -331,7 +326,8 @@ def find_dataset(dataset: Optional[str] = None, root_path: Optional[str] = None)
     if dataset is None:
         dataset = find_default_dataset(root_path)
     if not is_this_a_dataset(dataset, root_path=root_path):
-        customlog.log_warning(f'Is not a dataset: {dataset}')
+        raise FileNotFoundError(f'{dataset} is not a dataset (a folder containing videos) of the root path '
+                                f'{root_path if root_path is not None else __ROOT_PATH__}')
     return dataset
 
 def generate_dataset_path(dataset: Optional[str] = None, root_path: Optional[str] = None):
@@ -412,7 +408,7 @@ def find_default_acquisition(dataset: Optional[str] = None, root_path:Optional[s
         acquisition = available_videos[0]
         customlog.log_info(f'Auto-selected acquisition {acquisition}')
     else:
-        customlog.log_error(f'No acquisitions available for dataset {dataset}')
+        raise FileNotFoundError(f'No acquisition (video) in the dataset {dataset}')
     return acquisition
 def generate_acquisition_path(acquisition: str, dataset: Optional[str] = None, root_path:Optional[str] = None,
                               *, warn_if_no_video: bool = True) -> str:
@@ -535,11 +531,7 @@ def describe_acquisition(acquisition_path: Optional[str] = None,
     if acquisition_path is None and acquisition is None:
         if dataset is None:
             dataset = find_default_dataset(root_path=root_path)
-            if dataset is None:
-                return
         acquisition = find_default_acquisition(dataset=dataset, root_path=root_path)
-        if acquisition is None:
-            return
     acquisition_path = resolve_acquisition_path(acquisition_path, dataset=dataset, acquisition=acquisition,
                                                 root_path=root_path)
     if dataset is None:
@@ -549,16 +541,17 @@ def describe_acquisition(acquisition_path: Optional[str] = None,
 
     if not (is_this_a_video(acquisition_path)):
         if dataset is None:
-            customlog.log_error(f'No video at {acquisition_path}')
-        else:
-            customlog.log_debug(f'Videos in {dataset} are {find_available_videos(dataset=dataset, root_path=root_path)}')
-            customlog.log_error(f'No video named {acquisition} in dataset {dataset}')
-        return
+            raise FileNotFoundError(f'There is no video at {acquisition_path}')
+        raise FileNotFoundError(f'There is no video named {acquisition} in the dataset {dataset}: its videos are '
+                                f'{find_available_videos(dataset=dataset, root_path=root_path)}')
 
     # general
-    frequency = get_acquisition_frequency(acquisition_path, unit="Hz")
-
     customlog.log_info(f'  Video type: {get_video_type(acquisition_path)}')
+    try:
+        frequency = get_acquisition_frequency(acquisition_path, unit="Hz")
+    except ValueError as error:  # the video does not give its frame rate: the rest can still be described
+        customlog.log_info(f'  Acquisition frequency: unknown ({error})')
+        return
     customlog.log_info(f'  Acquisition frequency: {round(frequency, 2)} Hz')
 
     # raw video file
@@ -646,7 +639,7 @@ def get_video_type(acquisition_path: Optional[str] = None,
 
 # Framenumbers
 def get_number_of_available_frames(acquisition_path: Optional[str] = None,
-                                   *, dataset: Optional[str] = None, acquisition: Optional[str] = None, root_path: Optional[str] = None) -> Optional[int]:
+                                   *, dataset: Optional[str] = None, acquisition: Optional[str] = None, root_path: Optional[str] = None) -> int:
     """
     Returns the number of frames available for this video.
 
@@ -662,9 +655,6 @@ def get_number_of_available_frames(acquisition_path: Optional[str] = None,
 
     """
     acquisition_path = resolve_acquisition_path(acquisition_path, dataset=dataset, acquisition=acquisition, root_path=root_path)
-    if not is_this_a_video(acquisition_path):
-        customlog.log_error(f"There is no video at {acquisition_path}. Could not get number of available frames.")
-        return None
     if is_this_a_gcv(acquisition_path):
         return get_number_of_available_frames_gcv(acquisition_path)
     elif is_this_a_t16(acquisition_path):
@@ -677,9 +667,7 @@ def get_number_of_available_frames(acquisition_path: Optional[str] = None,
         return get_number_of_available_frames_mp4(acquisition_path)
     elif is_this_a_mov(acquisition_path):
         return get_number_of_available_frames_mov(acquisition_path)
-    else:
-        customlog.log_error(f'Cannot get number of available frames for {acquisition_path}')
-    return None
+    raise FileNotFoundError(f'There is no video at {acquisition_path}')
 
 def get_acquisition_frequency(acquisition_path: Optional[str] = None, unit=None,
                               *, dataset: Optional[str] = None, acquisition: Optional[str] = None, root_path: Optional[str] = None) -> float:
@@ -699,24 +687,21 @@ def get_acquisition_frequency(acquisition_path: Optional[str] = None, unit=None,
 
     """
     acquisition_path = resolve_acquisition_path(acquisition_path, dataset=dataset, acquisition=acquisition, root_path=root_path)
-    if not is_this_a_video(acquisition_path):
-        customlog.log_error(f"There is no video at {acquisition_path}. Could not get acquisition frequency.")
-        return -1.
+    if unit is not None and unit != 'Hz':
+        raise ValueError(f"Unrecognized frequency unit {unit!r}: the frequency is given in 'Hz'.")
     if is_this_a_gcv(acquisition_path):
-        return get_acquisition_frequency_gcv(acquisition_path, unit=unit)
+        return get_acquisition_frequency_gcv(acquisition_path)
     if is_this_a_t16(acquisition_path):
-        return get_acquisition_frequency_t16(acquisition_path, unit=unit)
+        return get_acquisition_frequency_t16(acquisition_path)
     if is_this_a_t8(acquisition_path):
-        return get_acquisition_frequency_t8(acquisition_path, unit=unit)
+        return get_acquisition_frequency_t8(acquisition_path)
     if is_this_a_mkv(acquisition_path):
-        return get_acquisition_frequency_mkv(acquisition_path, unit=unit)
-    if is_this_a_mov(acquisition_path):
-        return get_acquisition_frequency_mov(acquisition_path, unit=unit)
+        return get_acquisition_frequency_mkv(acquisition_path)
     if is_this_a_mp4(acquisition_path):
-        return get_acquisition_frequency_mp4(acquisition_path, unit=unit)
-    else:
-        customlog.log_error(f"Could not get acquisition frequency for {acquisition_path}: returning -1.")
-        return -1.
+        return get_acquisition_frequency_mp4(acquisition_path)
+    if is_this_a_mov(acquisition_path):
+        return get_acquisition_frequency_mov(acquisition_path)
+    raise FileNotFoundError(f'There is no video at {acquisition_path}')
 
 # Time units, as the number of them in a second (same units as the timestamps of gcv videos)
 TIME_UNITS = {'ns': 1e9, 'us': 1e6, 'ms': 1e3, 's': 1., 'min': 1 / 60}
@@ -726,12 +711,11 @@ def seconds_to(unit: Optional[str]) -> float:
     if unit is None:
         return 1.
     if unit not in TIME_UNITS:
-        customlog.log_warning(f'Unrecognized time unit: {unit}, using s')
-        return 1.
+        raise ValueError(f'Unrecognized time unit {unit!r}: use one of {list(TIME_UNITS)}.')
     return TIME_UNITS[unit]
 
 def get_acquisition_duration(acquisition_path: Optional[str] = None, framenumbers: Optional[np.ndarray] = None, unit=None,
-                             *, dataset: Optional[str] = None, acquisition: Optional[str] = None, root_path: Optional[str] = None) -> Optional[float]:
+                             *, dataset: Optional[str] = None, acquisition: Optional[str] = None, root_path: Optional[str] = None) -> float:
     """
     Returns the total duration of the given video.
 
@@ -751,9 +735,8 @@ def get_acquisition_duration(acquisition_path: Optional[str] = None, framenumber
     acquisition_path = resolve_acquisition_path(acquisition_path, dataset=dataset, acquisition=acquisition, root_path=root_path)
     customlog.log_subtrace('func:get_acquisition_duration')
     framenumbers = format_framenumbers(acquisition_path, framenumbers)
-    if framenumbers is None:
-        customlog.log_error("ERROR Wrong framenumber, couldnt format it")
-        return None
+    if len(framenumbers) == 0:
+        return 0.
 
     if is_this_a_gcv(acquisition_path):
         return get_acquisition_duration_gcv(acquisition_path, framenumbers=framenumbers, unit=unit)
@@ -763,60 +746,63 @@ def get_acquisition_duration(acquisition_path: Optional[str] = None, framenumber
         # Duration is the time elapsed between the first and the last frame, consistent with gcv:
         # for the whole video (or any contiguous selection) this is (number of frames - 1) / fps
         freq_hz = get_acquisition_frequency(acquisition_path, unit='Hz')
-        if not freq_hz:
-            # None when the frequency could not be read, 0 when the video does not give it
-            customlog.log_error(f'Could not get acquisition duration: unknown acquisition frequency ({freq_hz})')
-            return None
         duration_s = (framenumbers.max() - framenumbers.min()) / freq_hz
         return duration_s * seconds_to(unit)
 
-def format_framenumbers(acquisition_path: str, framenumbers: Framenumbers = None) -> Optional[np.ndarray]:
+def format_framenumbers(acquisition_path: str, framenumbers: Framenumbers = None) -> np.ndarray:
     """
     Helper function to ensure a specified `framenumbers` is valid. In particular, transforms `None` into a list of all available framenumbers.
 
     Parameters
     ----------
-    acquisition_path
-    framenumbers
+    acquisition_path : str
+        path to the acquisition
+    framenumbers : array-like of int, optional
+        the frame numbers. The default (None) is all the frames of the video.
 
     Returns
     -------
+    np.ndarray
+        the frame numbers, as an array of integers
 
+    Raises
+    ------
+    FileNotFoundError
+        If there is no video at acquisition_path.
+    TypeError
+        If the frame numbers are not integers.
+    IndexError
+        If a frame number is negative, or beyond the last frame of the video.
     """
     if not is_this_a_video(acquisition_path):
-        customlog.log_debug(f"There is no video at {acquisition_path}. Could not format the framenumbers {framenumbers}.")
-        return None
+        raise FileNotFoundError(f'There is no video at {acquisition_path}')
     number_of_available_frames = get_number_of_available_frames(acquisition_path)
-    if number_of_available_frames is None:
-        customlog.log_debug('No available frames. Formatted framenumber is None.')
-        return None
     if framenumbers is None:  # Default value for framenumbers
-        framenumbers = np.arange(number_of_available_frames)
+        return np.arange(number_of_available_frames)
     framenumbers = np.array(framenumbers)  # handle the array_like case
+    if framenumbers.size == 0:
+        return framenumbers.astype(int)
+    if not np.issubdtype(framenumbers.dtype, np.integer):
+        raise TypeError(f'The frame numbers must be integers, not {framenumbers.dtype}')
     #Check that the demand is reasonable
     if framenumbers.min() < 0:
-        customlog.log_error('Asked for negative framenumber ??')
-        return None
+        raise IndexError(f'Negative frame number requested ({framenumbers.min()}) for the video {acquisition_path}')
     if framenumbers.max() >= number_of_available_frames:
-        customlog.log_error(
-            f'Requested framenumber {framenumbers.max()} while there are only {number_of_available_frames} frames for this dataset.')
-        return None
+        raise IndexError(f'Frame number {framenumbers.max()} requested, while the video {acquisition_path} has '
+                         f'{number_of_available_frames} frames (0 to {number_of_available_frames - 1}).')
     return framenumbers
 
 ## Time data
 def get_t_frames(acquisition_path: Optional[str] = None, framenumbers: Framenumbers = None,
-                 *, dataset: Optional[str] = None, acquisition: Optional[str] = None, root_path: Optional[str] = None) -> Optional[np.ndarray]:
+                 *, dataset: Optional[str] = None, acquisition: Optional[str] = None, root_path: Optional[str] = None) -> np.ndarray:
     """Returns the time, in frames (integers)"""
     acquisition_path = resolve_acquisition_path(acquisition_path, dataset=dataset, acquisition=acquisition, root_path=root_path)
     return format_framenumbers(acquisition_path, framenumbers=framenumbers).astype(float)
 def get_times(acquisition_path: Optional[str] = None, framenumbers: Optional[np.ndarray] = None, unit=None,
-              *, dataset: Optional[str] = None, acquisition: Optional[str] = None, root_path: Optional[str] = None) -> Optional[np.ndarray]:
+              *, dataset: Optional[str] = None, acquisition: Optional[str] = None, root_path: Optional[str] = None) -> np.ndarray:
     """Returns the times at which `framenumbers` were taken, in the given unit (s by default)."""
     acquisition_path = resolve_acquisition_path(acquisition_path, dataset=dataset, acquisition=acquisition, root_path=root_path)
     framenumbers = format_framenumbers(acquisition_path, framenumbers)
-    if framenumbers is None:
-        customlog.log_error("ERROR Wrong framenumber, couldnt format it")
-        return None
 
     # Retrieve the frames
     if is_this_a_gcv(acquisition_path):
@@ -826,16 +812,12 @@ def get_times(acquisition_path: Optional[str] = None, framenumbers: Optional[np.
         times = times * seconds_to(unit)
     else:
         freq_hz = get_acquisition_frequency(acquisition_path, unit='Hz')
-        if not freq_hz:
-            # None when the frequency could not be read, 0 when the video does not give it
-            customlog.log_error(f'Could not get times: unknown acquisition frequency ({freq_hz})')
-            return None
         times = framenumbers / freq_hz * seconds_to(unit)
 
     return times
 
 def get_t_s(acquisition_path: Optional[str] = None, framenumbers: Framenumbers = None,
-            *, dataset: Optional[str] = None, acquisition: Optional[str] = None, root_path: Optional[str] = None) -> Optional[np.ndarray]:
+            *, dataset: Optional[str] = None, acquisition: Optional[str] = None, root_path: Optional[str] = None) -> np.ndarray:
     """
     Returns the time at which `framenumbers` were taken, in seconds.
 
@@ -855,7 +837,7 @@ def get_t_s(acquisition_path: Optional[str] = None, framenumbers: Framenumbers =
     return get_times(acquisition_path, framenumbers=framenumbers, unit='s')
 
 def get_t_ms(acquisition_path: Optional[str] = None, framenumbers: Framenumbers = None,
-             *, dataset: Optional[str] = None, acquisition: Optional[str] = None, root_path: Optional[str] = None) -> Optional[np.ndarray]:
+             *, dataset: Optional[str] = None, acquisition: Optional[str] = None, root_path: Optional[str] = None) -> np.ndarray:
     """
     Returns the time at which `framenumbers` were taken, in milliseconds.
 
@@ -994,7 +976,7 @@ def are_there_missing_frames(acquisition_path: Optional[str] = None, framenumber
 
 # ROI | subRegion
 def get_geometry(acquisition_path: Optional[str] = None, framenumbers: Framenumbers = None, subregion: Subregion = None,
-                 *, dataset: Optional[str] = None, acquisition: Optional[str] = None, root_path: Optional[str] = None) -> Optional[Tuple]:
+                 *, dataset: Optional[str] = None, acquisition: Optional[str] = None, root_path: Optional[str] = None) -> Tuple:
     """
     Returs the triplet (length, height, width) of a video, i.e. its number of frames, and frame geometry in pixels.
 
@@ -1013,11 +995,7 @@ def get_geometry(acquisition_path: Optional[str] = None, framenumbers: Framenumb
     """
     acquisition_path = resolve_acquisition_path(acquisition_path, dataset=dataset, acquisition=acquisition, root_path=root_path)
     customlog.log_subtrace('func:get_geometry')
-    if not is_this_a_video(acquisition_path):
-        customlog.log_error(f"There is no video at {acquisition_path}. Could not get geometry.")
-        return None
     formatted_fns = format_framenumbers(acquisition_path, framenumbers)
-    if formatted_fns is None: return None
 
     # get the video length
     length = formatted_fns.size
@@ -1028,12 +1006,8 @@ def get_geometry(acquisition_path: Optional[str] = None, framenumbers: Framenumb
         height, width = get_frame_geometry_gcv(acquisition_path)
         sampleframe = crop_frame(np.empty((height, width)), subregion=subregion)
     else:
-        # General method
-        sampleframe = get_frame(acquisition_path, int(formatted_fns[0]), subregion=subregion)
-
-        if sampleframe is None:
-            customlog.log_error(f'Video {acquisition_path}: Could not get geometry (frame 0 unavailable)')
-            return None
+        # General method: a sample frame (the first one, so that its number exists even for an empty selection)
+        sampleframe = get_frame(acquisition_path, 0, subregion=subregion)
     height, width = sampleframe.shape
 
     return length, height, width
@@ -1041,7 +1015,7 @@ def get_geometry(acquisition_path: Optional[str] = None, framenumbers: Framenumb
 ## Space data
 def get_z_px(acquisition_path: Optional[str] = None, framenumbers: Framenumbers = None, subregion: Subregion = None,
              resize_factor: int = 1,
-             *, dataset: Optional[str] = None, acquisition: Optional[str] = None, root_path: Optional[str] = None) -> Optional[np.ndarray]:
+             *, dataset: Optional[str] = None, acquisition: Optional[str] = None, root_path: Optional[str] = None) -> np.ndarray:
     """
     Returns the vertical coordinates of the pixels of the frames cropped to `subregion`, in pixels.
 
@@ -1065,7 +1039,7 @@ def get_z_px(acquisition_path: Optional[str] = None, framenumbers: Framenumbers 
 
 def get_x_px(acquisition_path: Optional[str] = None, framenumbers: Framenumbers = None, subregion: Subregion = None,
              resize_factor: int = 1,
-             *, dataset: Optional[str] = None, acquisition: Optional[str] = None, root_path: Optional[str] = None) -> Optional[np.ndarray]:
+             *, dataset: Optional[str] = None, acquisition: Optional[str] = None, root_path: Optional[str] = None) -> np.ndarray:
     """
     Returns the horizontal coordinates of the pixels of the frames cropped to `subregion`, in pixels.
 
@@ -1089,7 +1063,7 @@ def get_x_px(acquisition_path: Optional[str] = None, framenumbers: Framenumbers 
 
 def get_x_mm(acquisition_path: Optional[str] = None, framenumbers: Framenumbers = None, subregion: Subregion = None,
              resize_factor: int = 1, px_per_mm: float = 1.,
-             *, dataset: Optional[str] = None, acquisition: Optional[str] = None, root_path: Optional[str] = None) -> Optional[np.ndarray]:
+             *, dataset: Optional[str] = None, acquisition: Optional[str] = None, root_path: Optional[str] = None) -> np.ndarray:
     """
     Returns the horizontal coordinates of the pixels of the frames cropped to `subregion`, in millimeters.
 
@@ -1113,14 +1087,14 @@ def get_x_mm(acquisition_path: Optional[str] = None, framenumbers: Framenumbers 
 
 def get_x_m(acquisition_path: Optional[str] = None, framenumbers: Framenumbers = None, subregion: Subregion = None,
             resize_factor: int = 1, px_per_mm: float = 1.,
-            *, dataset: Optional[str] = None, acquisition: Optional[str] = None, root_path: Optional[str] = None) -> Optional[np.ndarray]:
+            *, dataset: Optional[str] = None, acquisition: Optional[str] = None, root_path: Optional[str] = None) -> np.ndarray:
     """Returns the horizontal coordinates of the pixels of the frames cropped to `subregion`, in m."""
     acquisition_path = resolve_acquisition_path(acquisition_path, dataset=dataset, acquisition=acquisition, root_path=root_path)
     return get_x_mm(acquisition_path, framenumbers, subregion, resize_factor, px_per_mm) / 1e3
 
 def get_x_um(acquisition_path: Optional[str] = None, framenumbers: Framenumbers = None, subregion: Subregion = None,
              resize_factor: int = 1, px_per_mm: float = 1.,
-             *, dataset: Optional[str] = None, acquisition: Optional[str] = None, root_path: Optional[str] = None) -> Optional[np.ndarray]:
+             *, dataset: Optional[str] = None, acquisition: Optional[str] = None, root_path: Optional[str] = None) -> np.ndarray:
     """Returns the horizontal coordinates of the pixels of the frames cropped to `subregion`, in um."""
     acquisition_path = resolve_acquisition_path(acquisition_path, dataset=dataset, acquisition=acquisition, root_path=root_path)
     return get_x_mm(acquisition_path, framenumbers, subregion, resize_factor, px_per_mm) * 1e3
@@ -1129,7 +1103,7 @@ def get_x_um(acquisition_path: Optional[str] = None, framenumbers: Framenumbers 
 
 # Frames getting
 def get_frames(acquisition_path: Optional[str] = None, framenumbers: Framenumbers = None, subregion: Subregion = None,
-               *, dataset: Optional[str] = None, acquisition: Optional[str] = None, root_path: Optional[str] = None) -> Optional[np.ndarray]:
+               *, dataset: Optional[str] = None, acquisition: Optional[str] = None, root_path: Optional[str] = None) -> np.ndarray:
     """
     Extracts several frames from a video. Using framenumbers=None returns all available frames (can be very heavy).
 
@@ -1147,13 +1121,7 @@ def get_frames(acquisition_path: Optional[str] = None, framenumbers: Framenumber
 
     """
     acquisition_path = resolve_acquisition_path(acquisition_path, dataset=dataset, acquisition=acquisition, root_path=root_path)
-    if not is_this_a_video(acquisition_path):
-        customlog.log_error(f"There is no video at {acquisition_path}. Could not get frames")
-        return None
     framenumbers = format_framenumbers(acquisition_path, framenumbers)
-    if framenumbers is None:
-        customlog.log_warning(f"No framenumbers specified: could not get frames for {acquisition_path}")
-        return None
 
     # Retrieve the frames
     if is_this_a_gcv(acquisition_path):
@@ -1169,8 +1137,7 @@ def get_frames(acquisition_path: Optional[str] = None, framenumbers: Framenumber
     elif is_this_a_mov(acquisition_path):
         frames = get_frames_mov(acquisition_path, framenumbers)
     else:
-        customlog.log_error(f'Cannot get frames: there is no video at {acquisition_path}')
-        return None
+        raise FileNotFoundError(f'There is no video at {acquisition_path}')
 
     # crop the subregion
     frames = crop_frames(frames, subregion=subregion)
@@ -1184,7 +1151,7 @@ def get_frames(acquisition_path: Optional[str] = None, framenumbers: Framenumber
     return frames
 
 def get_frame(acquisition_path: Optional[str] = None, framenumber: Optional[int] = None, subregion: Subregion = None,
-              *, dataset: Optional[str] = None, acquisition: Optional[str] = None, root_path: Optional[str] = None) -> Optional[np.ndarray]:
+              *, dataset: Optional[str] = None, acquisition: Optional[str] = None, root_path: Optional[str] = None) -> np.ndarray:
     """
     Extracts a single frame of a video.
 
@@ -1202,17 +1169,9 @@ def get_frame(acquisition_path: Optional[str] = None, framenumber: Optional[int]
 
     """
     acquisition_path = resolve_acquisition_path(acquisition_path, dataset=dataset, acquisition=acquisition, root_path=root_path)
-    if not is_this_a_video(acquisition_path):
-        customlog.log_error(f"There is no video at {acquisition_path}. Could not get frame {framenumber}.")
-        return None
     if framenumber is None:
-        customlog.log_warning(f"No framenumber specified: could not get frame for {acquisition_path}")
-        return None
-    frames = get_frames(acquisition_path, np.array([framenumber]), subregion=subregion)
-    if frames is None:
-        customlog.log_warning(f"Could not get frame {framenumber} for {acquisition_path}")
-        return None
-    return frames[0]
+        raise TypeError('get_frame needs the number of the frame to get (framenumber)')
+    return get_frames(acquisition_path, np.array([framenumber]), subregion=subregion)[0]
 
 ###### SPECIFIC VIDEO READING
 pass
@@ -1239,7 +1198,8 @@ from .reading_tiffs import (find_available_tiffs, find_available_t16, find_avail
 from .reading_videotags import (parse_recording_settings, recorded_capture_frequency, recorded_lost_frames,
                                 get_recording_settings_of_file, read_mkv_tag_strings, read_mp4_tag_strings)
 from .reading_mkv import (find_available_mkv, is_this_a_mkv, capture_mkv, get_number_of_available_frames_mkv,
-                          get_recording_settings_mkv, get_acquisition_frequency_mkv, get_frames_mkv)
+                          get_recording_settings_mkv, get_acquisition_frequency_mkv, get_frame_geometry_mkv,
+                          get_frames_mkv)
 
 ### LOSSY COMPRESSED VIDEO (mp4) READING
 
@@ -1277,7 +1237,6 @@ def remove_bckgnd_from_frame(frame, bckgnd: np.ndarray = None):
 # Crop to a subregion
 def crop_frames(frames, subregion: Subregion = None):
     """Crops frames to a subregion (start_x, start_y, end_x, end_y)."""
-    if frames is None: return None
     if subregion is not None:
         start_x, start_y, end_x, end_y = subregion
         return frames[:, start_y:end_y, start_x:end_x]
