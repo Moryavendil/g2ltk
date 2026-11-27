@@ -740,8 +740,6 @@ def get_acquisition_duration(acquisition_path: Optional[str] = None, framenumber
 
     if is_this_a_gcv(acquisition_path):
         return get_acquisition_duration_gcv(acquisition_path, framenumbers=framenumbers, unit=unit)
-    elif is_this_a_t16(acquisition_path):
-        return get_acquisition_duration_t16(acquisition_path, framenumbers=framenumbers, unit=unit)
     else:
         # Duration is the time elapsed between the first and the last frame, consistent with gcv:
         # for the whole video (or any contiguous selection) this is (number of frames - 1) / fps
@@ -807,9 +805,6 @@ def get_times(acquisition_path: Optional[str] = None, framenumbers: Optional[np.
     # Retrieve the frames
     if is_this_a_gcv(acquisition_path):
         times = get_times_gcv(acquisition_path, framenumbers, unit=unit)
-    elif is_this_a_t16(acquisition_path):
-        times = (np.arange(framenumbers.max() + 1) / get_acquisition_frequency_t16(acquisition_path))[framenumbers]
-        times = times * seconds_to(unit)
     else:
         freq_hz = get_acquisition_frequency(acquisition_path, unit='Hz')
         times = framenumbers / freq_hz * seconds_to(unit)
@@ -1191,7 +1186,7 @@ from .reading_gcv import (Meta, Stamps, find_available_gcv, gcv_path_of, is_this
 from .reading_tiffs import (find_available_tiffs, find_available_t16, find_available_t8, is_this_a_tiff, is_this_a_t16,
                             is_this_a_t8, get_number_of_available_frames_t16, get_number_of_available_frames_t8,
                             get_frames_t16, get_frames_t16_conservequality, get_frames_t8,
-                            get_acquisition_frequency_t16, get_acquisition_frequency_t8, get_acquisition_duration_t16)
+                            set_acquisition_frequency, get_acquisition_frequency_t16, get_acquisition_frequency_t8)
 
 ### LOSSLESSLY COMPRESSED VIDEO (mkv) READING
 

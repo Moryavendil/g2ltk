@@ -18,19 +18,20 @@ Saving figures
 Styles and figure sizes
 -----------------------
 
-These functions are in ``g2ltk.plotting.styling``; ``configure_mpl``, ``figsize``, ``set_figw`` and
-``latex_preamble`` are also available directly in ``g2ltk.plotting``.
+These functions are in ``g2ltk.plotting.styling``; ``configure_mpl``, ``figsize``, ``set_figw``,
+``latex_preamble``, ``register_style`` and ``set_screen_DPI`` are also available directly in ``g2ltk.plotting``.
 
 .. currentmodule:: g2ltk.plotting.styling
 
 .. autofunction:: configure_mpl
 .. autofunction:: figsize
 .. autofunction:: set_figw
+.. autofunction:: register_style
+.. autofunction:: set_screen_DPI
 .. autofunction:: get_screen_DPI
 .. autofunction:: fetch_styledict
 .. autofunction:: styled
 .. autofunction:: latex_preamble
-.. autofunction:: get_latex_preamble
 
 .. currentmodule:: g2ltk.plotting
 
@@ -58,10 +59,11 @@ Axes
 Colors
 ------
 
-``g2ltk.plotting`` also has colors (``gray``, ``red``, ``blue``, ``green``), the colors and colormaps of the
-quantities of the rivulet experiments (``color_w``, ``cmap_w``, ``color_z``, ``cmap_z``, ``color_q``...), cyclic
-colormaps for angles (``anglecmap``, ``anglecmap_shifted`` and their reversed versions ``_r``), and the default style
-of error bars and filled areas (``errorbar_kw_default``, ``fill_between_kw_default``).
+``g2ltk.plotting`` also has colors (``gray``, ``red``, ``blue``, ``green``), cyclic colormaps for angles
+(``anglecmap``, ``anglecmap_shifted`` and their reversed versions ``_r``), and the default style of error bars and
+filled areas (``errorbar_kw_default``, ``fill_between_kw_default``).
+
+.. autofunction:: cmap_from_white
 
 Presentations with Voilà
 ------------------------

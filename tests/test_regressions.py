@@ -285,11 +285,3 @@ def test_create_worksheet_without_columns(tmp_path):
     worksheet = vr.load_or_create_worksheet('dataset', 'results', root_path=str(tmp_path))
     assert list(worksheet['acquisition']) == ['acq1']
 
-
-### PLOTTING
-
-def test_thezprez_latex_preamble():
-    # The style 'thezprez' was spelled 'thezpresz', and got the general preamble instead of the thesis one
-    styling = pytest.importorskip('g2ltk.plotting.styling')
-    assert styling.latex_preamble('thezprez') == styling.LATEX_STYLE_THESIS
-

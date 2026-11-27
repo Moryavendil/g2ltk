@@ -1,8 +1,7 @@
 Plotting
 ========
 
-``g2ltk.plotting`` sets up matplotlib for figures that fit the page of an article, a thesis or a presentation, and
-saves them.
+``g2ltk.plotting`` sets up matplotlib for figures that fit the page of an article or a presentation, and saves them.
 
 .. code-block:: python
 
@@ -13,13 +12,25 @@ saves them.
 Styles
 ------
 
-``activate_saveplot`` renders the text with LaTeX, with the fonts and sizes of a style: ``'aps'``, ``'jfm'``,
-``'presentation'``, ``'thesis'``... (LaTeX must be installed). ``deactivate_saveplot`` goes back to the faster
-rendering of matplotlib, for working.
+``activate_saveplot`` renders the text with LaTeX, with the fonts and sizes of a style: ``'aps'``, ``'jfm'`` or
+``'presentation'`` (LaTeX must be installed). ``deactivate_saveplot`` goes back to the faster rendering of
+matplotlib, for working.
 
 .. code-block:: python
 
     plotting.activate_saveplot(style='jfm')
+
+``register_style`` adds a style of your own, e.g. for a thesis, with its font sizes, figure widths and LaTeX preamble
+(packages, macros):
+
+.. code-block:: python
+
+    plotting.register_style('thesis', {'fontsize': 10, 'fontsize_inset': 9,
+                                       'figw': {'simple': 70 * plotting.in_per_mm, 'double': 155 * plotting.in_per_mm},
+                                       'latex_preamble': r'\usepackage{erewhon}'})
+    plotting.activate_saveplot(style='thesis')
+
+``set_screen_DPI`` sets the resolution of your screen, so that the figures are displayed at their real size.
 
 Figure sizes
 ------------

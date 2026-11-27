@@ -918,3 +918,24 @@ def test_t8_frames(tmp_path):
     assert frames.dtype == np.uint8
     np.testing.assert_array_equal(frames, frames8)
     np.testing.assert_array_equal(vr.get_frames(acquisition_path, framenumbers=[1]), frames8[[1]])
+
+
+def test_tiff_frequency_set_by_the_user(tmp_path):
+    frames8 = np.zeros((4, 4, 4), dtype=np.uint8)
+    acquisition_path = write_tiff_video(tmp_path / 'acq8', frames8)
+    vr.set_acquisition_frequency(acquisition_path, 100.)
+    try:
+        assert vr.get_acquisition_frequency(acquisition_path) == 100.
+        np.testing.assert_allclose(vr.get_t_s(acquisition_path), [0, 0.01, 0.02, 0.03])
+        assert vr.get_acquisition_duration(acquisition_path, framenumbers=[0, 2], unit='ms') == pytest.approx(20.)
+        # the same video, designated by another path
+        assert vr.get_acquisition_frequency(str(tmp_path / '.' / 'acq8')) == 100.
+    finally:
+        vr.set_acquisition_frequency(acquisition_path, None)
+    with pytest.raises(ValueError, match='set_acquisition_frequency'):
+        vr.get_acquisition_frequency(acquisition_path)
+
+
+def test_set_acquisition_frequency_of_another_video():
+    with pytest.raises(ValueError, match='tiff'):
+        vr.set_acquisition_frequency(path_of('test_mp4'), 25.)

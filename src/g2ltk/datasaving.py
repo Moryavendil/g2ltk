@@ -4,11 +4,6 @@ import os
 
 from g2ltk import __version__
 from g2ltk import customlog
-# customlog has log_error, log_warning, log_info, log_subinfo, log_debug, log_trace and log_subtrace
-
-# WE DO NOT LOAD THESE< SO USING WITHA  VIDEO WILL RAISE AN ERROR...
-# from g2ltk import videoreading
-# from g2ltk.rivulets import rivuletfinding
 
 save_directory: str = '.datacache'
 index_name: str = 'index'
@@ -551,58 +546,6 @@ def save_data(data: Any, parameters: dict) -> None:
     customlog.log_trace(f'save_data: saved "{filename}"')
 
 
-def auto_data_generating_fn(parameters: Dict[str, Any]) -> Any:
-    """
-    Dispatch data generation to the appropriate rivulet-finding routine.
-
-    .. deprecated:: 1.3.0
-        The rivulet-finding routines are no longer available from this module:
-        pass your own ``data_generating_fn`` instead. Logs an error and returns ``None``.
-
-    Parameters
-    ----------
-    parameters : dict
-        Must contain ``'datatype'``.  Additional keys are forwarded as
-        keyword arguments to the underlying routine.  ``'dataset'`` and
-        ``'acquisition'`` should normally be present; a warning is logged
-        when they are missing.
-
-    Returns
-    -------
-    None
-        Always, since this function is deprecated.
-    """
-    customlog.log_error('auto_data_generating_fn is deprecated: pass a data_generating_fn to generate the data.')
-    return None
-
-    # Deprecated content, kept for reference
-    # datatype = parameters.get('datatype', None)
-    # customlog.log_debug(f'auto_data_generating_fn: generating "{datatype}"')
-    #
-    # # SANITY: warn if commonly required keys are absent
-    # for required_key in ('dataset', 'acquisition'):
-    #     if required_key not in parameters:
-    #         customlog.log_warning(
-    #             f'auto_data_generating_fn: "{required_key}" not found in parameters — '
-    #             f'downstream call may fail'
-    #         )
-    #
-    # if datatype is None:
-    #     customlog.log_error('auto_data_generating_fn: datatype is None')
-    #     return None
-    # elif datatype == 'bos':
-    #     return rivuletfinding.find_bos(**parameters)
-    # elif datatype == 'borders':
-    #     return rivuletfinding.find_borders(**parameters)
-    # elif datatype == 'fwhmol':
-    #     return rivuletfinding.find_fwhmol(**parameters)
-    # elif datatype == 'bol':
-    #     return rivuletfinding.find_bol(**parameters)
-    # else:
-    #     customlog.log_error(f'auto_data_generating_fn: unrecognised datatype "{datatype}"')
-    #     return None
-
-
 def fetch_or_generate(datatype: Optional[str] = None, dataset: Optional[str] = None, acquisition: Optional[str] = None,
                       parameters: dict = None, data_generating_fn=None) -> Any:
     """
@@ -615,7 +558,7 @@ def fetch_or_generate(datatype: Optional[str] = None, dataset: Optional[str] = N
     Parameters
     ----------
     datatype : str, optional
-        Type of data to fetch or generate (e.g. ``'bos'``, ``'borders'``).
+        Type of data to fetch or generate (e.g. ``'psd'``).
     dataset : str, optional
         Dataset identifier.
     acquisition : str, optional
@@ -657,27 +600,22 @@ def fetch_or_generate_data_from_parameters(datatype: str, parameters: dict,
         performed.
 
     **Video mode** (``'framenumbers'`` key present)
-        *Disabled for now*: logs an error and returns ``None`` (see the TODO
-        in the code). Once enabled:
-        checks which framenumbers are already cached.  If the wanted subset is
-        fully covered, the cached slice is returned.  Otherwise the missing
-        frames are generated in chunks of 500, the complete array is saved,
-        and the originally requested subset is returned via a single
-        tail-recursion.  ``'framenumbers'`` may be ``None`` (meaning *all
-        available frames*) or an integer array of specific frame indices.
+        *Not available for now*: raises NotImplementedError. It is meant to
+        cache data computed frame by frame, and to compute only the frames
+        that are not cached yet.
 
     Parameters
     ----------
     datatype : str
-        Type of data (e.g. ``'bos'``, ``'borders'``, ``'fwhmol'``,
-        ``'bol'``).
+        Type of data (e.g. ``'psd'``), part of the parameters under which it
+        is saved.
     parameters : dict
         Generation / retrieval parameters.  ``'datatype'`` is added
         automatically, to a copy: the dict given is not modified.
     data_generating_fn : callable, optional
         Function with signature ``fn(parameters: dict) -> Any`` used to
-        produce data when the cache misses.  Defaults to
-        `auto_data_generating_fn` when ``None``.
+        produce data when the cache misses. It can be omitted only to fetch
+        data that is already cached.
 
     Returns
     -------
@@ -686,29 +624,17 @@ def fetch_or_generate_data_from_parameters(datatype: str, parameters: dict,
 
     Raises
     ------
+    ValueError
+        If the data is not cached, and there is no data_generating_fn to generate it.
     TypeError
         If data_generating_fn returns None.
     NotImplementedError
         In video mode (``'framenumbers'`` in the parameters), not available for now.
-
-    Notes
-    -----
-    In video mode, when ``available_fns`` is ``None`` (all frames cached) and
-    ``wanted_fns`` is a specific array, ``data[wanted_fns]`` is returned
-    without shape-compatibility validation — the caller is responsible for
-    ensuring the index is meaningful for the stored array.
-
-    The ``'bol'`` and ``'fwhmol'`` datatypes unconditionally pre-generate
-    ``'borders'`` as a side-effect (video mode only, via the rivulet
-    workflow).
     """
     customlog.log_subinfo(f'fetch_or_generate_data_from_parameters: "{datatype}"')
     customlog.log_subtrace(f'Parameters: {parameters}')
 
     parameters = {**parameters, 'datatype': datatype}  # a copy: the dict of the caller is not modified
-
-    if data_generating_fn is None:
-        data_generating_fn = auto_data_generating_fn
 
     # ------------------------------------------------------------------ #
     # GENERIC MODE — no framenumbers key in parameters                    #
@@ -722,6 +648,9 @@ def fetch_or_generate_data_from_parameters(datatype: str, parameters: dict,
             return cached
 
         customlog.log_debug('fetch_or_generate_data_from_parameters: cache miss — generating data')
+        if data_generating_fn is None:
+            raise ValueError(f'No data saved with the parameters {parameters}, and no data_generating_fn to '
+                             f'generate it.')
         data = data_generating_fn(parameters)
         if data is None:
             raise TypeError(f'fetch_or_generate_data_from_parameters: the data_generating_fn {data_generating_fn} '
@@ -732,122 +661,7 @@ def fetch_or_generate_data_from_parameters(datatype: str, parameters: dict,
     # ------------------------------------------------------------------ #
     # VIDEO MODE — framenumbers key is present                            #
     # ------------------------------------------------------------------ #
-    # TODO: video mode is disabled for now. It relies on rivuletfinding and videoreading, which this
-    #  module does not import (see the top of the file), so it could only fail with a NameError.
-    #  Re-enable it once the acquisition path and number of frames can be obtained without rivuletfinding.
+    # TODO: the video mode (caching data computed frame by frame, and computing only the frames that are not cached)
+    #  is not available: its former implementation depended on the rivulet analyses, which are no longer in g2ltk.
     raise NotImplementedError('fetch_or_generate_data_from_parameters: the video mode (framenumbers in the '
                               'parameters) is not available for now')
-
-    # Disabled video mode, kept for reference
-    # # ------------------------------------------------------------------ #
-    # # VIDEO MODE — framenumbers key is present                            #
-    # # ------------------------------------------------------------------ #
-    # customlog.log_debug('fetch_or_generate_data_from_parameters: video mode (framenumbers present)')
-    #
-    # # Pre-generate border data for derived types (rivulet-specific)
-    # if datatype in ('bol', 'fwhmol'):
-    #     customlog.log_debug(f'Pre-generating "borders" required by "{datatype}"')
-    #     fetch_or_generate_data_from_parameters('borders', {**parameters},
-    #                                            data_generating_fn=data_generating_fn)
-    #
-    # available_fns = framenumbers_available(parameters)
-    # wanted_fns = parameters['framenumbers']
-    # customlog.log_trace(f'wanted_framenumbers    = {wanted_fns}')
-    # customlog.log_trace(f'available_framenumbers = {available_fns}')
-    #
-    # if available_fns is None:
-    #     # All frames are cached
-    #     customlog.log_debug('All framenumbers available in cache')
-    #     data = fetch_saved_data(parameters)
-    #
-    #     if data is None:
-    #         # Cache reported everything available but fetch failed — fall through to regeneration
-    #         customlog.log_warning(
-    #             'fetch_or_generate_data_from_parameters: '
-    #             'cache indicated all fns available but fetch returned None — regenerating'
-    #         )
-    #     else:
-    #         return data if wanted_fns is None else data[wanted_fns]
-    #
-    # else:
-    #     # Partial or no cache
-    #     if wanted_fns is not None:
-    #         overlap = np.isin(wanted_fns, available_fns, assume_unique=True)
-    #         customlog.log_debug(
-    #             f'{len(available_fns)} fns available, '
-    #             f'{len(wanted_fns)} wanted, '
-    #             f'{overlap.sum()} overlap'
-    #         )
-    #         if overlap.sum() == len(wanted_fns):
-    #             # All wanted frames are cached — return the slice directly
-    #             customlog.log_debug('All wanted framenumbers cached — skipping generation')
-    #             data = fetch_saved_data(parameters)
-    #             return data[np.isin(available_fns, wanted_fns, assume_unique=True)]
-    #         else:
-    #             # Some wanted frames are missing — generate the union
-    #             total_fns = np.sort(np.unique(np.concatenate((wanted_fns, available_fns))))
-    #             customlog.log_debug(
-    #                 f'Need to generate {len(total_fns) - len(available_fns)} new frame(s)'
-    #             )
-    #     else:
-    #         customlog.log_debug('All framenumbers wanted; will generate everything')
-    #         total_fns = None
-    #
-    # # --- Generation (video mode) ---
-    # customlog.log_debug('Generating video data')
-    # total_fns_explicit = total_fns
-    # if total_fns is None:
-    #     acquisition_path = rivuletfinding.get_acquisition_path_from_parameters(**parameters)
-    #     total_fns_explicit = np.arange(
-    #         videoreading.get_number_of_available_frames(acquisition_path)
-    #     )
-    #     customlog.log_debug(f'Total frames in acquisition: {len(total_fns_explicit)}')
-    #
-    # if len(total_fns_explicit) == 0:
-    #     customlog.log_warning('fetch_or_generate_data_from_parameters: no frames to generate')
-    #     return None
-    #
-    # chunk_size: int = 500
-    # number_of_chunks: int = (
-    #     len(total_fns_explicit) // chunk_size
-    #     + (len(total_fns_explicit) % chunk_size != 0)
-    # )
-    # customlog.log_debug(
-    #     f'Splitting {len(total_fns_explicit)} frame(s) into '
-    #     f'{number_of_chunks} chunk(s) of {chunk_size}'
-    # )
-    #
-    # # First chunk
-    # parameters['framenumbers'] = total_fns_explicit[:chunk_size]
-    # customlog.log_info(f'Generating {datatype} (chunk 1/{number_of_chunks})')
-    # data = data_generating_fn(parameters)
-    #
-    # if data is None:
-    #     customlog.log_error(
-    #         'fetch_or_generate_data_from_parameters: '
-    #         'first chunk returned None — aborting generation'
-    #     )
-    #     return None
-    #
-    # # Subsequent chunks
-    # for i in range(1, number_of_chunks):
-    #     customlog.log_info(f'Generating {datatype} (chunk {i + 1}/{number_of_chunks})')
-    #     parameters['framenumbers'] = total_fns_explicit[i * chunk_size:(i + 1) * chunk_size]
-    #     chunk = data_generating_fn(parameters)
-    #
-    #     if chunk is None:
-    #         customlog.log_warning(
-    #             f'fetch_or_generate_data_from_parameters: '
-    #             f'chunk {i + 1}/{number_of_chunks} returned None — skipping'
-    #         )
-    #         continue
-    #
-    #     data = np.concatenate((data, chunk))
-    #
-    # # Save the full generated array, then recurse once to return the right subset
-    # parameters['framenumbers'] = total_fns
-    # save_data(data, parameters)
-    #
-    # parameters['framenumbers'] = wanted_fns
-    # return fetch_or_generate_data_from_parameters(datatype, parameters,
-    #                                               data_generating_fn=data_generating_fn)

@@ -1,16 +1,16 @@
-from typing import Optional, List
+from typing import Dict, Optional, List
 import numpy as np
 import os # to navigate in the directories
 
 from .. import customlog
-from . import split_acquisition_path, seconds_to
+from . import split_acquisition_path
 
 # The names g2ltk.videoreading imports from this module: add new public functions here and to that import
 __all__ = ['find_available_tiffs', 'find_available_t16', 'find_available_t8', 'is_this_a_tiff',
            'is_this_a_t16', 'is_this_a_t8', 'get_number_of_available_frames_t16',
            'get_number_of_available_frames_t8', 'get_frames_t16', 'get_frames_t16_conservequality',
-           'get_frames_t8', 'get_acquisition_frequency_t16', 'get_acquisition_frequency_t8',
-           'get_acquisition_duration_t16']
+           'get_frames_t8', 'set_acquisition_frequency', 'get_acquisition_frequency_t16',
+           'get_acquisition_frequency_t8']
 
 ###### TIFF 16-BITS VIDEO (t16) READING
 from PIL import Image
@@ -174,71 +174,67 @@ def get_frames_t8(acquisition_path:str, framenumbers:np.ndarray) -> np.ndarray:
     """Reads frames of a t8 video."""
     return _read_tiff_frames(acquisition_path, framenumbers, np.uint8)
 
+# The acquisition frequencies of the tiff videos, which tiff images do not store: given with set_acquisition_frequency,
+# by absolute path of the acquisition
+_tiff_frequencies: Dict[str, float] = {}
+
+def set_acquisition_frequency(acquisition_path: str, frequency: Optional[float]) -> None:
+    """
+    Sets the acquisition frequency of a tiff video (t16 or t8), which tiff images do not store.
+
+    It is then used by get_acquisition_frequency, get_times, get_acquisition_duration... for this video, until the end
+    of the Python session.
+
+    Parameters
+    ----------
+    acquisition_path : str
+        path to the folder of tiff images
+    frequency : float or None
+        the acquisition frequency, in Hz. None forgets the frequency set before.
+
+    Raises
+    ------
+    ValueError
+        If there is no tiff video at acquisition_path, or if the frequency is not positive.
+    """
+    if not is_this_a_tiff(acquisition_path):
+        raise ValueError(f'There is no tiff video (folder of tiff images) at {acquisition_path}: only the acquisition '
+                         f'frequency of tiff videos can be set.')
+    key = os.path.abspath(acquisition_path)
+    if frequency is None:
+        _tiff_frequencies.pop(key, None)
+        return
+    if not frequency > 0:
+        raise ValueError(f'The acquisition frequency must be positive, not {frequency}')
+    _tiff_frequencies[key] = float(frequency)
+
+def _tiff_frequency(acquisition_path: str, videotype: str) -> float:
+    """The acquisition frequency of a tiff video, given with set_acquisition_frequency."""
+    frequency = _tiff_frequencies.get(os.path.abspath(acquisition_path))
+    if frequency is None:
+        raise ValueError(f'The acquisition frequency of the {videotype} video {acquisition_path} is unknown, since tiff '
+                         f'images do not store it: give it with set_acquisition_frequency({acquisition_path!r}, '
+                         f'frequency_in_Hz).')
+    return frequency
+
 def get_acquisition_frequency_t16(acquisition_path: str) -> float:
-    """Returns the acquisition frequency of a t16 video (known for a few acquisitions, else 1)."""
-    if '20230309_chronos_b' in acquisition_path:
-        if 'f30tiff' in acquisition_path:
-            return 1200
-        if 'f40tiff' in acquisition_path:
-            return 1600
-        if 'f50tiff' in acquisition_path:
-            return 2000
-        if 'f60tiff' in acquisition_path:
-            return 600
-        if 'f80tiff' in acquisition_path:
-            return 800
-        if 'f100tiff' in acquisition_path:
-            return 1000
-        if 'f150tiff' in acquisition_path:
-            return 1500
-        if 'f250tiff' in acquisition_path:
-            return 2500
-        if 'f300tiff' in acquisition_path:
-            return 3000
-        if 'f400tiff' in acquisition_path:
-            return 4000
-        if 'f400stiff' in acquisition_path:
-            return 4000
-        if 'f600tiff' in acquisition_path:
-            return 6000
-        if 'f1000tiff' in acquisition_path:
-            return 10000
-        if 'f1500tiff' in acquisition_path:
-            return 10000
-    if '20230309_chronos_a' in acquisition_path:
-        if 'f30tiff' in acquisition_path:
-            return 1200
-        if 'f40tiff' in acquisition_path:
-            return 1600
-        if 'f50tiff' in acquisition_path:
-            return 2000
-        if 'f60tiff' in acquisition_path:
-            return 600
-        if 'f80tiff' in acquisition_path:
-            return 800
-        if 'f100tiff' in acquisition_path:
-            return 1000
-        if 'f150tiff' in acquisition_path:
-            return 1500
-        if 'f250tiff' in acquisition_path:
-            return 3000
-        if 'f300tiff' in acquisition_path:
-            return 3000
-        if 'f400tiff' in acquisition_path:
-            return 3000
-        if 'f400breakuptiff' in acquisition_path:
-            return 3000
-    raise ValueError(f'The acquisition frequency of the t16 video {acquisition_path} is unknown: tiff images do not '
-                     f'store it.')
+    """
+    Returns the acquisition frequency of a t16 video, in Hz, given with set_acquisition_frequency.
+
+    Raises
+    ------
+    ValueError
+        If it was not given.
+    """
+    return _tiff_frequency(acquisition_path, 't16')
 
 def get_acquisition_frequency_t8(acquisition_path: str) -> float:
-    """The acquisition frequency of a t8 video is not known: raises ValueError."""
-    raise ValueError(f'The acquisition frequency of the t8 video {acquisition_path} is unknown: tiff images do not '
-                     f'store it.')
+    """
+    Returns the acquisition frequency of a t8 video, in Hz, given with set_acquisition_frequency.
 
-def get_acquisition_duration_t16(acquisition_path: str, framenumbers:np.ndarray, unit = None) -> float:
-    """Returns the duration spanned by `framenumbers` in a t16 video."""
-    acqu_freq: float = get_acquisition_frequency_t16(acquisition_path)
-    acqu_frames: float = len(framenumbers)
-
-    return (acqu_frames - 1) / acqu_freq * seconds_to(unit)
+    Raises
+    ------
+    ValueError
+        If it was not given.
+    """
+    return _tiff_frequency(acquisition_path, 't8')

@@ -155,7 +155,7 @@ Folders of tiff images (t16, t8)
 .. autofunction:: get_frames_t8
 .. autofunction:: get_acquisition_frequency_t16
 .. autofunction:: get_acquisition_frequency_t8
-.. autofunction:: get_acquisition_duration_t16
+.. autofunction:: set_acquisition_frequency
 
 Losslessly compressed videos (mkv)
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~

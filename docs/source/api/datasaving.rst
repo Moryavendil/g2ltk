@@ -14,7 +14,6 @@ Fetching or generating data
 
 .. autofunction:: fetch_or_generate
 .. autofunction:: fetch_or_generate_data_from_parameters
-.. autofunction:: auto_data_generating_fn
 
 Saving and reading data
 -----------------------

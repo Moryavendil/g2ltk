@@ -199,3 +199,13 @@ def test_save_data_without_data_or_parameters_raises(tmp_path, monkeypatch, data
     monkeypatch.setattr(datasaving, 'index_path', os.path.join(save_directory, 'index.npz'))
     with pytest.raises(error):
         datasaving.save_data(data, parameters)
+
+def test_fetch_without_data_generating_fn(tmp_path, monkeypatch):
+    save_directory = str(tmp_path / 'cache')
+    monkeypatch.setattr(datasaving, 'save_directory', save_directory)
+    monkeypatch.setattr(datasaving, 'index_path', os.path.join(save_directory, 'index.npz'))
+    # cached data can be fetched without a data_generating_fn, but not generated
+    with pytest.raises(ValueError, match='no data_generating_fn'):
+        datasaving.fetch_or_generate('psd', dataset='ds', acquisition='acq')
+    datasaving.fetch_or_generate('psd', dataset='ds', acquisition='acq', data_generating_fn=lambda p: np.arange(3))
+    np.testing.assert_array_equal(datasaving.fetch_or_generate('psd', dataset='ds', acquisition='acq'), np.arange(3))

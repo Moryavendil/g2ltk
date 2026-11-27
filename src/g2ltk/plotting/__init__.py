@@ -15,7 +15,7 @@ in_per_mm = 1 / 25.4
 in_per_pt = 0.01384
 in_per_pc = 0.16605
 
-from .styling import configure_mpl, set_figw, latex_preamble, figsize
+from .styling import configure_mpl, set_figw, latex_preamble, figsize, register_style, set_screen_DPI
 
 def activate_saveplot(activate=True, font_size=None, style=None):
     """
@@ -27,17 +27,17 @@ def activate_saveplot(activate=True, font_size=None, style=None):
     * jfm
     * presentation / prez / ppt /pptx
 
-    Special:
-
-    * thesis
-    * thezprez
+    and those added with styling.register_style.
 
     Parameters
     ----------
     activate : bool, optional
         Whether to render the text with LaTeX. Default is True.
-    font_size : float, optional
+    font_size : float or 'inset', optional
+        The font size of the figures, in pt. 'inset' is the font size of the insets of the style. The default is the
+        font size of the style.
     style : str, optional
+        The name of the style. The default is the default style.
     """
     plt.rcParams['text.usetex'] = activate
     if activate:
@@ -81,8 +81,7 @@ def saveif(graph_name, imageonly=False, **kwargs):
         save_graphe(graph_name, imageonly=imageonly, **kwargs)
 
 from .colorscheme import (errorbar_kw_default, fill_between_kw_default, gray, red, blue, green, anglecmap, anglecmap_r,
-                          anglecmap_shifted, anglecmap_shifted_r, color_w, color_w_rgb, cmap_w_dict, cmap_w, color_z,
-                          color_z_rgb, cmap_z_dict, cmap_z, color_q, color_smallQ, color_bigQ, cmap_zonly, cmap_wonly)
+                          anglecmap_shifted, anglecmap_shifted_r, cmap_from_white)
 
 from .figlayout import force_aspect_ratio, subplots_adjust
 

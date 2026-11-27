@@ -1,10 +1,10 @@
+from typing import Optional
+
 import matplotlib.colors as col
 
 # The names g2ltk.plotting imports from this module: add new public functions here and to that import
 __all__ = ['errorbar_kw_default', 'fill_between_kw_default', 'gray', 'red', 'blue', 'green',
-           'anglecmap', 'anglecmap_r', 'anglecmap_shifted', 'anglecmap_shifted_r', 'color_w',
-           'color_w_rgb', 'cmap_w_dict', 'cmap_w', 'color_z', 'color_z_rgb', 'cmap_z_dict',
-           'cmap_z', 'color_q', 'color_smallQ', 'color_bigQ', 'cmap_zonly', 'cmap_wonly']
+           'anglecmap', 'anglecmap_r', 'anglecmap_shifted', 'anglecmap_shifted_r', 'cmap_from_white']
 
 # default settings
 errorbar_kw_default = {'capsize':3, 'ls':''}
@@ -20,33 +20,21 @@ anglecmap_r = col.LinearSegmentedColormap.from_list('anglecmap_r', [green, blue,
 anglecmap_shifted = col.LinearSegmentedColormap.from_list('anglecmap_shifted', [gray, blue, green, red, gray], N=256, gamma=1)
 anglecmap_shifted_r = col.LinearSegmentedColormap.from_list('anglecmap_shifted_r', [gray, blue, green, red, gray][::-1], N=256, gamma=1)
 
-# rivulet colors
-color_w = '#3d5da9'
-color_w_rgb = (61, 93, 169)
-cmap_w_dict = {'red':   [[0.0,  1.0, 1.0],
-                         [1.0,  color_w_rgb[0]/255, color_w_rgb[0]/255]],
-               'green': [[0.0,  1.0, 1.0],
-                         [1.0,  color_w_rgb[1]/255, color_w_rgb[1]/255]],
-               'blue':  [[0.0,  1.0, 1.0],
-                         [1.0,  color_w_rgb[2]/255, color_w_rgb[2]/255]]}
-cmap_w = col.LinearSegmentedColormap('white_to_w', segmentdata=cmap_w_dict, N=256)
+def cmap_from_white(color: str, name: Optional[str] = None) -> col.LinearSegmentedColormap:
+    """
+    Returns the colormap going from white to a color, e.g. for the intensity of a quantity drawn in this color.
 
+    Parameters
+    ----------
+    color : str or tuple
+        A matplotlib color ('#3d5da9', 'tab:blue', (0.2, 0.4, 0.7)...).
+    name : str, optional
+        The name of the colormap. The default is 'white_to_' followed by the color.
 
-color_z = '#ff1a1a'
-color_z_rgb = (255, 26, 26)
-cmap_z_dict = {'red':   [[0.0,  1.0, 1.0],
-                         [1.0,  color_z_rgb[0]/255, color_z_rgb[0]/255]],
-               'green': [[0.0,  1.0, 1.0],
-                         [1.0,  color_z_rgb[1]/255, color_z_rgb[1]/255]],
-               'blue':  [[0.0,  1.0, 1.0],
-                         [1.0,  color_z_rgb[2]/255, color_z_rgb[2]/255]]}
-cmap_z = col.LinearSegmentedColormap('white_to_z', segmentdata=cmap_z_dict, N=256)
-
-color_q = '#9c1ab2' # (dark version : #9c1ab2 | light version : #c320df
-
-# condition colors
-color_smallQ = '#008C00'
-color_bigQ = '#C29A49'
-
-cmap_zonly = 'PuOr_r'
-cmap_wonly = 'viridis_r'
+    Returns
+    -------
+    matplotlib.colors.LinearSegmentedColormap
+    """
+    if name is None:
+        name = f'white_to_{color}'
+    return col.LinearSegmentedColormap.from_list(name, ['white', color], N=256)

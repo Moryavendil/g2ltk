@@ -49,8 +49,8 @@ functions, whatever their format, and helps organise them into datasets.
 Plotting
 --------
 
-``g2ltk.plotting`` sets up matplotlib for figures that fit the page of a journal, a thesis or a presentation, and
-saves them.
+``g2ltk.plotting`` sets up matplotlib for figures that fit the page of a journal or a presentation (or a style of
+your own), and saves them.
 
 Saving data between computations
 --------------------------------
