@@ -128,7 +128,8 @@ def figsize(w:Optional[Union[float, int, str]], h:Optional[Union[float, int, str
 
     return (width_in, height_in)
 
-from .latexstyles import *
+from .latexstyles import (latex_preamble, get_latex_preamble, general_latex_preamble, jfm_latex_preamble,
+                          paper_specific_latex_preamble, thesis_latex_preamble, LATEX_STYLE_THESIS)
 
 from .mplstyles import configure_mpl
 

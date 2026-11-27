@@ -394,7 +394,8 @@ def describe_dataset(dataset_path: Optional[str] = None, dataset: Optional[str] 
 
 ### DATASHEET MANAGEMENT
 
-from .reading_datasheets import *
+from .reading_datasheets import (possible_acquisition_column_name, generate_dataworkbook_path, obtain_metainfo,
+                                 obtain_acquisition_titles, load_or_create_worksheet, overwrite_datasheet)
 
 ### ACQUISITIONS DATA GATHERING
 
@@ -1211,24 +1212,38 @@ pass
 
 ### GCV VIDEO READING
 
-from .reading_gcv import *
+from .reading_gcv import (Meta, Stamps, find_available_gcv, gcv_path_of, is_this_a_gcv,
+                          get_number_of_available_frames_gcv, get_acquisition_frequency_gcv,
+                          get_acquisition_duration_gcv, get_times_gcv, get_frames_gcv, clear_gcv_cache, retrieve_meta,
+                          get_frame_geometry_gcv, retrieve_stamps, get_number_of_available_frames_stamps,
+                          missing_framenumbers_gcv, identify_missing_framenumbers, get_camera_timestamps,
+                          get_computer_timestamps, get_monotonic_timebound, get_regularly_spaced_stamps,
+                          get_number_of_available_frames_rawvideo, get_frames_rawvideo)
 
 ### TIFF 16-BITS VIDEO (t16) READING
 
-from .reading_tiffs import *
+from .reading_tiffs import (find_available_tiffs, find_available_t16, find_available_t8, is_this_a_tiff, is_this_a_t16,
+                            is_this_a_t8, get_number_of_available_frames_t16, get_number_of_available_frames_t8,
+                            get_frames_t16, get_frames_t16_conservequality, get_frames_t8,
+                            get_acquisition_frequency_t16, get_acquisition_frequency_t8, get_acquisition_duration_t16)
 
 ### LOSSLESSLY COMPRESSED VIDEO (mkv) READING
 
-from .reading_videotags import *
-from .reading_mkv import *
+from .reading_videotags import (parse_recording_settings, recorded_capture_frequency, recorded_lost_frames,
+                                get_recording_settings_of_file, read_mkv_tag_strings, read_mp4_tag_strings)
+from .reading_mkv import (find_available_mkv, is_this_a_mkv, capture_mkv, get_number_of_available_frames_mkv,
+                          get_recording_settings_mkv, get_acquisition_frequency_mkv, get_frames_mkv)
 
 ### LOSSY COMPRESSED VIDEO (mp4) READING
 
-from .reading_mp4 import *
+from .reading_mp4 import (find_available_mp4, is_this_a_mp4, capture_mp4, get_number_of_available_frames_mp4,
+                          get_recording_settings_mp4, get_acquisition_frequency_mp4, get_frame_geometry_mp4,
+                          get_frames_mp4)
 
 ### LOSSY COMPRESSED VIDEO (mov) READING
 
-from .reading_mov import *
+from .reading_mov import (find_available_mov, is_this_a_mov, capture_mov, get_number_of_available_frames_mov,
+                          get_acquisition_frequency_mov, get_frame_geometry_mov, get_frames_mov)
 
 
 ### ACQUISITIONS DATA EDITING
@@ -1305,4 +1320,4 @@ def resize_frame(frame, resize_factor: int = 1):
 
 ###### VIDEO SAVING
 
-from .saving_videos import *
+from .saving_videos import save_frames_to_video, save_acquisition_to_video, save_all_gcv_videos, convert_tiff_to_gcv

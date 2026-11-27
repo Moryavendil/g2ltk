@@ -7,7 +7,7 @@ from .. import customlog
 
 from . import generate_dataset_path, find_available_videos
 
-# The names g2ltk.videoreading gets from `from .reading_datasheets import *`: add new public functions here
+# The names g2ltk.videoreading imports from this module: add new public functions here and to that import
 __all__ = ['possible_acquisition_column_name', 'generate_dataworkbook_path', 'obtain_metainfo',
            'obtain_acquisition_titles', 'load_or_create_worksheet', 'overwrite_datasheet']
 

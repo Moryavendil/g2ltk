@@ -6,7 +6,7 @@ import os # to navigate in the directories
 from . import video_path_for_type
 from .reading_videotags import get_recording_settings_of_file, recorded_capture_frequency
 
-# The names g2ltk.videoreading gets from `from .reading_mkv import *`: add new public functions here
+# The names g2ltk.videoreading imports from this module: add new public functions here and to that import
 __all__ = ['find_available_mkv', 'is_this_a_mkv', 'capture_mkv',
            'get_number_of_available_frames_mkv', 'get_recording_settings_mkv',
            'get_acquisition_frequency_mkv', 'get_frames_mkv']

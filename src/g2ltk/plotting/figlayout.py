@@ -3,7 +3,7 @@ import matplotlib.pyplot as plt
 from g2ltk.plotting import in_per_mm
 from g2ltk import log_error, log_trace, log_subtrace
 
-# The names g2ltk.plotting gets from `from .figlayout import *`: add new public functions here
+# The names g2ltk.plotting imports from this module: add new public functions here and to that import
 __all__ = ['force_aspect_ratio', 'subplots_adjust']
 
 

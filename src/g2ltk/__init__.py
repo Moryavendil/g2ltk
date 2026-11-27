@@ -26,7 +26,8 @@ def throw_G2L_warning(text:str):
                   )
     sys.stderr.flush()
 
-from .customlog import *
+from .customlog import (SUBINFO, TRACE, SUBTRACE, LEVELS, logger, set_verbose, verbosity, log_criticalFailure,
+                        log_error, log_warning, log_info, log_subinfo, log_debug, log_trace, log_subtrace)
 
 # log_info('Loading g2ltk version '+__version__)
 

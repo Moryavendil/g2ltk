@@ -20,7 +20,7 @@ from typing import Optional, Dict, List, Tuple, Iterator, BinaryIO
 
 from .. import customlog
 
-# The names g2ltk.videoreading gets from `from .reading_videotags import *`: add new public functions here
+# The names g2ltk.videoreading imports from this module: add new public functions here and to that import
 __all__ = ['parse_recording_settings', 'recorded_capture_frequency', 'recorded_lost_frames',
            'get_recording_settings_of_file', 'read_mkv_tag_strings', 'read_mp4_tag_strings']
 

@@ -7,7 +7,7 @@ from .. import customlog
 
 from . import are_there_missing_frames, format_framenumbers, video_path_for_type
 
-# The names g2ltk.videoreading gets from `from .reading_gcv import *`: add new public functions here
+# The names g2ltk.videoreading imports from this module: add new public functions here and to that import
 __all__ = ['Meta', 'Stamps', 'find_available_gcv', 'gcv_path_of', 'is_this_a_gcv',
            'get_number_of_available_frames_gcv', 'get_acquisition_frequency_gcv',
            'get_acquisition_duration_gcv', 'get_times_gcv', 'get_frames_gcv', 'clear_gcv_cache',

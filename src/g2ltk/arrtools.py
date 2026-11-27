@@ -4,7 +4,7 @@ from findiff import Diff
 
 from g2ltk import customlog
 
-# The names `from g2ltk.arrtools import *` gives (used by g2ltk.peakfinder): add new public functions here
+# The names g2ltk.peakfinder (deprecated) imports from this module: add new public functions here and to that import
 __all__ = ['is_regularly_spaced', 'step', 'span', 'argval', 'interp_unexplicit_roots',
            'interp_roots', 'der', 'find_extrema', 'find_global_peak', 'find_global_max',
            'correct_limits', 'correct_extent', 'gaussian', 'gaussian_unnormalized']

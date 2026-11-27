@@ -76,10 +76,14 @@ def saveif(graph_name, imageonly=False, **kwargs):
     if is_saveplot_activated():
         save_graphe(graph_name, imageonly=imageonly, **kwargs)
 
-from .colorscheme import *
+from .colorscheme import (errorbar_kw_default, fill_between_kw_default, gray, red, blue, green, anglecmap, anglecmap_r,
+                          anglecmap_shifted, anglecmap_shifted_r, color_w, color_w_rgb, cmap_w_dict, cmap_w, color_z,
+                          color_z_rgb, cmap_z_dict, cmap_z, color_q, color_smallQ, color_bigQ, cmap_zonly, cmap_wonly)
 
-from .figlayout import *
+from .figlayout import force_aspect_ratio, subplots_adjust
 
-from .axessetup import *
+from .axessetup import (cb_magic_args, correct_limits, correct_extent, set_yaxis_rad, set_yaxis_log,
+                        remove_ticklabels_trailing_zeros, set_bottom_xlabels, set_top_xlabels, set_left_ylabels,
+                        set_right_ylabels, set_ylabel_right, grids)
 
-from .voila import *
+from .voila import is_voila_active, apply_css, end_slide

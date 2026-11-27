@@ -4,7 +4,7 @@ import matplotlib.pyplot as plt
 from IPython.display import HTML, display
 from . import activate_saveplot
 
-# The names g2ltk.plotting gets from `from .voila import *`: add new public functions here
+# The names g2ltk.plotting imports from this module: add new public functions here and to that import
 __all__ = ['is_voila_active', 'apply_css', 'end_slide']
 
 def is_voila_active():

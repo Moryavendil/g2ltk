@@ -1,6 +1,6 @@
 import matplotlib.colors as col
 
-# The names g2ltk.plotting gets from `from .colorscheme import *`: add new public functions here
+# The names g2ltk.plotting imports from this module: add new public functions here and to that import
 __all__ = ['errorbar_kw_default', 'fill_between_kw_default', 'gray', 'red', 'blue', 'green',
            'anglecmap', 'anglecmap_r', 'anglecmap_shifted', 'anglecmap_shifted_r', 'color_w',
            'color_w_rgb', 'cmap_w_dict', 'cmap_w', 'color_z', 'color_z_rgb', 'cmap_z_dict',
