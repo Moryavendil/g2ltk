@@ -982,3 +982,40 @@ def test_grayscale_video_is_not_warned_about(acquisition, capsys):
     with customlog.verbosity('warning'):
         vr.get_frames(path_of(acquisition), framenumbers=[0, 1])
     assert 'is in color' not in capsys.readouterr().out
+
+
+### DETECTION OF THE VIDEO TYPE (from the extension and the files that exist, then cached)
+
+def test_candidate_videotypes(tmp_path):
+    from g2ltk.videoreading import _candidate_videotypes
+    dataset_path = make_dataset(tmp_path, {'both.gcv': 'test_gcv.gcv', 'both.mp4': 'test_mp4.mp4'})
+    both = str(dataset_path / 'both')
+    assert _candidate_videotypes(both) == ['gcv', 'mp4']
+    assert _candidate_videotypes(both + '.mp4') == ['mp4']  # the extension leaves only its type
+    assert _candidate_videotypes(both + '.mkv') == []
+    assert _candidate_videotypes(str(dataset_path / 'missing')) == []
+    assert vr.get_video_type(both) == 'gcv'
+    assert vr.get_video_type(both + '.mp4') == 'mp4'
+
+
+def test_video_type_checked_again_when_the_file_changes(tmp_path):
+    video = tmp_path / 'acq.mkv'
+    video.symlink_to(os.path.abspath(os.path.join(DATA_DIR, 'test_mp4.mp4')))  # H.264: not read as a mkv
+    with customlog.verbosity('critical'):
+        assert vr.get_video_type(str(tmp_path / 'acq')) is None
+    video.unlink()
+    video.symlink_to(os.path.abspath(os.path.join(DATA_DIR, 'test_mkv.mkv')))
+    assert vr.get_video_type(str(tmp_path / 'acq')) == 'mkv'
+
+
+def test_reading_frames_opens_the_video_file_twice(monkeypatch):
+    # once to count the frames (checking the frame numbers), once to read them: the video type is cached
+    import cv2
+    from g2ltk.videoreading import _opencv
+    opened = []
+    real_capture = cv2.VideoCapture
+    monkeypatch.setattr(_opencv.cv2, 'VideoCapture', lambda *args: opened.append(args) or real_capture(*args))
+    vr.get_frames(path_of('test_mp4'), framenumbers=[0])
+    opened.clear()
+    vr.get_frames(path_of('test_mp4'), framenumbers=[0])
+    assert len(opened) == 2

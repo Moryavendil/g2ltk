@@ -8,7 +8,7 @@ from .. import customlog
 
 from . import are_there_missing_frames, resize_frames, find_available_videos, get_frames, get_times, format_framenumbers
 from . import generate_acquisition_path, split_acquisition_path
-from . import is_this_a_gcv, is_this_a_t16
+from . import is_this_a_gcv, get_video_type
 
 # The names g2ltk.videoreading imports from this module: add new public functions here and to that import
 __all__ = ['save_frames_to_video', 'save_acquisition_to_video', 'save_all_gcv_videos',
@@ -63,7 +63,7 @@ def save_frames_to_video(video_rawpath:str, frames:np.ndarray, fps:float = 25., 
 
 def save_acquisition_to_video(acquisition_path:str, do_timestamp:bool = True, fps:float = 25., filetype:str = 'mkv', codec:Optional[str] = None, resize_factor:int = 1):
     """Saves a gcv or t16 acquisition as a video file (mkv by default)."""
-    if not(is_this_a_gcv(acquisition_path)) and not(is_this_a_t16(acquisition_path)):
+    if get_video_type(acquisition_path) not in ('gcv', 't16'):
         raise ValueError(f'Only gcv and t16 acquisitions can be saved as videos: {acquisition_path} is not one.')
 
     frames = get_frames(acquisition_path, framenumbers = None, subregion=None)

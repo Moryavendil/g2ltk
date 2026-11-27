@@ -1,4 +1,5 @@
 import os
+from functools import lru_cache
 from typing import Optional, Tuple, List, Union, Dict
 
 from g2ltk._optional import require_extra
@@ -55,23 +56,7 @@ def is_this_a_video(acquisition_path: Optional[str] = None,
     -------
     bool
     """
-    acquisition_path = resolve_acquisition_path(acquisition_path, dataset=dataset, acquisition=acquisition,
-                                                root_path=root_path, warn_if_no_video=False)
-    if is_this_a_gcv(acquisition_path):
-        return True
-    elif is_this_a_t16(acquisition_path):
-        return True
-    elif is_this_a_t8(acquisition_path):
-        return True
-    elif is_this_a_mkv(acquisition_path):
-        return True
-    elif is_this_a_mp4(acquisition_path):
-        return True
-    elif is_this_a_mov(acquisition_path):
-        return True
-    else:
-        customlog.log_debug(f"There is no video at {acquisition_path}.")
-        return False
+    return get_video_type(acquisition_path, dataset=dataset, acquisition=acquisition, root_path=root_path) is not None
 
 # Video types that find_available_videos can look for ('mkv' is a losslessly compressed video, with codec FFV1)
 VIDEOTYPES = ['gcv', 't16', 't8', 'mkv', 'mp4', 'mov']
@@ -130,6 +115,61 @@ def video_path_for_type(acquisition_path: str, videotype: str) -> Optional[str]:
         return base + VIDEO_EXTENSIONS[videotype]
     if explicit_videotype == videotype:
         return acquisition_path.rstrip('/\\') or acquisition_path
+    return None
+
+def _video_file_of_type(acquisition_path: str, videotype: str) -> Optional[str]:
+    """The path of the file or folder that would hold the video of this type, or None if the extension excludes it."""
+    if videotype in ('t16', 't8'):
+        # folders of tiff images, without extension
+        return acquisition_path if split_acquisition_path(acquisition_path)[1] is None else None
+    return video_path_for_type(acquisition_path, videotype)
+
+def _candidate_videotypes(acquisition_path: str) -> List[str]:
+    """
+    The video types that an acquisition can have, in the order of VIDEOTYPES, from the extension of its path and the
+    files and folders that exist, without opening them: an acquisition path with the extension of a video type can
+    only be of this type, and an acquisition without extension only of the types whose file or folder exists.
+    """
+    candidates = []
+    for videotype in VIDEOTYPES:
+        path = _video_file_of_type(acquisition_path, videotype)
+        if path is None:
+            continue
+        is_a_folder = videotype in ('gcv', 't16', 't8')
+        if (os.path.isdir(path) if is_a_folder else os.path.isfile(path)):
+            candidates.append(videotype)
+    return candidates
+
+def _video_files_signature(acquisition_path: str) -> Tuple:
+    """
+    The candidate video types of an acquisition (see _candidate_videotypes), with the modification time and size of
+    their file or folder (and of the first image of a tiff folder): the key under which its video type is cached.
+    """
+    signature = []
+    for videotype in _candidate_videotypes(acquisition_path):
+        path = _video_file_of_type(acquisition_path, videotype)
+        paths = [path]
+        if videotype in ('t16', 't8'):
+            images = sorted(os.listdir(path))
+            paths += [os.path.join(path, images[0])] if images else []
+        try:
+            stats = tuple((os.path.abspath(p), os.stat(p).st_mtime_ns, os.stat(p).st_size) for p in paths)
+        except OSError:  # removed in the meantime
+            continue
+        signature.append((videotype, stats))
+    return tuple(signature)
+
+@lru_cache(maxsize=256)
+def _detect_video_type(acquisition_path: str, signature: Tuple) -> Optional[str]:
+    """
+    The video type of an acquisition: the first of its candidate types (in signature) that it really is.
+
+    Cached: the signature (see _video_files_signature) is part of the key, so that the files that changed (or that
+    appeared) are checked again.
+    """
+    for videotype, _ in signature:
+        if _TYPE_CHECKERS[videotype](acquisition_path):
+            return videotype
     return None
 
 def find_available_videos(dataset: Optional[str] = None, root_path: Optional[str] = None,
@@ -638,25 +678,20 @@ def get_video_type(acquisition_path: Optional[str] = None,
     Returns
     -------
     str or None
-        one of VIDEOTYPES ('gcv', 't16', 't8', 'mkv', 'mp4', 'mov'), or None if there is no video
+        one of VIDEOTYPES ('gcv', 't16', 't8', 'mkv', 'mp4', 'mov'), or None if there is no video. If there are
+        several videos for this acquisition (e.g. 'acq.gcv' and 'acq.mp4'), the first type in this order.
+
+    Notes
+    -----
+    Only the types allowed by the extension of the path, and whose file or folder exists, are checked (a video file
+    is opened to check it). The result is cached until these files change.
     """
     acquisition_path = resolve_acquisition_path(acquisition_path, dataset=dataset, acquisition=acquisition,
                                                 root_path=root_path, warn_if_no_video=False)
-    # same order as is_this_a_video and get_frames, if there are several videos for this acquisition
-    if is_this_a_gcv(acquisition_path):
-        return 'gcv'
-    if is_this_a_t16(acquisition_path):
-        return 't16'
-    if is_this_a_t8(acquisition_path):
-        return 't8'
-    if is_this_a_mkv(acquisition_path):
-        return 'mkv'
-    if is_this_a_mp4(acquisition_path):
-        return 'mp4'
-    if is_this_a_mov(acquisition_path):
-        return 'mov'
-    customlog.log_debug(f'There is no video at {acquisition_path}: no video type')
-    return None
+    videotype = _detect_video_type(acquisition_path, _video_files_signature(acquisition_path))
+    if videotype is None:
+        customlog.log_debug(f'There is no video at {acquisition_path}: no video type')
+    return videotype
 
 # Framenumbers
 def get_number_of_available_frames(acquisition_path: Optional[str] = None,
@@ -686,19 +721,10 @@ def get_number_of_available_frames(acquisition_path: Optional[str] = None,
         If there is no video for the acquisition.
     """
     acquisition_path = resolve_acquisition_path(acquisition_path, dataset=dataset, acquisition=acquisition, root_path=root_path)
-    if is_this_a_gcv(acquisition_path):
-        return get_number_of_available_frames_gcv(acquisition_path)
-    elif is_this_a_t16(acquisition_path):
-        return get_number_of_available_frames_t16(acquisition_path)
-    elif is_this_a_t8(acquisition_path):
-        return get_number_of_available_frames_t8(acquisition_path)
-    elif is_this_a_mkv(acquisition_path):
-        return get_number_of_available_frames_mkv(acquisition_path)
-    elif is_this_a_mp4(acquisition_path):
-        return get_number_of_available_frames_mp4(acquisition_path)
-    elif is_this_a_mov(acquisition_path):
-        return get_number_of_available_frames_mov(acquisition_path)
-    raise FileNotFoundError(f'There is no video at {acquisition_path}')
+    videotype = get_video_type(acquisition_path)
+    if videotype is None:
+        raise FileNotFoundError(f'There is no video at {acquisition_path}')
+    return _NUMBER_OF_FRAMES[videotype](acquisition_path)
 
 def get_acquisition_frequency(acquisition_path: Optional[str] = None, unit=None,
                               *, dataset: Optional[str] = None, acquisition: Optional[str] = None, root_path: Optional[str] = None) -> float:
@@ -736,19 +762,10 @@ def get_acquisition_frequency(acquisition_path: Optional[str] = None, unit=None,
     acquisition_path = resolve_acquisition_path(acquisition_path, dataset=dataset, acquisition=acquisition, root_path=root_path)
     if unit is not None and unit != 'Hz':
         raise ValueError(f"Unrecognized frequency unit {unit!r}: the frequency is given in 'Hz'.")
-    if is_this_a_gcv(acquisition_path):
-        return get_acquisition_frequency_gcv(acquisition_path)
-    if is_this_a_t16(acquisition_path):
-        return get_acquisition_frequency_t16(acquisition_path)
-    if is_this_a_t8(acquisition_path):
-        return get_acquisition_frequency_t8(acquisition_path)
-    if is_this_a_mkv(acquisition_path):
-        return get_acquisition_frequency_mkv(acquisition_path)
-    if is_this_a_mp4(acquisition_path):
-        return get_acquisition_frequency_mp4(acquisition_path)
-    if is_this_a_mov(acquisition_path):
-        return get_acquisition_frequency_mov(acquisition_path)
-    raise FileNotFoundError(f'There is no video at {acquisition_path}')
+    videotype = get_video_type(acquisition_path)
+    if videotype is None:
+        raise FileNotFoundError(f'There is no video at {acquisition_path}')
+    return _ACQUISITION_FREQUENCY[videotype](acquisition_path)
 
 # Time units, as the number of them in a second (same units as the timestamps of gcv videos)
 TIME_UNITS = {'ns': 1e9, 'us': 1e6, 'ms': 1e3, 's': 1., 'min': 1 / 60}
@@ -802,7 +819,7 @@ def get_acquisition_duration(acquisition_path: Optional[str] = None, framenumber
     if len(framenumbers) == 0:
         return 0.
 
-    if is_this_a_gcv(acquisition_path):
+    if get_video_type(acquisition_path) == 'gcv':
         return get_acquisition_duration_gcv(acquisition_path, framenumbers=framenumbers, unit=unit)
     else:
         # Duration is the time elapsed between the first and the last frame, consistent with gcv:
@@ -867,7 +884,7 @@ def get_times(acquisition_path: Optional[str] = None, framenumbers: Optional[np.
     framenumbers = format_framenumbers(acquisition_path, framenumbers)
 
     # Retrieve the frames
-    if is_this_a_gcv(acquisition_path):
+    if get_video_type(acquisition_path) == 'gcv':
         times = get_times_gcv(acquisition_path, framenumbers, unit=unit)
     else:
         freq_hz = get_acquisition_frequency(acquisition_path, unit='Hz')
@@ -972,11 +989,10 @@ def get_recording_settings(acquisition_path: Optional[str] = None,
         the settings ("key": "value"), or None for other videos
     """
     acquisition_path = resolve_acquisition_path(acquisition_path, dataset=dataset, acquisition=acquisition, root_path=root_path)
-    if is_this_a_gcv(acquisition_path) or is_this_a_t16(acquisition_path) or is_this_a_t8(acquisition_path):
-        return None
-    if is_this_a_mkv(acquisition_path):
+    videotype = get_video_type(acquisition_path)
+    if videotype == 'mkv':
         return get_recording_settings_mkv(acquisition_path)
-    if is_this_a_mp4(acquisition_path):
+    if videotype == 'mp4':
         return get_recording_settings_mp4(acquisition_path)
     return None
 
@@ -1004,7 +1020,7 @@ def missing_frames(acquisition_path: Optional[str] = None,
         for the videos other than gcv, which have no frame numbers.
     """
     acquisition_path = resolve_acquisition_path(acquisition_path, dataset=dataset, acquisition=acquisition, root_path=root_path)
-    if is_this_a_gcv(acquisition_path):
+    if get_video_type(acquisition_path) == 'gcv':
         return missing_framenumbers_gcv(acquisition_path)
     # The other videos have no frame numbers: the frames lost during their recording, if any, cannot be located.
     # Those recorded with Limrendir have the number of lost frames in their tags.
@@ -1105,7 +1121,7 @@ def get_geometry(acquisition_path: Optional[str] = None, framenumbers: Framenumb
     length = formatted_fns.size
 
     # get the geometry of a sample frame
-    if is_this_a_gcv(acquisition_path):
+    if get_video_type(acquisition_path) == 'gcv':
         # With gcv we do not need the video, the info is in the meta file
         height, width = get_frame_geometry_gcv(acquisition_path)
         sampleframe = crop_frame(np.empty((height, width)), subregion=subregion)
@@ -1299,20 +1315,7 @@ def get_frames(acquisition_path: Optional[str] = None, framenumbers: Framenumber
     framenumbers = format_framenumbers(acquisition_path, framenumbers)
 
     # Retrieve the frames
-    if is_this_a_gcv(acquisition_path):
-        frames = get_frames_gcv(acquisition_path, framenumbers)
-    elif is_this_a_t16(acquisition_path):
-        frames = get_frames_t16(acquisition_path, framenumbers)
-    elif is_this_a_t8(acquisition_path):
-        frames = get_frames_t8(acquisition_path, framenumbers)
-    elif is_this_a_mkv(acquisition_path):
-        frames = get_frames_mkv(acquisition_path, framenumbers)
-    elif is_this_a_mp4(acquisition_path):
-        frames = get_frames_mp4(acquisition_path, framenumbers)
-    elif is_this_a_mov(acquisition_path):
-        frames = get_frames_mov(acquisition_path, framenumbers)
-    else:
-        raise FileNotFoundError(f'There is no video at {acquisition_path}')
+    frames = _FRAMES[get_video_type(acquisition_path)](acquisition_path, framenumbers)
 
     # crop the subregion
     frames = crop_frames(frames, subregion=subregion)
@@ -1406,6 +1409,19 @@ from .reading_mp4 import (find_available_mp4, is_this_a_mp4, capture_mp4, get_nu
 from .reading_mov import (find_available_mov, is_this_a_mov, capture_mov, get_number_of_available_frames_mov,
                           get_acquisition_frequency_mov, get_frame_geometry_mov, get_frames_mov)
 
+
+### DISPATCH BY VIDEO TYPE (see get_video_type)
+
+_TYPE_CHECKERS = {'gcv': is_this_a_gcv, 't16': is_this_a_t16, 't8': is_this_a_t8,
+                  'mkv': is_this_a_mkv, 'mp4': is_this_a_mp4, 'mov': is_this_a_mov}
+_NUMBER_OF_FRAMES = {'gcv': get_number_of_available_frames_gcv, 't16': get_number_of_available_frames_t16,
+                     't8': get_number_of_available_frames_t8, 'mkv': get_number_of_available_frames_mkv,
+                     'mp4': get_number_of_available_frames_mp4, 'mov': get_number_of_available_frames_mov}
+_ACQUISITION_FREQUENCY = {'gcv': get_acquisition_frequency_gcv, 't16': get_acquisition_frequency_t16,
+                          't8': get_acquisition_frequency_t8, 'mkv': get_acquisition_frequency_mkv,
+                          'mp4': get_acquisition_frequency_mp4, 'mov': get_acquisition_frequency_mov}
+_FRAMES = {'gcv': get_frames_gcv, 't16': get_frames_t16, 't8': get_frames_t8,
+           'mkv': get_frames_mkv, 'mp4': get_frames_mp4, 'mov': get_frames_mov}
 
 ### ACQUISITIONS DATA EDITING
 pass
