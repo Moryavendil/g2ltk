@@ -13,6 +13,13 @@ from .. import customlog
 # is_this_a_... are called often)
 _warned_unreadable: Set[str] = set()
 
+# The videos in color that were already warned about (once per video: their frames are read often)
+_warned_color: Set[str] = set()
+
+# The largest difference between the channels of a pixel of a grayscale video (lossy codecs can round the color
+# conversion), in levels of 8-bit values: above it, the video is in color
+_COLOR_TOLERANCE = 2
+
 
 def codec_of(video: cv2.VideoCapture) -> str:
     """The codec of a video opened with OpenCV, as its four characters (e.g. 'avc1', 'FFV1')."""
@@ -116,11 +123,29 @@ def frame_rate(video: cv2.VideoCapture, video_path: str) -> float:
     return float(fps)
 
 
+def is_in_color(frame: np.ndarray) -> bool:
+    """Whether a frame read by OpenCV is in color: its channels differ (by more than _COLOR_TOLERANCE levels)."""
+    if frame.ndim < 3 or frame.shape[2] < 2:
+        return False
+    spread = frame.max(axis=2).astype(np.int64) - frame.min(axis=2)
+    return int(spread.max()) > _COLOR_TOLERANCE
+
+
+def warn_if_in_color(frame: np.ndarray, acquisition_path: str) -> None:
+    """Logs a warning, once per video, if a frame is in color: only its first channel is kept by read_frames."""
+    if acquisition_path in _warned_color or not is_in_color(frame):
+        return
+    _warned_color.add(acquisition_path)
+    customlog.log_warning(f'The video {acquisition_path} is in color: only the first channel of its frames (blue, in '
+                          f'the BGR order of OpenCV) is kept, as a grayscale image.')
+
+
 def read_frames(video: cv2.VideoCapture, framenumbers: np.ndarray, acquisition_path: str) -> np.ndarray:
     """
     Reads frames of a video opened with OpenCV, and releases it.
 
-    The frames are converted to grayscale by keeping their first channel.
+    The frames are converted to grayscale by keeping their first channel. If the video is in color (judged from the
+    first frame read), a warning is logged, once per video.
 
     Parameters
     ----------
@@ -156,6 +181,8 @@ def read_frames(video: cv2.VideoCapture, framenumbers: np.ndarray, acquisition_p
             ret, frame = video.read()
             if not ret:
                 raise OSError(f'Could not read frame {framenumber} of the video {acquisition_path}.')
+            if i_frame == 0:
+                warn_if_in_color(frame, acquisition_path)
             frames[i_frame] = frame[:, :, 0]
     finally:
         video.release()

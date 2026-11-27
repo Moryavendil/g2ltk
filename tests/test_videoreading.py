@@ -952,3 +952,33 @@ def test_tiff_frequency_set_by_the_user(tmp_path):
 def test_set_acquisition_frequency_of_another_video():
     with pytest.raises(ValueError, match='tiff'):
         vr.set_acquisition_frequency(path_of('test_mp4'), 25.)
+
+
+### VIDEOS IN COLOR (only their first channel is read)
+
+def write_color_mkv(path, frames_bgr: np.ndarray) -> None:
+    import cv2
+    writer = cv2.VideoWriter(str(path), cv2.VideoWriter_fourcc(*'FFV1'), 25, (frames_bgr.shape[2], frames_bgr.shape[1]))
+    for frame in frames_bgr:
+        writer.write(frame)
+    writer.release()
+
+
+def test_color_video_is_warned_about_once(tmp_path, capsys):
+    frames = np.zeros((3, 16, 16, 3), dtype=np.uint8)
+    frames[..., 0] = 40   # blue
+    frames[..., 2] = 200  # red
+    write_color_mkv(tmp_path / 'color.mkv', frames)
+    acquisition_path = str(tmp_path / 'color')
+    with customlog.verbosity('warning'):
+        first_channel = vr.get_frames(acquisition_path)
+        vr.get_frames(acquisition_path, framenumbers=[1])
+    np.testing.assert_array_equal(first_channel, 40)
+    assert capsys.readouterr().out.count('is in color') == 1
+
+
+@pytest.mark.parametrize('acquisition', ['test_mp4', 'test_mkv'])
+def test_grayscale_video_is_not_warned_about(acquisition, capsys):
+    with customlog.verbosity('warning'):
+        vr.get_frames(path_of(acquisition), framenumbers=[0, 1])
+    assert 'is in color' not in capsys.readouterr().out
