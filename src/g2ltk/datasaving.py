@@ -324,7 +324,7 @@ def framenumbers_available(parameters: dict) -> Optional[np.ndarray]:
     ds = parameters.get('dataset', '???')
     customlog.log_debug(f'framenumbers_available: checking cache for {acq} ({ds})')
 
-    items = get_items(parameters, total_match=False)
+    items = get_items(parameters, total_match=True)
     if not items:
         customlog.log_debug('framenumbers_available: no matching item found')
         return np.empty(0, int)
@@ -347,7 +347,7 @@ def framenumbers_available(parameters: dict) -> Optional[np.ndarray]:
 
 def fetch_saved_data(parameters: dict) -> Any:
     """
-    Load and return the first cached data array matching `parameters`.
+    Load and return the first cached data array saved with exactly `parameters`.
 
     Parameters
     ----------
@@ -370,7 +370,8 @@ def fetch_saved_data(parameters: dict) -> Any:
     ds = parameters.get('dataset', '???')
     customlog.log_debug(f'fetch_saved_data: fetching "{dtype}" of {acq} ({ds})')
 
-    items = get_items(parameters, total_match=False)
+    # Exact match: data saved with more parameters (e.g. another zero-padding) is other data
+    items = get_items(parameters, total_match=True)
     for item in items:
         file_path = os.path.join(save_directory, item)
         if os.path.isfile(file_path):
@@ -482,9 +483,9 @@ def add_item_to_index(item: str, parameters: dict,
         Parameters that generated the file.  If ``None``, the function
         returns immediately.
     remove_similar_older_entries : bool, optional
-        If ``True``, calls `erase_items` with a partial match before adding
-        the new entry, preventing accumulation of stale files (default
-        ``False``).
+        If ``True``, erases the entries saved with exactly the same parameters
+        (`erase_items` with ``total_match=True``) before adding the new entry,
+        preventing accumulation of stale files (default ``False``).
 
     Returns
     -------
@@ -502,7 +503,8 @@ def add_item_to_index(item: str, parameters: dict,
 
     if remove_similar_older_entries:
         customlog.log_trace(f'add_item_to_index: erasing similar older entries before adding "{item}"')
-        erase_items(parameters=parameters, total_match=False)
+        # Exact match: only the data saved with the same parameters is replaced, not the data saved with more
+        erase_items(parameters=parameters, total_match=True)
 
     index = get_index()
     index[item] = cache_parameters(parameters)
@@ -514,7 +516,7 @@ def save_data(data: Any, parameters: dict) -> None:
     """
     Persist `data` to disk and register it in the index.
 
-    Any previously cached file with partially matching parameters is replaced
+    Any previously cached file with exactly the same parameters is replaced
     (via `add_item_to_index` with ``remove_similar_older_entries=True``).
 
     Parameters
@@ -676,10 +678,8 @@ def fetch_or_generate_data_from_parameters(datatype: str, parameters: dict,
         Type of data (e.g. ``'bos'``, ``'borders'``, ``'fwhmol'``,
         ``'bol'``).
     parameters : dict
-        Generation / retrieval parameters.  ``'datatype'`` is injected
-        automatically.  In video mode the ``'framenumbers'`` key is
-        read and may be mutated during processing; pass a copy if the
-        caller's dict must stay unchanged.
+        Generation / retrieval parameters.  ``'datatype'`` is added
+        automatically, to a copy: the dict given is not modified.
     data_generating_fn : callable, optional
         Function with signature ``fn(parameters: dict) -> Any`` used to
         produce data when the cache misses.  Defaults to
@@ -704,7 +704,7 @@ def fetch_or_generate_data_from_parameters(datatype: str, parameters: dict,
     customlog.log_subinfo(f'fetch_or_generate_data_from_parameters: "{datatype}"')
     customlog.log_subtrace(f'Parameters: {parameters}')
 
-    parameters['datatype'] = datatype
+    parameters = {**parameters, 'datatype': datatype}  # a copy: the dict of the caller is not modified
 
     if data_generating_fn is None:
         data_generating_fn = auto_data_generating_fn

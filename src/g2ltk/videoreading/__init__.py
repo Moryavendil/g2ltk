@@ -282,7 +282,7 @@ def find_available_datasets(root_path: Optional[str] = None) -> List[str]:
         global __ROOT_PATH__
         root_path = __ROOT_PATH__
     customlog.log_trace(f'find_available_datasets: Possible datasets in {root_path}: {os.listdir(root_path)}')
-    available_datasets = [d for d in os.listdir(root_path) if is_this_a_dataset(d, root_path=root_path)]
+    available_datasets = sorted(d for d in os.listdir(root_path) if is_this_a_dataset(d, root_path=root_path))
     customlog.log_debug(f'Found {len(available_datasets)} dataset(s) in {root_path}')
     customlog.log_subtrace(f'find_available_datasets: Dataset found: {available_datasets} in {root_path}')
     return available_datasets
@@ -1264,7 +1264,9 @@ def remove_bckgnd_from_frames(frames: np.ndarray, bckgnd: np.ndarray = None):
     # this takes time bck of the typecasting
     frames_bckgnd_removed = frames.astype(float) - np.expand_dims(bckgnd, axis=0)  # remove bckgnd
     frames_bckgnd_removed -= np.min(frames_bckgnd_removed)  # minimum is zero
-    frames_bckgnd_removed *= 255 / np.max(frames_bckgnd_removed)  # maximum is 255
+    maximum = np.max(frames_bckgnd_removed)
+    if maximum > 0:  # frames equal to the background stay 0 everywhere
+        frames_bckgnd_removed *= 255 / maximum  # maximum is 255
     return frames_bckgnd_removed
 
 def remove_bckgnd_from_frame(frame, bckgnd: np.ndarray = None):
@@ -1287,10 +1289,15 @@ def crop_frame(frame, subregion: Subregion = None):
 
 
 # Resize
+# The dtypes that cv2.resize handles (with bilinear and bicubic interpolation)
+_RESIZABLE_DTYPES = (np.uint8, np.uint16, np.int16, np.float32, np.float64)
+
 def resize_frames(frames: np.ndarray, resize_factor:int = 1, bicubic:bool=False):
     """
     Resizes an array with the given resize factor, using opencv resize function (the fastest).
-    IT WILL CONVERT THE FRAMES TO UINT8 SINCE OPENCV ONLY SUPPORTS THAT.
+
+    The frames keep their dtype if opencv can resize it (uint8, uint16, int16, float32 and float64): 16-bit frames
+    stay 16-bit. Frames of other dtypes are resized as float64.
 
     Parameters
     ----------
@@ -1304,17 +1311,19 @@ def resize_frames(frames: np.ndarray, resize_factor:int = 1, bicubic:bool=False)
     Returns
     -------
     np.ndarray
-        the resized frames, as uint8, shaped (length, height * resize_factor, width * resize_factor)
+        the resized frames, shaped (length, height * resize_factor, width * resize_factor)
     """
-    frames = frames.astype(np.uint8, copy=False)
     if resize_factor == 1:
         return frames
+
+    if frames.dtype not in _RESIZABLE_DTYPES:
+        frames = frames.astype(np.float64)
 
     length, height, width = frames.shape
 
     new_height, new_width = height * resize_factor, width * resize_factor
 
-    frames_enhanced = np.zeros((length, new_height, new_width), dtype=np.uint8)
+    frames_enhanced = np.zeros((length, new_height, new_width), dtype=frames.dtype)
 
     interpolation = cv2.INTER_CUBIC if bicubic else cv2.INTER_LINEAR
 

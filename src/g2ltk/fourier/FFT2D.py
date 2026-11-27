@@ -828,13 +828,11 @@ def peak_contour2d(peak_x: float, peak_y: float, z: np.ndarray, peak_depth_dB: f
         customlog.log_warning(f'peak_contour2d: z should be a 2D array. Its shape is {z.shape}')
     if x is None:
         x = np.arange(z.shape[1])
-    else:
-        if len(x) != z.shape[1]:
-            customlog.log_warning(f'peak_contour2d: Shapes do not match. {z.shape} != {y.shape}x{x.shape}')
     if y is None:
         y = np.arange(z.shape[0])
-        if len(y) != z.shape[0]:
-            customlog.log_warning(f'peak_contour2d: Shapes do not match. {z.shape} != {y.shape}x{x.shape}')
+    if len(x) != z.shape[1] or len(y) != z.shape[0]:
+        raise ValueError(f'peak_contour2d: z is shaped {z.shape}, but x and y have {len(x)} and {len(y)} points: '
+                         f'z must be shaped (len(y), len(x)).')
     if peak_max_area is None:
         global peak_max_area_default
         peak_max_area = peak_max_area_default

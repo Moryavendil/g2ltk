@@ -9,7 +9,7 @@ __all__ = ['latex_preamble', 'get_latex_preamble', 'general_latex_preamble', 'jf
 
 def latex_preamble(style=None):
     """Returns the LaTeX preamble of a style."""
-    if style=='thesis' or style=='thezpresz':
+    if style=='thesis' or style=='thezprez':
         return LATEX_STYLE_THESIS
     title = styled('latex_preamble', style=style)
     style_specific_latex_preamble = get_latex_preamble(title)

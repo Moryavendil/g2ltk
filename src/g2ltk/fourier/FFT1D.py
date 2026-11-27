@@ -370,11 +370,14 @@ def rpsd1d(sig: floatarray1D, x: Optional[np.ndarray] = None,
     # It is useful in itself for time-limited signals (impulsions)
     # if the unit of z(t) is [V(s)], then the unit of $ESD(z)$ is [V^2/Hz^2(Hz)]
     esd = np.abs(sig_hat) ** 2 * window_factor1d(window, nwin=sig.shape[axis])
-    # if N is even the last one should not be doubled
+    # x 2 because of rfft which truncates the spectrum, except the 0 harmonic, and the last one (the Nyquist
+    # frequency) if the length of the FFT is even. Along axis, since the signal can have several dimensions.
     nfft = sanitize_nfft_1d(nfft, sig.shape[axis])
     zpf = sanitize_zpf_1d(zpf)
-    esd[1:len(esd) - (1 - nfft * zpf % 2)] *= 2  # x 2 because of rfft which truncates the spectrum
-    # (except the 0 harmonic, and the last one if the length is even)
+    n_doubled_end = esd.shape[axis] - (1 if (nfft * zpf) % 2 == 0 else 0)
+    doubled = [slice(None)] * esd.ndim
+    doubled[axis] = slice(1, n_doubled_end)
+    esd[tuple(doubled)] *= 2
     ### Step 3: compute the PSD (Power Spectral Density)
     # Assuming that the signal is periodic, then PSD = ESD / duration
     # Thus if the unit of z(t) is [V(s)], then the unit of PSD(z)$ is [V^2/Hz(Hz)]
@@ -411,7 +414,8 @@ def welch1d(sig: floatarray1D, x: Optional[np.ndarray] = None,
     np.ndarray
         The power spectral density, averaged over overlapping segments of the signal.
     """
-    nfft = sanitize_nfft_1d(nfft, sig.shape[axis], aligned=welch_factor if isinstance(welch_factor, int) else None)
+    # The same nfft as dual1d, so that dual1d(x, nfft=nfft, zpf=zpf) gives the frequencies of the PSD
+    nfft = sanitize_nfft_1d(nfft, sig.shape[axis])
     zpf = sanitize_zpf_1d(zpf)
     detrend: detrend_dtype = 'constant' if remove_mean else False
 
@@ -535,9 +539,9 @@ def peak_contour1d(peak_x, sig_psd: floatarray1D, peak_depth_dB: Optional[int] =
         x1_intercept = interp_roots(sig_psd - zintercept, x=x)
         x1_before = peak_x
         x1_after = peak_x
-        if len(x1_intercept[x1_intercept < peak_x] > 0):
+        if len(x1_intercept[x1_intercept < peak_x]) > 0:
             x1_before = x1_intercept[x1_intercept < peak_x].max()
-        if len(x1_intercept[x1_intercept > peak_x] > 0):
+        if len(x1_intercept[x1_intercept > peak_x]) > 0:
             x1_after = x1_intercept[x1_intercept > peak_x].min()
 
         length = x1_after - x1_before
@@ -559,16 +563,6 @@ def peak_contour1d(peak_x, sig_psd: floatarray1D, peak_depth_dB: Optional[int] =
     if peak_depth_dB != min_peak_depth_dB:
         peak_depth_dB = min_peak_depth_dB
         customlog.log_debug(f"Couldn't find any valid contour: Trying peak_depth={peak_depth_dB} dB")
-
-    # peak_index = np.argmin((x - peak_x) ** 2)
-    # zintercept = attenuate_power(z[peak_index], peak_depth_dB)
-    # x1_intercept = find_roots(x, z - zintercept)
-    # x1_before = peak_x
-    # x1_after = peak_x
-    # if len(x1_intercept[x1_intercept < peak_x] > 0):
-    #     x1_before = x1_intercept[x1_intercept < peak_x].max()
-    # if len(x1_intercept[x1_intercept > peak_x] > 0):
-    #     x1_after = x1_intercept[x1_intercept > peak_x].min()
 
     customlog.log_debug(f'peak_contour1d: Around {peak_x} ({min_peak_depth_dB} dB) : {(x1_before, x1_after)}')
     return x1_before, x1_after
@@ -676,6 +670,7 @@ def hilbert(sig: floatarray1D, symmetrize=False, remove_mean=True) -> complexarr
     np.ndarray
         The analytic signal sig + i H(sig), complex.
     """
+    sig = np.asarray(sig, dtype=float)  # as float, so that the mean of integer signals can be removed
     sig_prepared = np.concatenate((sig, sig[::-1])) if symmetrize else sig.copy()
     if remove_mean: sig_prepared -= sig_prepared.mean()
     return signal.hilbert(sig_prepared)[:len(sig)]

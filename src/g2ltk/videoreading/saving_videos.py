@@ -33,7 +33,13 @@ def save_frames_to_video(video_rawpath:str, frames:np.ndarray, fps:float = 25., 
             throw_G2L_warning(f'Did not find appropriate codec for filetype {filetype}.')
             codec = 'XVID'
 
-    frames = frames.astype(np.uint8, copy=False)
+    # The videos are written in 8 bits: frames with values outside [0, 255] (e.g. 16-bit frames) would wrap around
+    if frames.dtype != np.uint8:
+        if frames.size > 0 and (np.min(frames) < 0 or np.max(frames) > 255):
+            raise ValueError(f'save_frames_to_video writes 8-bit videos, but the frames ({frames.dtype}) have values '
+                             f'outside [0, 255] ({np.min(frames)} to {np.max(frames)}): convert them to uint8 first, '
+                             f'e.g. with (frames // 256).astype(np.uint8) for 16-bit frames.')
+        frames = frames.astype(np.uint8)
     frames = resize_frames(frames, resize_factor=resize_factor)
 
     # frames doit être 3-dimensionnel [length, height, width]
@@ -151,8 +157,8 @@ def convert_tiff_to_gcv(acquisition_path, acquisition_frequency, exposure_time, 
 
     all_images = os.listdir(acquisition_path)
     all_images.sort()
-    img_metaprobe = Image.open(os.path.join(acquisition_path, all_images[0]))
-    tiff_meta_dict = {TAGS[key] : img_metaprobe.tag[key] for key in img_metaprobe.tag_v2}
+    with Image.open(os.path.join(acquisition_path, all_images[0])) as img_metaprobe:
+        tiff_meta_dict = {TAGS.get(key, str(key)) : img_metaprobe.tag[key] for key in img_metaprobe.tag_v2}
 
     # convert the tiff metadata to our kind of metadata
     for key in tiff_meta_dict:
@@ -164,10 +170,12 @@ def convert_tiff_to_gcv(acquisition_path, acquisition_frequency, exposure_time, 
     metainfo['subRegionY'] = '0'
     metainfo['subRegionWidth'] = metainfo['ImageWidth']
     metainfo['subRegionHeight'] = metainfo['ImageLength']
-    metainfo['captureCameraName'] = metainfo['UniqueCameraModel']
+    # the camera model, if the camera wrote it in the tiff images
+    camera_model = metainfo.get('UniqueCameraModel', metainfo.get('Model', 'unknown'))
+    metainfo['captureCameraName'] = camera_model
     metainfo['captureFrequency'] = str(acquisition_frequency) # cahier de manip
     metainfo['captureExposureTime'] = str(exposure_time) # in us. RIGHT CLIC ON A .TIFF AND GO TO PROPERTIES -> IMAGE
-    metainfo['captureProg'] = metainfo['UniqueCameraModel']
+    metainfo['captureProg'] = camera_model
 
     # write that in the meta file
     with open(metafilepath, 'w') as metafile:
@@ -179,7 +187,7 @@ def convert_tiff_to_gcv(acquisition_path, acquisition_frequency, exposure_time, 
     framenumbers = format_framenumbers(acquisition_path, framenumbers)
     fn = framenumbers.astype(int)
     camera_time = np.rint(framenumbers / acquisition_frequency * 1e9).astype(np.int64) # mock camera time
-    computer_time = np.rint(framenumbers / acquisition_frequency * 1e6).astype(np.int64) # mock computer time
+    computer_time = np.rint(framenumbers / acquisition_frequency * 1e3).astype(np.int64) # mock computer time, in ms
 
     # write that in the meta file
     with open(stampsfilepath, 'w') as stampsfile:

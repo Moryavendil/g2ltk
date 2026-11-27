@@ -1,0 +1,294 @@
+"""
+Regression tests for the bugs fixed for g2ltk 2.0: each test failed before its fix.
+"""
+import os
+import shutil
+
+import numpy as np
+import pytest
+
+from g2ltk import customlog
+from g2ltk import datasaving
+import g2ltk.fourier as ft
+
+DATA_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'test_data')
+
+
+@pytest.fixture(autouse=True)
+def quiet_logs():
+    with customlog.verbosity('critical'):
+        yield
+
+
+### FOURIER
+
+@pytest.mark.parametrize('N', [64, 65])
+@pytest.mark.parametrize('zpf', [1, 3])
+def test_rpsd1d_of_several_signals_along_last_axis(N, zpf):
+    # The x 2 of the one-sided spectrum was applied along axis 0, whatever the axis of the transform
+    t = np.arange(N) * 0.1
+    sigs = np.random.default_rng(0).normal(size=(3, N))
+    rows = np.array([ft.rpsd1d(sig, x=t, zpf=zpf) for sig in sigs])
+    np.testing.assert_allclose(ft.rpsd1d(sigs, x=t, zpf=zpf, axis=-1), rows)
+    np.testing.assert_allclose(ft.rpsd1d(sigs.T, x=t, zpf=zpf, axis=0), rows.T)
+
+
+@pytest.mark.parametrize('N', [1000, 1021, 1025])
+@pytest.mark.parametrize('welch_factor', [2, 4])
+def test_welch1d_has_the_frequencies_of_dual1d(N, welch_factor):
+    # With nfft='auto', welch1d used an nfft aligned on welch_factor, that dual1d does not know about
+    t = np.arange(N) * 0.01
+    sig = np.cos(2 * np.pi * 5 * t)
+    assert len(ft.welch1d(sig, x=t, welch_factor=welch_factor, nfft='auto')) == len(ft.dual1d(t, nfft='auto'))
+    assert len(ft.psd(sig, x=t, welch_factor=welch_factor, nfft='auto')) == len(ft.dual1d(t, nfft='auto'))
+    assert len(ft.rwelch1d(sig, x=t, welch_factor=welch_factor, nfft='auto')) == len(ft.rdual1d(t, nfft='auto'))
+
+
+def test_hilbert_of_an_integer_signal():
+    # The mean of an integer signal could not be removed in place (UFuncTypeError)
+    sig = np.array([0, 3, 5, 3, 0, -3, -5, -3, 1])
+    np.testing.assert_allclose(ft.hilbert(sig), ft.hilbert(sig.astype(float)))
+
+
+def test_peak_contour2d_with_x_of_the_wrong_length():
+    # The shape check formatted y.shape while y was None: AttributeError instead of an explicit error
+    z = np.ones((8, 10))
+    with pytest.raises(ValueError, match='shaped'):
+        ft.peak_contour2d(0., 0., z, 20, x=np.arange(7))
+
+
+@pytest.mark.parametrize('function', [ft.ft, ft.psd])
+def test_ft_dispatcher_names_the_nffts_given(function):
+    # The message of the error named the windows instead of the nffts
+    with pytest.raises(NotImplementedError, match=r'nffts given \(\(4, 4\)\)'):
+        function(np.ones((4, 4)), nffts=(4, 4))
+
+
+### DATASAVING
+
+@pytest.fixture
+def ds(tmp_path, monkeypatch):
+    """The datasaving module, saving into a temporary directory"""
+    save_directory = str(tmp_path / 'cache')
+    monkeypatch.setattr(datasaving, 'save_directory', save_directory)
+    monkeypatch.setattr(datasaving, 'index_path', os.path.join(save_directory, datasaving.index_name + '.npz'))
+    return datasaving
+
+
+def test_fetch_does_not_return_data_saved_with_more_parameters(ds):
+    # Fetching {psd, hann} returned the data saved with {psd, hann, zpf=4}
+    ds.save_data(np.arange(4), {'datatype': 'psd', 'window': 'hann', 'zpf': 4})
+    assert ds.fetch_saved_data({'datatype': 'psd', 'window': 'hann'}) is None
+    np.testing.assert_array_equal(ds.fetch_saved_data({'datatype': 'psd', 'window': 'hann', 'zpf': 4}), np.arange(4))
+
+
+def test_save_does_not_erase_data_saved_with_more_parameters(ds):
+    # Saving {psd, hann} erased the data saved with {psd, hann, zpf=4}
+    ds.save_data(np.arange(4), {'datatype': 'psd', 'window': 'hann', 'zpf': 4})
+    ds.save_data(np.arange(3), {'datatype': 'psd', 'window': 'hann'})
+    np.testing.assert_array_equal(ds.fetch_saved_data({'datatype': 'psd', 'window': 'hann', 'zpf': 4}), np.arange(4))
+    np.testing.assert_array_equal(ds.fetch_saved_data({'datatype': 'psd', 'window': 'hann'}), np.arange(3))
+    # saving again under the same parameters still replaces the data
+    ds.save_data(np.arange(2), {'datatype': 'psd', 'window': 'hann'})
+    np.testing.assert_array_equal(ds.fetch_saved_data({'datatype': 'psd', 'window': 'hann'}), np.arange(2))
+    assert len(ds.get_index()) == 2
+
+
+def test_fetch_or_generate_does_not_modify_the_parameters(ds):
+    # 'datatype' was added to the dict of the caller
+    parameters = {'window': 'hann'}
+    ds.fetch_or_generate_data_from_parameters('psd', parameters, data_generating_fn=lambda p: np.arange(3))
+    assert parameters == {'window': 'hann'}
+
+
+### VIDEOREADING
+
+vr = pytest.importorskip('g2ltk.videoreading')
+
+
+def test_computer_timestamps_units():
+    # The computer time is stored in ms: 'ns' and 'us' divided by 10**6 and 10**3 instead of multiplying
+    stamps = {'computer_time': np.array([1000, 2000], dtype=np.int64)}
+    np.testing.assert_allclose(vr.get_computer_timestamps(stamps, unit='ns'), [1e9, 2e9])
+    np.testing.assert_allclose(vr.get_computer_timestamps(stamps, unit='us'), [1e6, 2e6])
+    np.testing.assert_allclose(vr.get_computer_timestamps(stamps, unit='ms'), [1000, 2000])
+    np.testing.assert_allclose(vr.get_computer_timestamps(stamps, unit='s'), [1, 2])
+    np.testing.assert_allclose(vr.get_computer_timestamps(stamps, unit='min'), [1 / 60, 2 / 60])
+
+
+def test_camera_timestamps_units():
+    # (they were right: checked along with the computer timestamps, that share their conversion)
+    stamps = {'camera_time': np.array([5 * 10**9, 6 * 10**9, 7 * 10**9], dtype=np.int64)}  # ns
+    np.testing.assert_allclose(vr.get_camera_timestamps(stamps, unit='s'), [0, 1, 2])
+    np.testing.assert_allclose(vr.get_camera_timestamps(stamps, unit='ms'), [0, 1000, 2000])
+    np.testing.assert_allclose(vr.get_camera_timestamps(stamps, unit='ns'), [0, 1e9, 2e9])
+
+
+@pytest.mark.parametrize('function', [vr.get_camera_timestamps, vr.get_computer_timestamps])
+def test_timestamps_unknown_unit_raises(function):
+    # An unknown unit was printed, and the timestamps returned in another unit
+    stamps = {'camera_time': np.array([0, 1], dtype=np.int64), 'computer_time': np.array([0, 1], dtype=np.int64)}
+    with pytest.raises(ValueError, match='hours'):
+        function(stamps, unit='hours')
+
+
+def test_resize_frames_keeps_16_bits():
+    # The frames were cast to uint8 first: 300 -> 44, 1000 -> 232
+    frames = np.full((2, 3, 4), 1000, dtype=np.uint16)
+    frames[1] = 65535
+    resized = vr.resize_frames(frames, resize_factor=2)
+    assert resized.dtype == np.uint16
+    assert resized.shape == (2, 6, 8)
+    np.testing.assert_array_equal(resized[0], 1000)
+    np.testing.assert_array_equal(resized[1], 65535)
+    assert vr.resize_frames(frames, resize_factor=1).dtype == np.uint16
+
+
+def test_resize_frames_of_a_dtype_opencv_cannot_resize():
+    frames = np.full((1, 2, 2), 100_000, dtype=np.int64)
+    resized = vr.resize_frames(frames, resize_factor=2)
+    assert resized.dtype == np.float64
+    np.testing.assert_array_equal(resized, 100_000)
+
+
+def test_save_frames_to_video_refuses_values_beyond_8_bits(tmp_path):
+    # 16-bit frames were silently wrapped around to 8 bits
+    frames = np.full((2, 4, 4), 1000, dtype=np.uint16)
+    with pytest.raises(ValueError, match='8-bit'):
+        vr.save_frames_to_video(str(tmp_path / 'video'), frames)
+    assert not os.path.exists(tmp_path / 'video.mkv')
+
+
+def test_remove_background_of_frames_equal_to_it():
+    # Frames equal to the background were divided by 0 (NaN)
+    frames = np.full((2, 3, 3), 7, dtype=np.uint8)
+    result = vr.remove_bckgnd_from_frames(frames, bckgnd=np.full((3, 3), 7.))
+    np.testing.assert_array_equal(result, 0)
+
+
+def gcv_path():
+    return os.path.join(DATA_DIR, 'test_gcv')
+
+
+def raw_frames():
+    meta_geometry = vr.get_frame_geometry_gcv(gcv_path())
+    raw = np.fromfile(os.path.join(DATA_DIR, 'test_gcv.gcv', 'rawvideo.raw'), dtype=np.uint8)
+    return raw.reshape((-1, *meta_geometry))
+
+
+@pytest.mark.skipif(not os.path.isdir(DATA_DIR), reason='No test data')
+@pytest.mark.parametrize('framenumbers', [[3, 2, 3], [0, 1, 0, 1], [5, 4], [18, 19, 20], [20], [0, 2, 4]])
+def test_gcv_frames_in_any_order(framenumbers):
+    # The frames were read in one go as soon as the largest step between frame numbers was 1: [3, 2, 3] gave 3, 4, 5
+    np.testing.assert_array_equal(vr.get_frames_rawvideo(gcv_path(), np.array(framenumbers)),
+                                  raw_frames()[framenumbers])
+
+
+@pytest.mark.skipif(not os.path.isdir(DATA_DIR), reason='No test data')
+def test_gcv_frames_can_be_modified():
+    frames = vr.get_frames(gcv_path(), framenumbers=[3, 4, 5])
+    frames[0] = 0  # the consecutive frames were a read-only view of the bytes read
+
+
+@pytest.mark.skipif(not os.path.isdir(DATA_DIR), reason='No test data')
+def test_gcv_number_of_frames_with_two_rawvideo_files(tmp_path):
+    # Two raw video files were not detected (the check was > 2)
+    shutil.copytree(os.path.join(DATA_DIR, 'test_gcv.gcv'), tmp_path / 'acq.gcv')
+    shutil.copy(tmp_path / 'acq.gcv' / 'rawvideo.raw', tmp_path / 'acq.gcv' / 'other.raw')
+    assert vr.get_number_of_available_frames_rawvideo(str(tmp_path / 'acq')) == 0
+
+
+class FailingVideo:
+    """A cv2.VideoCapture whose frames cannot be read"""
+    def __init__(self):
+        self.released = False
+
+    def get(self, prop):
+        import cv2
+        return {cv2.CAP_PROP_FRAME_HEIGHT: 4, cv2.CAP_PROP_FRAME_WIDTH: 5}.get(prop, 0)
+
+    def set(self, prop, value):
+        return True
+
+    def read(self):
+        return False, None
+
+    def release(self):
+        self.released = True
+
+
+@pytest.mark.parametrize('videotype', ['mp4', 'mkv', 'mov'])
+def test_unreadable_frame_raises(videotype, monkeypatch):
+    # A frame that could not be read was printed, and left as uninitialized memory in the frames returned
+    import importlib
+    module = importlib.import_module(f'g2ltk.videoreading.reading_{videotype}')
+    video = FailingVideo()
+    monkeypatch.setattr(module, f'capture_{videotype}', lambda acquisition_path: video)
+    with pytest.raises(OSError, match='frame 2'):
+        getattr(module, f'get_frames_{videotype}')('acq', np.array([2]))
+    assert video.released
+
+
+def write_tiff_video(folder, frames: np.ndarray, extension: str = '.tiff') -> str:
+    from PIL import Image
+    os.makedirs(folder)
+    for i_frame, frame in enumerate(frames):
+        Image.fromarray(frame).save(os.path.join(folder, f'img_{i_frame:04d}{extension}'))
+    return str(folder)
+
+
+def test_tif_extension(tmp_path):
+    # Folders of .tif images were not recognized
+    frames8 = (np.arange(2 * 6 * 5).reshape(2, 6, 5) % 256).astype(np.uint8)
+    acquisition_path = write_tiff_video(tmp_path / 'dataset' / 'acq', frames8, extension='.tif')
+    assert vr.is_this_a_t8(acquisition_path)
+    np.testing.assert_array_equal(vr.get_frames_t8(acquisition_path, np.arange(2)), frames8)
+    assert vr.find_available_tiffs(str(tmp_path / 'dataset')) == ['acq']
+
+
+def test_empty_folder_is_not_a_tiff_video(tmp_path):
+    # find_available_tiffs listed empty folders (np.prod of an empty list is 1)
+    (tmp_path / 'empty').mkdir()
+    assert vr.find_available_tiffs(str(tmp_path)) == []
+
+
+def test_convert_tiff_to_gcv_computer_time_in_ms(tmp_path):
+    # The mock computer time was written in us, but the stamps file stores it in ms
+    frames8 = (np.arange(3 * 6 * 5).reshape(3, 6, 5) % 256).astype(np.uint8)
+    acquisition_path = write_tiff_video(tmp_path / 'acq', frames8)
+    vr.convert_tiff_to_gcv(acquisition_path, acquisition_frequency=100., exposure_time=100)
+    stamps = vr.retrieve_stamps(str(tmp_path / 'acq_gcv'))
+    np.testing.assert_allclose(vr.get_computer_timestamps(stamps, unit='s'), [0, 0.01, 0.02])
+    np.testing.assert_allclose(vr.get_camera_timestamps(stamps, unit='s'), [0, 0.01, 0.02])
+    np.testing.assert_array_equal(vr.get_frames(str(tmp_path / 'acq_gcv')), frames8)
+
+
+def test_available_datasets_are_sorted(tmp_path):
+    # The datasets were listed in the order of os.listdir, and the default one picked in that order
+    for name in ['b', 'c', 'a']:
+        (tmp_path / name).mkdir()
+        (tmp_path / name / 'acq.mp4').symlink_to(os.path.abspath(os.path.join(DATA_DIR, 'test_mp4.mp4')))
+    assert vr.find_available_datasets(str(tmp_path)) == ['a', 'b', 'c']
+
+
+def test_create_worksheet_without_columns(tmp_path):
+    # Creating a worksheet without columns iterated over None
+    pd = pytest.importorskip('pandas')
+    pytest.importorskip('openpyxl')
+    dataset_path = tmp_path / 'dataset'
+    dataset_path.mkdir()
+    (dataset_path / 'acq1.mp4').symlink_to(os.path.abspath(os.path.join(DATA_DIR, 'test_mp4.mp4')))
+    with pd.ExcelWriter(dataset_path / 'dataworkbook.xlsx', engine='openpyxl') as writer:
+        pd.DataFrame([['header'], ['header'], ['acquisition'], ['acq1']]).to_excel(
+            writer, sheet_name='metainfo', index=False, header=False)
+    worksheet = vr.load_or_create_worksheet('dataset', 'results', root_path=str(tmp_path))
+    assert list(worksheet['acquisition']) == ['acq1']
+
+
+### PLOTTING
+
+def test_thezprez_latex_preamble():
+    # The style 'thezprez' was spelled 'thezpresz', and got the general preamble instead of the thesis one
+    styling = pytest.importorskip('g2ltk.plotting.styling')
+    assert styling.latex_preamble('thezprez') == styling.LATEX_STYLE_THESIS
+

@@ -1,5 +1,4 @@
 from typing import Optional, Literal, Any, Tuple, Union
-import math
 import numbers
 
 from g2ltk import customlog
@@ -44,27 +43,10 @@ def is_fast_len(n: int):
     """Checks if n is a fast length for scipy.fft (see scipy.fft.next_fast_len)."""
     return n == next_fast_len(n)
 
-def next_fast_aligned_len(n: int, align: int) -> int:
-    """Returns the smallest fast length for scipy.fft, at least n, that is a multiple of align."""
-    if n < 1:
-        raise ValueError("n must be >= 1")
-    if align < 1:
-        raise ValueError("align must be >= 1")
-    if not is_fast_len(align):
-        raise ValueError(
-            f"align={align} has high prime factors"
-        )
-    start = math.ceil(n / align) * align
-    candidate = start
-    while True:
-        if is_fast_len(candidate):
-            return candidate
-        candidate += align   # stay on multiples — skip non-multiples entirely
-
 dtype_nfft = Optional[Union[int, Literal['auto']]]
 dtype_nfft_2d = Union[dtype_nfft, Tuple[dtype_nfft, dtype_nfft]]
 
-def sanitize_nfft_1d(nfft: dtype_nfft, N: int, aligned: Optional[int]=None):
+def sanitize_nfft_1d(nfft: dtype_nfft, N: int):
     """
     Checks that nfft is suitable (an integer, or 'auto') or resets to default (array length N).
 
@@ -73,8 +55,6 @@ def sanitize_nfft_1d(nfft: dtype_nfft, N: int, aligned: Optional[int]=None):
     nfft : int or 'auto', optional
     N : int
         The array length
-    aligned : int, optional
-        The minimum factor of nfft (useful for welch averaging).
 
     Returns
     -------
@@ -86,12 +66,6 @@ def sanitize_nfft_1d(nfft: dtype_nfft, N: int, aligned: Optional[int]=None):
     if isinstance(nfft, int):
         return int(nfft)
     if nfft == 'auto':
-        if aligned is not None:
-            if isinstance(aligned, int):
-                if aligned > 1:
-                    return next_fast_aligned_len(N, aligned)
-            else:
-                customlog.log_warning(f'{"sanitize_nfft"}: Why is aligned ({aligned}) not an int?')
         return next_fast_len(N)
     customlog.log_warning(f'{"sanitize_nfft"}: What is this nfft "{nfft}"? I made it None')
     return N

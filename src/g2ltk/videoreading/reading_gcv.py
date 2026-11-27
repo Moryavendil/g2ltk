@@ -333,51 +333,33 @@ def identify_missing_framenumbers(framenumbers:np.ndarray) -> np.ndarray:
 
     return MF
 
-def get_camera_timestamps(stamps:Stamps, unit:str = None) -> np.ndarray:
-    """Returns the camera timestamps of the stamps of a gcv video (in s by default)."""
+# Number of nanoseconds in each time unit, as integers so that the conversions of the stamps are exact
+_NS_PER_UNIT = {'ns': 1, 'us': 10**3, 'ms': 10**6, 's': 10**9, 'min': 60 * 10**9}
+
+def _ns_per_unit(unit: str) -> int:
+    """Number of nanoseconds in a time unit, for the conversion of the timestamps."""
+    if unit not in _NS_PER_UNIT:
+        raise ValueError(f'Unrecognized time unit: {unit!r}. Use one of {list(_NS_PER_UNIT)}.')
+    return _NS_PER_UNIT[unit]
+
+def get_camera_timestamps(stamps:Stamps, unit:Optional[str] = 's') -> np.ndarray:
+    """Returns the camera timestamps of the stamps of a gcv video, from the first frame (in s by default)."""
     if unit is None: # default unit
         unit = 's'
-    factor:np.int64 = 1 # Multiplication factor for the time unit
-    # raw unit is in ns
-    if unit == 'ns':
-        factor  = 1
-    elif unit == 'us':
-        factor = 10**3
-    elif unit == 'ms':
-        factor = 10**6
-    elif unit == 's':
-        factor = 10**9
-    elif unit == 'min':
-        factor = 10**9 * 60
-    else:
-        print(f'Unrecognized time unit : {unit}')
-
+    # the camera time is stored in ns
     camera_timestamps:np.ndarray = stamps['camera_time'].copy()
     camera_timestamps -= camera_timestamps[0] # start of the video is time 0
 
-    return camera_timestamps / factor
+    return camera_timestamps / _ns_per_unit(unit)
 
-def get_computer_timestamps(stamps:Stamps, unit:str='s') -> np.ndarray:
+def get_computer_timestamps(stamps:Stamps, unit:Optional[str] = 's') -> np.ndarray:
     """Returns the computer timestamps of the stamps of a gcv video (in s by default)."""
-    # Multiplication factor for the time unit
-    factor:np.int64 = 1
-    # raw unit is ns
-    if unit == 'ns':
-        factor  = 10**6
-    elif unit == 'us':
-        factor = 10**3
-    elif unit == 'ms':
-        factor = 1
-    elif unit == 's':
-        factor = 10**3
-    elif unit == 'min':
-        factor = 10**3 * 60
-    else:
-        print(f'Unrecognized time unit : {unit}')
+    if unit is None: # default unit
+        unit = 's'
+    # the computer time is stored in ms: converted to ns (integers, exact), then to the unit
+    computer_timestamps:np.ndarray = stamps['computer_time'].astype(np.int64) * _NS_PER_UNIT['ms']
 
-    computer_timestamps:np.ndarray = stamps['computer_time'].copy()
-
-    return computer_timestamps / factor
+    return computer_timestamps / _ns_per_unit(unit)
 
 def get_monotonic_timebound(acquisition_path:str, framenumbers:Optional[np.ndarray]=None, unit=None) -> Tuple[float, float]:
     """Returns the computer times of the first and last of `framenumbers` in a gcv video."""
@@ -482,7 +464,7 @@ def get_number_of_available_frames_rawvideo(acquisition_path: str) -> int:
         # At this point, we were already warned a dozen times by is_this_a_gcv, so no need to spam the user
         # customlog.log_warning(f'Video {acquisition_path}: No rawvideo frames available.')
         return 0
-    elif len(rawvideofiles) > 2:
+    elif len(rawvideofiles) > 1:
         customlog.log_warning(f'Video {acquisition_path}: More than one rawvideo?!')
         return 0
 
@@ -491,9 +473,7 @@ def get_number_of_available_frames_rawvideo(acquisition_path: str) -> int:
     if not(os.path.isfile(rawvideo_path)):
         customlog.log_warning(f'Video {acquisition_path}: No rawvideo file.')
         return 0
-    f = open(rawvideo_path, "rb")
-    f.seek(0, 2)
-    file_size:int = f.tell()
+    file_size:int = os.path.getsize(rawvideo_path)
 
     img_h, img_w = get_frame_geometry_gcv(acquisition_path)
     img_s:int = img_w * img_h
@@ -502,17 +482,28 @@ def get_number_of_available_frames_rawvideo(acquisition_path: str) -> int:
         customlog.log_warning(f'Video {acquisition_path}: Bad formatting of rawvideo file')
     return n_frames_tot
 
-def get_frames_rawvideo(acquisition_path:str, framenumbers:np.ndarray) -> Optional[np.ndarray]:
-    """Reads frames from the raw video file of a gcv video."""
+def get_frames_rawvideo(acquisition_path:str, framenumbers:np.ndarray) -> np.ndarray:
+    """
+    Reads frames from the raw video file of a gcv video.
 
+    Only the requested frames are read from the file: consecutive frame numbers in one read, the others one by one.
+
+    Parameters
+    ----------
+    acquisition_path : str
+    framenumbers : np.ndarray
+        the numbers of the frames to read (valid ones, see format_framenumbers)
+
+    Returns
+    -------
+    np.ndarray
+        the frames (uint8), shaped (len(framenumbers), height, width)
+    """
     height, width = get_frame_geometry_gcv(acquisition_path)
+    framenumbers = np.asarray(framenumbers, dtype=np.int64)
     length:int = len(framenumbers)
 
     bytes_per_image:int = width * height
-    filesize:int = bytes_per_image * length
-    if filesize > 10**9:
-        pass
-        #todo: warn here is filesize > 1 GB
 
     frames = np.empty([length, height, width], np.uint8)
 
@@ -521,18 +512,19 @@ def get_frames_rawvideo(acquisition_path:str, framenumbers:np.ndarray) -> Option
     rawvideo_path = os.path.join(gcv_path, rawvideo_filename)
     if not(os.path.isfile(rawvideo_path)): raise(Exception(f'ERROR: Problem with the {acquisition_path} rawvideo file (it does not exist).'))
 
-    if length > 1 and (framenumbers[1:] - framenumbers[:-1]).max() == 1:
-        # for some reason np.frombuffer is faster than np.fromfile if not in a loop... don't ask me why.
-        with open(rawvideo_path, 'rb') as file:
-            frames = np.frombuffer(file.read((framenumbers[-1]+1) * bytes_per_image),
-                                   dtype = np.uint8,
-                                   offset = framenumbers[0] * bytes_per_image,
-                                   count = bytes_per_image * length).reshape((length, height, width))
-    else:
-        for i_framenumber, framenumber in enumerate(framenumbers):
-            frames[i_framenumber] = np.fromfile(rawvideo_path,
-                                                dtype=np.uint8,
-                                                offset = framenumber * bytes_per_image ,
-                                                count = bytes_per_image).reshape((height, width))
+    with open(rawvideo_path, 'rb') as file:
+        if length > 1 and np.all(np.diff(framenumbers) == 1):
+            # consecutive frames: a single read, of these frames only
+            file.seek(int(framenumbers[0]) * bytes_per_image)
+            n_bytes_read = file.readinto(frames)
+            if n_bytes_read != frames.nbytes:
+                raise EOFError(f'Video {acquisition_path}: the rawvideo file ends before frame '
+                               f'{framenumbers[0] + n_bytes_read // bytes_per_image}.')
+        else:
+            for i_framenumber, framenumber in enumerate(framenumbers):
+                file.seek(int(framenumber) * bytes_per_image)
+                n_bytes_read = file.readinto(frames[i_framenumber])
+                if n_bytes_read != bytes_per_image:
+                    raise EOFError(f'Video {acquisition_path}: the rawvideo file ends before frame {framenumber}.')
 
     return frames

@@ -145,8 +145,8 @@ def get_frames_mp4(acquisition_path:str, framenumbers:np.ndarray) -> Optional[np
 
         ret, frame = mp4video.read()
         if ret == False:
-            #Todo:ERROR here
-            print('Error opening frame')
+            mp4video.release()
+            raise OSError(f'Could not read frame {framenumber} of the video {acquisition_path}.')
         else:
             frames[i_frame] = frame[:,:,0]
 

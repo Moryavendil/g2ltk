@@ -16,10 +16,25 @@ __all__ = ['find_available_tiffs', 'find_available_t16', 'find_available_t8', 'i
 from PIL import Image
 from PIL.TiffTags import TAGS
 
+# The extensions of the tiff images (compared in lower case)
+_TIFF_EXTENSIONS = ('.tiff', '.tif')
+
+def _is_a_tiff_image(filename: str) -> bool:
+    """Whether a file name has the extension of a tiff image (.tiff or .tif, in any case)."""
+    return filename.lower().endswith(_TIFF_EXTENSIONS)
+
+def _tiff_images(acquisition_path: str) -> List[str]:
+    """The tiff images of a folder, sorted by name: the frames of the video, in order."""
+    return sorted(f for f in os.listdir(acquisition_path) if _is_a_tiff_image(f))
+
+def _tiff_metadata(image_path: str) -> dict:
+    """The tags of a tiff image, by name (or by number for the tags that PIL does not name)."""
+    with Image.open(image_path) as image:
+        return {TAGS.get(key, str(key)): image.tag[key] for key in image.tag_v2}
+
 def find_available_tiffs(dataset_path: str) ->List[str]:
     """Lists the folders of tiff images of a dataset folder."""
-    available_acquisitions = [f for f in os.listdir(dataset_path) if os.path.isdir(os.path.join(dataset_path, f)) and
-                              np.prod([tifffile.endswith('.tiff') for tifffile in os.listdir(os.path.join(dataset_path, f))])]
+    available_acquisitions = [f for f in os.listdir(dataset_path) if is_this_a_tiff(os.path.join(dataset_path, f))]
     available_acquisitions.sort()
     return available_acquisitions
 
@@ -59,7 +74,7 @@ def is_this_a_tiff(acquisition_path: str) -> bool:
         # Empty directory
         return False
 
-    if not all(tifffile.endswith('.tiff') for tifffile in os.listdir(acquisition_path)):
+    if not all(_is_a_tiff_image(tifffile) for tifffile in os.listdir(acquisition_path)):
         # There are non-tiff files in the folder
         return False
     return True
@@ -80,8 +95,7 @@ def is_this_a_t16(acquisition_path: str) -> bool:
         # Not a tiif
         return False
 
-    img_metaprobe = Image.open(os.path.join(acquisition_path, os.listdir(acquisition_path)[0]))
-    meta_dict = {TAGS[key] : img_metaprobe.tag[key] for key in img_metaprobe.tag_v2}
+    meta_dict = _tiff_metadata(os.path.join(acquisition_path, _tiff_images(acquisition_path)[0]))
     tiff_is_16_bits:bool = meta_dict['BitsPerSample'][0] == 16
     return tiff_is_16_bits
 
@@ -101,8 +115,7 @@ def is_this_a_t8(acquisition_path: str) -> bool:
         # Not a tiif
         return False
 
-    img_metaprobe = Image.open(os.path.join(acquisition_path, os.listdir(acquisition_path)[0]))
-    meta_dict = {TAGS[key] : img_metaprobe.tag[key] for key in img_metaprobe.tag_v2}
+    meta_dict = _tiff_metadata(os.path.join(acquisition_path, _tiff_images(acquisition_path)[0]))
     tiff_is_8_bits:bool = meta_dict['BitsPerSample'][0] == 8
     return tiff_is_8_bits
 
@@ -130,11 +143,9 @@ def _read_tiff_frames(acquisition_path: str, framenumbers: np.ndarray, dtype) ->
     """
     from imagecodecs import tiff_decode
 
-    all_images = os.listdir(acquisition_path)
-    all_images.sort()
+    all_images = _tiff_images(acquisition_path)
 
-    img_metaprobe = Image.open(os.path.join(acquisition_path, all_images[0]))
-    meta_dict = {TAGS[key] : img_metaprobe.tag[key] for key in img_metaprobe.tag_v2}
+    meta_dict = _tiff_metadata(os.path.join(acquisition_path, all_images[0]))
 
     width:int = meta_dict['ImageWidth'][0]
     height:int = meta_dict['ImageLength'][0]

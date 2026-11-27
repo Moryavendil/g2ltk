@@ -150,7 +150,7 @@ def ft(sig, x: Optional[np.ndarray] = None, y: Optional[np.ndarray] = None,
         if y is not None:
             raise RuntimeError('y given but 1-D transform required?')
         if winstyle is not None:
-            raise RuntimeError(f'winstyle given {zpfs} but 1-D transform required?')
+            raise RuntimeError(f'winstyle given ({winstyle}) but 1-D transform required?')
         # wrong size of arguments
         if len(windows) != 1:
             raise RuntimeError(f'several windows given ({windows}) but 1-D transform required?')
@@ -172,7 +172,7 @@ def ft(sig, x: Optional[np.ndarray] = None, y: Optional[np.ndarray] = None,
         if windows[0] != windows[1]:
             raise NotImplementedError(f'different windows given ({windows}) but not implemented yet')
         if nffts[0] is not None or nffts[1] is not None:
-            raise NotImplementedError(f'nffts given ({windows}) but not implemented yet')
+            raise NotImplementedError(f'nffts given ({nffts}) but not implemented yet')
         return ft2d(sig, x=x, y=y, window=windows[-1], winstyle=winstyle, remove_mean=remove_mean,
                      zero_pad_factor=zpfs) # todo add axes here
     else:
@@ -253,7 +253,7 @@ def psd(sig, x: Optional[np.ndarray] = None, y: Optional[np.ndarray] = None, wel
         if y is not None:
             raise RuntimeError('y given but 1-D transform required?')
         if winstyle is not None:
-            raise RuntimeError(f'winstyle given {zpfs} but 1-D transform required?')
+            raise RuntimeError(f'winstyle given ({winstyle}) but 1-D transform required?')
         # wrong size of arguments
         if len(windows) != 1:
             raise RuntimeError(f'several windows given ({windows}) but 1-D transform required?')
@@ -281,7 +281,7 @@ def psd(sig, x: Optional[np.ndarray] = None, y: Optional[np.ndarray] = None, wel
         if windows[0] != windows[1]:
             raise NotImplementedError(f'different windows given ({windows}) but not implemented yet')
         if nffts[0] is not None or nffts[1] is not None:
-            raise NotImplementedError(f'nffts given ({windows}) but not implemented yet')
+            raise NotImplementedError(f'nffts given ({nffts}) but not implemented yet')
         return psd2d(sig, x=x, y=y, window=windows[-1], winstyle=winstyle, remove_mean=remove_mean,
                      zero_pad_factor=zpfs) # todo add axes here
     else:

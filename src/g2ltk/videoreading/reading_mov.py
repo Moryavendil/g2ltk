@@ -116,7 +116,8 @@ def get_frames_mov(acquisition_path:str, framenumbers:np.ndarray) -> Optional[np
 
         ret, frame = video.read()
         if ret == False:
-            customlog.log_error(f'Error opening frame {framenumber} of video at {acquisition_path}')
+            video.release()
+            raise OSError(f'Could not read frame {framenumber} of the video {acquisition_path}.')
         else:
             frames[i_frame] = frame[:,:,0]
 

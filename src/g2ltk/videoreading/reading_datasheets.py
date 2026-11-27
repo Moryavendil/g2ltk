@@ -142,7 +142,7 @@ def load_or_create_worksheet(dataset:str, sheet_name:str, columns:Optional[List[
         # We must create the sheet ourselves
         acquisition_titles = obtain_acquisition_titles(dataset, root_path=root_path)
         datadict = {__dataworkbook_acquisition_column_name_default__: acquisition_titles}
-        for column in columns:
+        for column in (columns or []):
             datadict[column] = np.full(len(acquisition_titles), np.nan)
 
         datasheet = pd.DataFrame(datadict)
@@ -164,39 +164,3 @@ def overwrite_datasheet(dataset:str, datasheet:pd.DataFrame, sheet_name:str, roo
 
     with pd.ExcelWriter(workbook_path, engine='openpyxl', mode='a', if_sheet_exists='replace') as writer:
         datasheet.to_excel(writer, sheet_name=sheet_name, index=False)
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
