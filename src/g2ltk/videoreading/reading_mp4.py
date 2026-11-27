@@ -31,6 +31,7 @@ def is_this_a_mp4(acquisition_path: str) -> bool:
     Parameters
     ----------
     acquisition_path : str
+        path to the acquisition
 
     Returns
     -------
@@ -45,6 +46,7 @@ def capture_mp4(acquisition_path:str) -> cv2.VideoCapture:
     Parameters
     ----------
     acquisition_path : str
+        path to the acquisition
 
     Returns
     -------
@@ -77,6 +79,7 @@ def get_recording_settings_mp4(acquisition_path: str) -> Optional[Dict[str, str]
     Parameters
     ----------
     acquisition_path : str
+        path to the acquisition
 
     Returns
     -------

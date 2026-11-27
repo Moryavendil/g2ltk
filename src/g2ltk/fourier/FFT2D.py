@@ -110,14 +110,23 @@ def prepare_signal_for_ft2d(arr: complexarray2D,
     Parameters
     ----------
     arr : np.ndarray
+        The 2-D array, shaped (len(y), len(x)).
     window : str, optional
+        The window applied along both axes, as named by scipy.signal.get_window ('boxcar', 'hann'...) (see winstyle).
+        The default is 'boxcar' (no windowing).
     winstyle : str, optional
         Can be 'outer' (default) or 'circular'
     remove_mean : bool, optional
         Default is True
     nfft : int, 'auto' or (axis0, axis1), optional
+        The size of the FFT: an int, or 'auto' (the next length for which the FFT is fast), for both axes, or a pair
+        (nfft_axis0, nfft_axis1). The default (None) is the shape of the array.
     zpf : int or (int, int), optional
+        The zero padding factor: an int for both axes, or a pair (zpf_axis0, zpf_axis1). The default is 1 (no padding).
+        An alias is ``zero_pad_factor``.
     shift : int or (int, int), optional
+        The index of the sample taken as the origin of the phase: an int for both axes, or a pair (shift_axis0,
+        shift_axis1). The default is 0.
 
     Returns
     -------
@@ -195,18 +204,27 @@ def ft2d(arr: complexarray2D, x: Optional[floatarray1D] = None, y: Optional[floa
     Parameters
     ----------
     arr : np.ndarray
+        The 2-D array, shaped (len(y), len(x)).
     x : np.ndarray, optional
         Coordinates along axis 1
     y : np.ndarray, optional
         Coordinates along axis 0
     window : str, optional
+        The window applied along both axes, as named by scipy.signal.get_window ('boxcar', 'hann'...) (see winstyle).
+        The default is 'boxcar' (no windowing).
     winstyle : str, optional
         Can be 'outer' (default) or 'circular'
     remove_mean : bool, optional
         Default is True
     nfft : int, 'auto' or (axis0, axis1), optional
+        The size of the FFT: an int, or 'auto' (the next length for which the FFT is fast), for both axes, or a pair
+        (nfft_axis0, nfft_axis1). The default (None) is the shape of the array.
     zpf : int or (int, int), optional
+        The zero padding factor: an int for both axes, or a pair (zpf_axis0, zpf_axis1). The default is 1 (no padding).
+        An alias is ``zero_pad_factor``.
     shift : int or (int, int), optional
+        The index of the sample taken as the origin of the phase: an int for both axes, or a pair (shift_axis0,
+        shift_axis1). The default is 0.
     norm : str, optional
         The scipy.fft normalization. Keep 'backward' (default) for the units to be right.
 
@@ -248,13 +266,21 @@ def rft2d(arr: floatarray2D, x: Optional[floatarray1D] = None, y: Optional[float
     y : np.ndarray, optional
         Coordinates along axis 0
     window : str, optional
+        The window applied along both axes, as named by scipy.signal.get_window ('boxcar', 'hann'...) (see winstyle).
+        The default is 'boxcar' (no windowing).
     winstyle : str, optional
         Can be 'outer' (default) or 'circular'
     remove_mean : bool, optional
         Default is True
     nfft : int, 'auto' or (axis0, axis1), optional
+        The size of the FFT: an int, or 'auto' (the next length for which the FFT is fast), for both axes, or a pair
+        (nfft_axis0, nfft_axis1). The default (None) is the shape of the array.
     zpf : int or (int, int), optional
+        The zero padding factor: an int for both axes, or a pair (zpf_axis0, zpf_axis1). The default is 1 (no padding).
+        An alias is ``zero_pad_factor``.
     shift : int or (int, int), optional
+        The index of the sample taken as the origin of the phase: an int for both axes, or a pair (shift_axis0,
+        shift_axis1). The default is 0.
     norm : str, optional
         The scipy.fft normalization. Keep 'backward' (default) for the units to be right.
 
@@ -602,17 +628,24 @@ def psd2d(z: np.ndarray, x: Optional[np.ndarray] = None, y: Optional[np.ndarray]
     Parameters
     ----------
     z : np.ndarray
+        The 2-D array, shaped (len(y), len(x)).
     x : np.ndarray, optional
         Coordinates along axis 1
     y : np.ndarray, optional
         Coordinates along axis 0
     window : str, optional
+        The window applied along both axes, as named by scipy.signal.get_window ('boxcar', 'hann'...) (see winstyle).
+        The default is 'boxcar' (no windowing).
     winstyle : str, optional
         Can be 'outer' (default) or 'circular'
     remove_mean : bool, optional
         Default is True
     nfft : int, 'auto' or (axis0, axis1), optional
+        The size of the FFT: an int, or 'auto' (the next length for which the FFT is fast), for both axes, or a pair
+        (nfft_axis0, nfft_axis1). The default (None) is the shape of the array.
     zpf : int or (int, int), optional
+        The zero padding factor: an int for both axes, or a pair (zpf_axis0, zpf_axis1). The default is 1 (no padding).
+        An alias is ``zero_pad_factor``.
 
     Returns
     -------
@@ -656,12 +689,18 @@ def rpsd2d(z: np.ndarray, x: Optional[np.ndarray] = None, y: Optional[np.ndarray
     y : np.ndarray, optional
         Coordinates along axis 0
     window : str, optional
+        The window applied along both axes, as named by scipy.signal.get_window ('boxcar', 'hann'...) (see winstyle).
+        The default is 'boxcar' (no windowing).
     winstyle : str, optional
         Can be 'outer' (default) or 'circular'
     remove_mean : bool, optional
         Default is True
     nfft : int, 'auto' or (axis0, axis1), optional
+        The size of the FFT: an int, or 'auto' (the next length for which the FFT is fast), for both axes, or a pair
+        (nfft_axis0, nfft_axis1). The default (None) is the shape of the array.
     zpf : int or (int, int), optional
+        The zero padding factor: an int for both axes, or a pair (zpf_axis0, zpf_axis1). The default is 1 (no padding).
+        An alias is ``zero_pad_factor``.
 
     Returns
     -------
@@ -805,11 +844,18 @@ def peak_contour2d(peak_x: float, peak_y: float, z: np.ndarray, peak_depth_dB: f
     Parameters
     ----------
     peak_x : float
+        The x position of the peak, in the units of x.
     peak_y : float
+        The y position of the peak, in the units of y.
     z : np.ndarray
+        The 2-D power spectral density, shaped (len(y), len(x)).
     peak_depth_dB : float
+        The depth below the top of the peak, in dB, at which the contour is taken. If no valid contour is found, it is
+        decreased by 5 dB, down to 10 dB.
     x : np.ndarray, optional
+        The coordinates along axis 1 of z (e.g. frequencies). The default (None) is the indices.
     y : np.ndarray, optional
+        The coordinates along axis 0 of z (e.g. frequencies). The default (None) is the indices.
     fastmode : bool, optional
         Do not compute the areas and perimeters of the contours that do not contain the peak. Default is True.
     peak_max_area : float, optional

@@ -106,15 +106,23 @@ def prepare_signal_for_ft1d(sig: complexarray1D,
     Parameters
     ----------
     sig : np.ndarray
+        The signal, along axis.
     window : str, optional
+        The window applied to the signal, as named by scipy.signal.get_window ('boxcar', 'hann'...). The default is
+        'boxcar' (no windowing).
     remove_mean : bool, optional
         Default is True
     nfft : int or 'auto', optional
         The size of the nfft. The default (None) is the length of the signal, and 'auto' the next length for which
         the FFT is fast.
     zpf : int, optional
+        The zero padding factor: the FFT is computed over nfft * zpf points. The default is 1 (no padding). An alias is
+        ``zero_pad_factor``.
     shift : int, optional
+        The index of the sample taken as the origin of the phase (the signal is rolled by -shift before the transform).
+        The default is 0.
     axis : int, optional
+        The axis along which the transform is computed. The default is -1 (the last one).
 
     Returns
     -------
@@ -177,15 +185,23 @@ def rft1d(sig: floatarray1D, x: Optional[floatarray1D] = None,
     sig : np.ndarray
         Real signal.
     x : np.ndarray, optional
+        The coordinates of the samples (e.g. the times), regularly spaced. The default (None) is a spacing of 1.
     window : str, optional
+        The window applied to the signal, as named by scipy.signal.get_window ('boxcar', 'hann'...). The default is
+        'boxcar' (no windowing).
     remove_mean : bool, optional
         Default is True
     nfft : int or 'auto', optional
         The size of the nfft. The default (None) is the length of the signal, and 'auto' the next length for which
         the FFT is fast.
     zpf : int, optional
+        The zero padding factor: the FFT is computed over nfft * zpf points. The default is 1 (no padding). An alias is
+        ``zero_pad_factor``.
     shift : int, optional
+        The index of the sample taken as the origin of the phase (the signal is rolled by -shift before the transform).
+        The default is 0.
     axis : int, optional
+        The axis along which the transform is computed. The default is -1 (the last one).
 
     Returns
     -------
@@ -216,16 +232,25 @@ def ft1d(sig: complexarray1D, x: Optional[floatarray1D] = None,
     Parameters
     ----------
     sig : np.ndarray
+        The signal, along axis.
     x : np.ndarray, optional
+        The coordinates of the samples (e.g. the times), regularly spaced. The default (None) is a spacing of 1.
     window : str, optional
+        The window applied to the signal, as named by scipy.signal.get_window ('boxcar', 'hann'...). The default is
+        'boxcar' (no windowing).
     remove_mean : bool, optional
         Default is True
     nfft : int or 'auto', optional
         The size of the nfft. The default (None) is the length of the signal, and 'auto' the next length for which
         the FFT is fast.
     zpf : int, optional
+        The zero padding factor: the FFT is computed over nfft * zpf points. The default is 1 (no padding). An alias is
+        ``zero_pad_factor``.
     shift : int, optional
+        The index of the sample taken as the origin of the phase (the signal is rolled by -shift before the transform).
+        The default is 0.
     axis : int, optional
+        The axis along which the transform is computed. The default is -1 (the last one).
 
     Returns
     -------
@@ -258,6 +283,7 @@ def window_factor1d(window: str, nwin: int = 16384):
     Parameters
     ----------
     window : str
+        The window, as named by scipy.signal.get_window ('boxcar', 'hann'...). None is no window.
     nwin : int, optional
         The size over which to evaluate the window corrected factor.
 
@@ -286,15 +312,22 @@ def psd1d(sig: np.ndarray, x: Optional[np.ndarray] = None,
     Parameters
     ----------
     sig : np.ndarray
+        The signal, along axis.
     x : np.ndarray, optional
+        The coordinates of the samples (e.g. the times), regularly spaced. The default (None) is a spacing of 1.
     window : str, optional
+        The window applied to the signal, as named by scipy.signal.get_window ('boxcar', 'hann'...). The default is
+        'boxcar' (no windowing).
     remove_mean : bool, optional
         Default is True
     nfft : int or 'auto', optional
         The size of the nfft. The default (None) is the length of the signal, and 'auto' the next length for which
         the FFT is fast.
     zpf : int, optional
+        The zero padding factor: the FFT is computed over nfft * zpf points. The default is 1 (no padding). An alias is
+        ``zero_pad_factor``.
     axis : int, optional
+        The axis along which the transform is computed. The default is -1 (the last one).
 
     Returns
     -------
@@ -330,14 +363,20 @@ def rpsd1d(sig: floatarray1D, x: Optional[np.ndarray] = None,
     sig : np.ndarray
         Real signal.
     x : np.ndarray, optional
+        The coordinates of the samples (e.g. the times), regularly spaced. The default (None) is a spacing of 1.
     window : str, optional
+        The window applied to the signal, as named by scipy.signal.get_window ('boxcar', 'hann'...). The default is
+        'boxcar' (no windowing).
     remove_mean : bool, optional
         Default is True
     nfft : int or 'auto', optional
         The size of the nfft. The default (None) is the length of the signal, and 'auto' the next length for which
         the FFT is fast.
     zpf : int, optional
+        The zero padding factor: the FFT is computed over nfft * zpf points. The default is 1 (no padding). An alias is
+        ``zero_pad_factor``.
     axis : int, optional
+        The axis along which the transform is computed. The default is -1 (the last one).
 
     Returns
     -------
@@ -382,16 +421,25 @@ def welch1d(sig: floatarray1D, x: Optional[np.ndarray] = None,
     Parameters
     ----------
     sig : np.ndarray
+        The signal, along axis.
     x : np.ndarray, optional
+        The coordinates of the samples (e.g. the times), regularly spaced. The default (None) is a spacing of 1.
     welch_factor : float, optional
+        The ratio between nfft and the length of the segments that are averaged: the spectrum is welch_factor times less
+        resolved in frequency, and less noisy. The default is 1 (a single segment).
     window : str, optional
+        The window applied to the signal, as named by scipy.signal.get_window ('boxcar', 'hann'...). The default is
+        'boxcar' (no windowing).
     remove_mean : bool, optional
         Default is True
     nfft : int or 'auto', optional
         The size of the nfft. The default (None) is the length of the signal, and 'auto' the next length for which
         the FFT is fast.
     zpf : int, optional
+        The zero padding factor: the FFT is computed over nfft * zpf points. The default is 1 (no padding). An alias is
+        ``zero_pad_factor``.
     axis : int, optional
+        The axis along which the transform is computed. The default is -1 (the last one).
 
     Returns
     -------
@@ -436,8 +484,10 @@ def rwelch1d(sig: floatarray1D, x: Optional[np.ndarray] = None,
     sig : np.ndarray
         Real signal.
     x : np.ndarray, optional
+        The coordinates of the samples (e.g. the times), regularly spaced. The default (None) is a spacing of 1.
     welch_factor : float, optional
-        The factor by which the resolution is improved by using Welch's method.
+        The ratio between nfft and the length of the segments that are averaged: the spectrum is welch_factor times
+        less resolved in frequency, and less noisy. The default is 1 (a single segment).
     window : str, optional
         The window to use. The default is 'hann'.
     remove_mean : bool, optional
@@ -446,7 +496,10 @@ def rwelch1d(sig: floatarray1D, x: Optional[np.ndarray] = None,
         The size of the nfft. The default (None) is the length of the signal, and 'auto' the next length for which
         the FFT is fast.
     zpf : int, optional
+        The zero padding factor: the FFT is computed over nfft * zpf points. The default is 1 (no padding). An alias is
+        ``zero_pad_factor``.
     axis : int, optional
+        The axis along which the transform is computed. The default is -1 (the last one).
 
     Returns
     -------
@@ -484,7 +537,9 @@ def estimate_signal_frequency(sig: floatarray1D, x: Optional[floatarray1D] = Non
     Parameters
     ----------
     sig : np.ndarray
+        The real signal (1-D).
     x : np.ndarray, optional
+        The coordinates of the samples (e.g. the times), regularly spaced. The default (None) is the indices of sig.
     window : str, optional
         By default we use a rectangular ('boxcar') window since it is the most precise for single-frequency finding. But it is very sensitive to noise.
     zpf : int, optional
@@ -582,11 +637,17 @@ def power_near_peak1d(peak_x, sig_psd: floatarray1D, peak_depth_dB: Optional[int
     Parameters
     ----------
     peak_x : float
+        The position of the peak, in the units of x.
     sig_psd : np.ndarray
+        The power spectral density, for the frequencies x.
     peak_depth_dB : int, optional
+        The depth below the top of the peak, in dB, at which its bounds are taken (see peak_contour1d). Default is 40.
     x : np.ndarray, optional
+        The frequencies of sig_psd. The default (None) is the indices of sig_psd.
     peak_vicinity : np.ndarray of bool, optional
+        The mask of the points of the peak (see peak_vicinity1d). Computed if not given.
     peak_contour : (float, float), optional
+        The bounds (x_before, x_after) of the peak (see peak_contour1d). Computed if not given.
 
     Returns
     -------
@@ -614,7 +675,9 @@ def estimate_phase(sig, x: Optional[floatarray1D] = None, frequency: Optional[fl
     Parameters
     ----------
     sig : np.ndarray
+        The real signal (1-D).
     x : np.ndarray, optional
+        The coordinates of the samples (e.g. the times). The default (None) is the indices of sig.
     frequency : float, optional
         If not given, it is estimated with estimate_signal_frequency.
 
@@ -637,6 +700,7 @@ def hilbert(sig: floatarray1D, symmetrize=False, remove_mean=True) -> complexarr
     Parameters
     ----------
     sig : np.ndarray
+        The real signal (1-D).
     symmetrize : bool, optional
         If True, the signal is mirrored (giving a 2 times longer signal) before the transform,
         to remove the discontinuity at the boundaries. This forces the phase to 0 or pi near the edges.
@@ -667,6 +731,7 @@ def monogenic1d(sig: floatarray1D, symmetrize: bool = False,
     Parameters
     ----------
     sig : np.ndarray
+        The real signal (1-D).
     symmetrize : bool, optional
         See hilbert. Default is False.
     remove_mean : bool, optional
@@ -700,6 +765,7 @@ def local_frequency1d(sig: floatarray1D, x: Optional[floatarray1D] = None, symme
     Parameters
     ----------
     sig : np.ndarray
+        The real signal (1-D).
     x : np.ndarray, optional
         Coordinates of the signal (can be irregularly spaced). If not given, the spacing is 1.
     symmetrize : bool, optional
@@ -725,7 +791,9 @@ def synchronous_envelope_detection(sig, x: Optional[floatarray1D] = None, freque
     Parameters
     ----------
     sig : np.ndarray
+        The real signal (1-D).
     x : np.ndarray, optional
+        The coordinates of the samples (e.g. the times), regularly spaced. The default (None) is the indices of sig.
     frequency : float, optional
         If not given, it is estimated with estimate_signal_frequency.
     phase : float, optional

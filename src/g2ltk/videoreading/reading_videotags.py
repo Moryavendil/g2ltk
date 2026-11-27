@@ -251,6 +251,7 @@ def read_mkv_tag_strings(video_path: str) -> List[str]:
     Parameters
     ----------
     video_path : str
+        path to the video file
 
     Returns
     -------
@@ -353,6 +354,7 @@ def read_mp4_tag_strings(video_path: str) -> List[str]:
     Parameters
     ----------
     video_path : str
+        path to the video file
 
     Returns
     -------

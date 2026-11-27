@@ -91,17 +91,22 @@ from .FFT2D import (dual2d, rdual2d, prepare_signal_for_ft2d, ft2d, rft2d, ift2d
 @alias_argument('zpf', 'zero_pad_factor')
 def dual(x: floatarray1D, y: floatarray1D = None, zpf: int = None):
     """
-    The dual field in the Fourier sense (e.g. frequency <-> time).
+    The dual field in the Fourier sense (e.g. time -> frequency): dual1d of x, or dual2d of (x, y) if y is given.
 
     Parameters
     ----------
-    x
-    y
-    zpf
+    x : np.ndarray
+        Coordinates of the samples (e.g. the times), regularly spaced (along axis 1 if y is given).
+    y : np.ndarray, optional
+        Coordinates along axis 0, for a 2-D transform.
+    zpf : int or (int, int), optional
+        The zero padding factor (see dual1d and dual2d). The default is 1 (no padding). An alias is
+        ``zero_pad_factor``.
 
     Returns
     -------
-
+    np.ndarray or (np.ndarray, np.ndarray)
+        The frequencies of ft (x_dual), or of the 2-D ft (x_dual, y_dual), in increasing order.
     """
     if y is None:
         return dual1d(x, zpf=zpf)
@@ -116,23 +121,42 @@ def ft(sig, x: Optional[np.ndarray] = None, y: Optional[np.ndarray] = None,
        windows: str = default_window, winstyle: Optional[str] = None, remove_mean: bool = True,
        nffts: Optional[Union[dtype_nfft, tuple[dtype_nfft]]] = None, zpfs: Optional[Union[int, tuple[int]]] = None, axes: Optional[Union[int, tuple[int]]] = None):
     """
-    Complex-valued Fourier transform.
+    Complex-valued Fourier transform, along one axis (ft1d) or two axes (ft2d).
 
     Parameters
     ----------
-    sig
-    x
-    y
-    windows
-    winstyle
-    remove_mean
-    nffts
-    zpfs
-    axes
+    sig : np.ndarray
+        The signal. A 2-D transform is computed along the two axes of a 2-D array, shaped (len(y), len(x)).
+    x : np.ndarray, optional
+        Coordinates of the samples along the axis of a 1-D transform, or along axis 1 of a 2-D one. The default (None)
+        is a spacing of 1.
+    y : np.ndarray, optional
+        Coordinates along axis 0, for a 2-D transform.
+    windows : str or tuple of str, optional
+        The window (see ft1d), the same along every axis. An alias is ``window``. The default is 'boxcar'.
+    winstyle : str, optional
+        The 2-D windowing style, 'outer' (default) or 'circular' (see ft2d). Only for 2-D transforms.
+    remove_mean : bool, optional
+        Default is True
+    nffts : int, 'auto' or tuple, optional
+        The size of the FFT (see ft1d). Only for 1-D transforms. An alias is ``nfft``.
+    zpfs : int or tuple of int, optional
+        The zero padding factor, for every axis or for each one. Aliases are ``zpf`` and ``zero_pad_factor``.
+    axes : int or tuple of int, optional
+        The axes of the transform: one axis (1-D transform) or the two axes of a 2-D array. The default (None) is all
+        the axes of sig. An alias is ``axis``.
 
     Returns
     -------
+    np.ndarray
+        The Fourier transform (complex), for the frequencies given by dual.
 
+    Raises
+    ------
+    ValueError
+        If the arguments do not fit the number of axes (e.g. y for a 1-D transform).
+    NotImplementedError
+        For transforms along 3 axes or more, different windows along the axes, or nffts in 2-D.
     """
     if axes is None:
         axes = tuple(range(sig.ndim))
@@ -185,18 +209,30 @@ def ft(sig, x: Optional[np.ndarray] = None, y: Optional[np.ndarray] = None,
 def ift(sig_hat: complexarray1D, xdual: Optional[np.ndarray] = None, ydual: Optional[np.ndarray] = None,
         axes: Optional[Union[int, tuple[int]]] = None):
     """
-    Inverse Fourier transform.
+    Inverse Fourier transform, along one axis (ift1d) or two axes (ift2d).
 
     Parameters
     ----------
-    sig_hat
-    xdual
-    ydual
-    axes
+    sig_hat : np.ndarray
+        The Fourier transform, as given by ft.
+    xdual : np.ndarray, optional
+        The frequencies along the axis of a 1-D transform, or along axis 1 of a 2-D one (see dual).
+    ydual : np.ndarray, optional
+        The frequencies along axis 0, for a 2-D transform.
+    axes : int or tuple of int, optional
+        The axes of the transform: one axis, or two axes. The default (None) is all the axes of sig_hat.
 
     Returns
     -------
+    np.ndarray
+        The signal (complex).
 
+    Raises
+    ------
+    ValueError
+        If ydual is given for a 1-D transform.
+    NotImplementedError
+        For transforms along 3 axes or more.
     """
     if axes is None:
         axes = tuple(range(sig_hat.ndim))
@@ -221,24 +257,45 @@ def psd(sig, x: Optional[np.ndarray] = None, y: Optional[np.ndarray] = None, wel
         windows: str = default_window, winstyle: Optional[str] = None, remove_mean: bool = True,
         nffts: Optional[Union[dtype_nfft, tuple[dtype_nfft]]] = None, zpfs: Optional[Union[int, tuple[int]]] = None, axes: Optional[Union[int, tuple[int]]] = None):
     """
-    Power Spectral density (roughly, the square of the FOurier transform).
+    Power spectral density (roughly, the square of the Fourier transform), along one axis (psd1d, or welch1d with
+    welch_factor) or two axes (psd2d).
 
     Parameters
     ----------
-    sig
-    x
-    y
-    welch_factor
-    windows
-    winstyle
-    remove_mean
-    nffts
-    zpfs
-    axes
+    sig : np.ndarray
+        The signal. A 2-D transform is computed along the two axes of a 2-D array, shaped (len(y), len(x)).
+    x : np.ndarray, optional
+        Coordinates of the samples along the axis of a 1-D transform, or along axis 1 of a 2-D one. The default (None)
+        is a spacing of 1.
+    y : np.ndarray, optional
+        Coordinates along axis 0, for a 2-D transform.
+    welch_factor : int, optional
+        If given, the PSD is computed with Welch's method (see welch1d). Only for 1-D transforms.
+    windows : str or tuple of str, optional
+        The window (see psd1d), the same along every axis. An alias is ``window``. The default is 'boxcar'.
+    winstyle : str, optional
+        The 2-D windowing style, 'outer' (default) or 'circular' (see psd2d). Only for 2-D transforms.
+    remove_mean : bool, optional
+        Default is True
+    nffts : int, 'auto' or tuple, optional
+        The size of the FFT (see psd1d). Only for 1-D transforms. An alias is ``nfft``.
+    zpfs : int or tuple of int, optional
+        The zero padding factor, for every axis or for each one. Aliases are ``zpf`` and ``zero_pad_factor``.
+    axes : int or tuple of int, optional
+        The axes of the transform: one axis (1-D transform) or the two axes of a 2-D array. The default (None) is all
+        the axes of sig. An alias is ``axis``.
 
     Returns
     -------
+    np.ndarray
+        The power spectral density, for the frequencies given by dual.
 
+    Raises
+    ------
+    ValueError
+        If the arguments do not fit the number of axes (e.g. y for a 1-D transform).
+    NotImplementedError
+        For transforms along 3 axes or more, Welch's method in 2-D, different windows along the axes, or nffts in 2-D.
     """
     if axes is None:
         axes = tuple(range(sig.ndim))

@@ -42,6 +42,7 @@ def is_this_a_gcv(acquisition_path:str) -> bool:
     Parameters
     ----------
     acquisition_path : str
+        path to the acquisition
 
     Returns
     -------
@@ -256,6 +257,7 @@ def missing_framenumbers_gcv(acquisition_path: str) -> List:
     Parameters
     ----------
     acquisition_path : str
+        path to the acquisition
 
     Returns
     -------
@@ -470,6 +472,7 @@ def get_frames_rawvideo(acquisition_path:str, framenumbers:np.ndarray) -> np.nda
     Parameters
     ----------
     acquisition_path : str
+        path to the acquisition
     framenumbers : np.ndarray
         the numbers of the frames to read (valid ones, see format_framenumbers)
 

@@ -57,6 +57,7 @@ def is_this_a_tiff(acquisition_path: str) -> bool:
     Parameters
     ----------
     acquisition_path : str
+        path to the acquisition
 
     Returns
     -------
@@ -86,6 +87,7 @@ def is_this_a_t16(acquisition_path: str) -> bool:
     Parameters
     ----------
     acquisition_path : str
+        path to the acquisition
 
     Returns
     -------
@@ -106,6 +108,7 @@ def is_this_a_t8(acquisition_path: str) -> bool:
     Parameters
     ----------
     acquisition_path : str
+        path to the acquisition
 
     Returns
     -------

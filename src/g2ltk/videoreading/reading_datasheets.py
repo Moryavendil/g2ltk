@@ -27,7 +27,9 @@ def generate_dataworkbook_path(dataset:str, root_path:Optional[str] = None) -> s
     Parameters
     ----------
     dataset : str
+        name of the dataset
     root_path : str, optional
+        folder containing the dataset. The default is the one set with set_default_root_path.
 
     Returns
     -------

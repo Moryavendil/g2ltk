@@ -22,15 +22,12 @@ Subregion = Optional[
 
 def warn_if_no_video(acquisition_path: str) -> None:
     """
-    Prints an error message if the acquisition path is missing a video.
+    Logs a warning if there is no video at the acquisition path.
 
     Parameters
     ----------
-    acquisition_path
-
-    Returns
-    -------
-
+    acquisition_path : str
+        path to the acquisition
     """
     if not (is_this_a_video(acquisition_path)):
         customlog.log_warning(f'No video named {acquisition_path} exists !')
@@ -93,6 +90,7 @@ def split_acquisition_path(acquisition_path: str) -> Tuple[str, Optional[str]]:
     Parameters
     ----------
     acquisition_path : str
+        path to the acquisition
 
     Returns
     -------
@@ -119,6 +117,7 @@ def video_path_for_type(acquisition_path: str, videotype: str) -> Optional[str]:
     Parameters
     ----------
     acquisition_path : str
+        path to the acquisition
     videotype : str
         one of the keys of VIDEO_EXTENSIONS
 
@@ -206,11 +205,13 @@ def set_default_root_path(root_path: Optional[str] = None) -> None:
 
     Parameters
     ----------
-    root_path
+    root_path : str, optional
+        the folder containing the datasets. None leaves the default root path unchanged.
 
-    Returns
-    -------
-
+    Raises
+    ------
+    NotADirectoryError
+        If root_path is not a directory.
     """
     global __ROOT_PATH__
     if root_path is None:
@@ -221,15 +222,12 @@ def set_default_root_path(root_path: Optional[str] = None) -> None:
 
 def describe_root_path(root_path: Optional[str] = None) -> None:
     """
-    Lists the available datasets at a root_path.
+    Logs the available datasets of a root path (at the info level).
 
     Parameters
     ----------
-    root_path
-
-    Returns
-    -------
-
+    root_path : str, optional
+        the folder containing the datasets. The default is the one set with set_default_root_path.
     """
     if root_path is None:
         global __ROOT_PATH__
@@ -246,12 +244,15 @@ def is_this_a_dataset(dataset=None, root_path: Optional[str] = None) -> bool:
 
     Parameters
     ----------
-    dataset
-    root_path
+    dataset : str, optional
+        name of the dataset (a folder of the root path)
+    root_path : str, optional
+        folder containing the dataset. The default is the one set with set_default_root_path.
 
     Returns
     -------
-
+    bool
+        whether the dataset is a folder of the root path containing at least one video
     """
     if root_path is None:
         global __ROOT_PATH__
@@ -274,11 +275,13 @@ def find_available_datasets(root_path: Optional[str] = None) -> List[str]:
 
     Parameters
     ----------
-    root_path
+    root_path : str, optional
+        the folder containing the datasets. The default is the one set with set_default_root_path.
 
     Returns
     -------
-
+    list of str
+        the names of the datasets (the folders of the root path containing videos), sorted
     """
     if root_path is None:
         global __ROOT_PATH__
@@ -295,11 +298,18 @@ def find_default_dataset(root_path: Optional[str]):
 
     Parameters
     ----------
-    root_path
+    root_path : str, optional
+        the folder containing the datasets. The default is the one set with set_default_root_path.
 
     Returns
     -------
+    str
+        the only dataset of the root path (the first one, with a warning, if there are several)
 
+    Raises
+    ------
+    FileNotFoundError
+        If the root path contains no dataset.
     """
     if root_path is None:
         global __ROOT_PATH__
@@ -323,12 +333,20 @@ def find_dataset(dataset: Optional[str] = None, root_path: Optional[str] = None)
 
     Parameters
     ----------
-    dataset
-    root_path
+    dataset : str, optional
+        name of the dataset. The default is the only dataset of the root path (see find_default_dataset).
+    root_path : str, optional
+        folder containing the dataset. The default is the one set with set_default_root_path.
 
     Returns
     -------
+    str
+        the dataset
 
+    Raises
+    ------
+    FileNotFoundError
+        If it is not a dataset of the root path, or if there is none to auto-select.
     """
     if dataset is None:
         dataset = find_default_dataset(root_path)
@@ -648,14 +666,24 @@ def get_number_of_available_frames(acquisition_path: Optional[str] = None,
 
     Parameters
     ----------
-    acquisition_path
-    dataset
-    acquisition
-    root_path
+    acquisition_path : str, optional
+        path to the acquisition
+    dataset : str, optional
+        name of the dataset, or None if acquisition is a path
+    acquisition : str, optional
+        name of the acquisition in the dataset, or path to the acquisition if dataset is None
+    root_path : str, optional
+        folder containing the dataset (only used with dataset). The default is the one set with set_default_root_path.
 
     Returns
     -------
+    int
+        the number of frames of the video
 
+    Raises
+    ------
+    FileNotFoundError
+        If there is no video for the acquisition.
     """
     acquisition_path = resolve_acquisition_path(acquisition_path, dataset=dataset, acquisition=acquisition, root_path=root_path)
     if is_this_a_gcv(acquisition_path):
@@ -679,15 +707,31 @@ def get_acquisition_frequency(acquisition_path: Optional[str] = None, unit=None,
 
     Parameters
     ----------
-    acquisition_path
-    unit
-    dataset
-    acquisition
-    root_path
+    acquisition_path : str, optional
+        path to the acquisition
+    unit : str, optional
+        the unit of the frequency: only 'Hz' (the default).
+    dataset : str, optional
+        name of the dataset, or None if acquisition is a path
+    acquisition : str, optional
+        name of the acquisition in the dataset, or path to the acquisition if dataset is None
+    root_path : str, optional
+        folder containing the dataset (only used with dataset). The default is the one set with set_default_root_path.
 
     Returns
     -------
+    float
+        the acquisition frequency (frame rate), in Hz: from the camera timestamps for gcv videos, from the recording
+        settings (else the frame rate of the file) for mkv and mp4 videos, as given with set_acquisition_frequency for
+        tiff videos
 
+    Raises
+    ------
+    FileNotFoundError
+        If there is no video for the acquisition.
+    ValueError
+        If the frequency is unknown (tiff videos without set_acquisition_frequency, video files without frame rate), or
+        if unit is not 'Hz'.
     """
     acquisition_path = resolve_acquisition_path(acquisition_path, dataset=dataset, acquisition=acquisition, root_path=root_path)
     if unit is not None and unit != 'Hz':
@@ -724,16 +768,33 @@ def get_acquisition_duration(acquisition_path: Optional[str] = None, framenumber
 
     Parameters
     ----------
-    acquisition_path
-    framenumbers
-    unit
-    dataset
-    acquisition
-    root_path
+    acquisition_path : str, optional
+        path to the acquisition
+    framenumbers : array-like of int, optional
+        the frames whose duration is measured, from the first to the last one. The default (None) is all the frames of
+        the video.
+    unit : str, optional
+        the time unit: 'ns', 'us', 'ms', 's' (the default) or 'min'.
+    dataset : str, optional
+        name of the dataset, or None if acquisition is a path
+    acquisition : str, optional
+        name of the acquisition in the dataset, or path to the acquisition if dataset is None
+    root_path : str, optional
+        folder containing the dataset (only used with dataset). The default is the one set with set_default_root_path.
 
     Returns
     -------
+    float
+        the time elapsed between the first and the last of the frames, in the unit
 
+    Raises
+    ------
+    FileNotFoundError
+        If there is no video for the acquisition.
+    IndexError
+        If a frame number is negative or beyond the last frame (see format_framenumbers).
+    ValueError
+        If the acquisition frequency is unknown, or if the unit is not one of those above.
     """
     acquisition_path = resolve_acquisition_path(acquisition_path, dataset=dataset, acquisition=acquisition, root_path=root_path)
     customlog.log_subtrace('func:get_acquisition_duration')
@@ -821,15 +882,30 @@ def get_t_s(acquisition_path: Optional[str] = None, framenumbers: Framenumbers =
 
     Parameters
     ----------
-    acquisition_path
-    framenumbers
-    dataset
-    acquisition
-    root_path
+    acquisition_path : str, optional
+        path to the acquisition
+    framenumbers : array-like of int, optional
+        the frames whose times are returned. The default (None) is all the frames of the video.
+    dataset : str, optional
+        name of the dataset, or None if acquisition is a path
+    acquisition : str, optional
+        name of the acquisition in the dataset, or path to the acquisition if dataset is None
+    root_path : str, optional
+        folder containing the dataset (only used with dataset). The default is the one set with set_default_root_path.
 
     Returns
     -------
+    np.ndarray
+        the times of the frames, in s, from the first frame of the video
 
+    Raises
+    ------
+    FileNotFoundError
+        If there is no video for the acquisition.
+    IndexError
+        If a frame number is negative or beyond the last frame (see format_framenumbers).
+    ValueError
+        If the acquisition frequency is unknown.
     """
     acquisition_path = resolve_acquisition_path(acquisition_path, dataset=dataset, acquisition=acquisition, root_path=root_path)
     return get_times(acquisition_path, framenumbers=framenumbers, unit='s')
@@ -841,15 +917,30 @@ def get_t_ms(acquisition_path: Optional[str] = None, framenumbers: Framenumbers 
 
     Parameters
     ----------
-    acquisition_path
-    framenumbers
-    dataset
-    acquisition
-    root_path
+    acquisition_path : str, optional
+        path to the acquisition
+    framenumbers : array-like of int, optional
+        the frames whose times are returned. The default (None) is all the frames of the video.
+    dataset : str, optional
+        name of the dataset, or None if acquisition is a path
+    acquisition : str, optional
+        name of the acquisition in the dataset, or path to the acquisition if dataset is None
+    root_path : str, optional
+        folder containing the dataset (only used with dataset). The default is the one set with set_default_root_path.
 
     Returns
     -------
+    np.ndarray
+        the times of the frames, in ms, from the first frame of the video
 
+    Raises
+    ------
+    FileNotFoundError
+        If there is no video for the acquisition.
+    IndexError
+        If a frame number is negative or beyond the last frame (see format_framenumbers).
+    ValueError
+        If the acquisition frequency is unknown.
     """
     acquisition_path = resolve_acquisition_path(acquisition_path, dataset=dataset, acquisition=acquisition, root_path=root_path)
     return get_times(acquisition_path, framenumbers=framenumbers, unit='ms')
@@ -980,16 +1071,31 @@ def get_geometry(acquisition_path: Optional[str] = None, framenumbers: Framenumb
 
     Parameters
     ----------
-    acquisition_path
-    framenumbers
-    subregion
-    dataset
-    acquisition
-    root_path
+    acquisition_path : str, optional
+        path to the acquisition
+    framenumbers : array-like of int, optional
+        the frames counted in the length. The default (None) is all the frames of the video.
+    subregion : (start_x, start_y, end_x, end_y), optional
+        the part of the frames whose size is returned, (start_x, start_y, end_x, end_y) in pixels (each can be None).
+        The default (None) is the whole frames.
+    dataset : str, optional
+        name of the dataset, or None if acquisition is a path
+    acquisition : str, optional
+        name of the acquisition in the dataset, or path to the acquisition if dataset is None
+    root_path : str, optional
+        folder containing the dataset (only used with dataset). The default is the one set with set_default_root_path.
 
     Returns
     -------
+    (int, int, int)
+        (length, height, width): the number of frames, and the size of the frames cropped to subregion, in pixels
 
+    Raises
+    ------
+    FileNotFoundError
+        If there is no video for the acquisition.
+    IndexError
+        If a frame number is negative or beyond the last frame (see format_framenumbers).
     """
     acquisition_path = resolve_acquisition_path(acquisition_path, dataset=dataset, acquisition=acquisition, root_path=root_path)
     customlog.log_subtrace('func:get_geometry')
@@ -1019,17 +1125,34 @@ def get_z_px(acquisition_path: Optional[str] = None, framenumbers: Framenumbers 
 
     Parameters
     ----------
-    acquisition_path
-    framenumbers
-    subregion
-    resize_factor
-    dataset
-    acquisition
-    root_path
+    acquisition_path : str, optional
+        path to the acquisition
+    framenumbers : array-like of int, optional
+        the frames considered: they must exist, but do not change the result. The default (None) is all the frames of
+        the video.
+    subregion : (start_x, start_y, end_x, end_y), optional
+        the part of the frames to use, (start_x, start_y, end_x, end_y) in pixels (each can be None). The default (None)
+        is the whole frames.
+    resize_factor : int, optional
+        the factor by which the frames are resized (see resize_frames). Default is 1.
+    dataset : str, optional
+        name of the dataset, or None if acquisition is a path
+    acquisition : str, optional
+        name of the acquisition in the dataset, or path to the acquisition if dataset is None
+    root_path : str, optional
+        folder containing the dataset (only used with dataset). The default is the one set with set_default_root_path.
 
     Returns
     -------
+    np.ndarray
+        the vertical coordinates of the pixels (row indices), np.arange(height * resize_factor) / resize_factor
 
+    Raises
+    ------
+    FileNotFoundError
+        If there is no video for the acquisition.
+    IndexError
+        If a frame number is negative or beyond the last frame (see format_framenumbers).
     """
     acquisition_path = resolve_acquisition_path(acquisition_path, dataset=dataset, acquisition=acquisition, root_path=root_path)
     length, height, width = get_geometry(acquisition_path, framenumbers=framenumbers, subregion=subregion)
@@ -1043,17 +1166,34 @@ def get_x_px(acquisition_path: Optional[str] = None, framenumbers: Framenumbers 
 
     Parameters
     ----------
-    acquisition_path
-    framenumbers
-    subregion
-    resize_factor
-    dataset
-    acquisition
-    root_path
+    acquisition_path : str, optional
+        path to the acquisition
+    framenumbers : array-like of int, optional
+        the frames considered: they must exist, but do not change the result. The default (None) is all the frames of
+        the video.
+    subregion : (start_x, start_y, end_x, end_y), optional
+        the part of the frames to use, (start_x, start_y, end_x, end_y) in pixels (each can be None). The default (None)
+        is the whole frames.
+    resize_factor : int, optional
+        the factor by which the frames are resized (see resize_frames). Default is 1.
+    dataset : str, optional
+        name of the dataset, or None if acquisition is a path
+    acquisition : str, optional
+        name of the acquisition in the dataset, or path to the acquisition if dataset is None
+    root_path : str, optional
+        folder containing the dataset (only used with dataset). The default is the one set with set_default_root_path.
 
     Returns
     -------
+    np.ndarray
+        the horizontal coordinates of the pixels (column indices), np.arange(width * resize_factor) / resize_factor
 
+    Raises
+    ------
+    FileNotFoundError
+        If there is no video for the acquisition.
+    IndexError
+        If a frame number is negative or beyond the last frame (see format_framenumbers).
     """
     acquisition_path = resolve_acquisition_path(acquisition_path, dataset=dataset, acquisition=acquisition, root_path=root_path)
     length, height, width = get_geometry(acquisition_path, framenumbers=framenumbers, subregion=subregion)
@@ -1067,18 +1207,36 @@ def get_x_mm(acquisition_path: Optional[str] = None, framenumbers: Framenumbers 
 
     Parameters
     ----------
-    acquisition_path
-    framenumbers
-    subregion
-    resize_factor
-    px_per_mm
-    dataset
-    acquisition
-    root_path
+    acquisition_path : str, optional
+        path to the acquisition
+    framenumbers : array-like of int, optional
+        the frames considered: they must exist, but do not change the result. The default (None) is all the frames of
+        the video.
+    subregion : (start_x, start_y, end_x, end_y), optional
+        the part of the frames to use, (start_x, start_y, end_x, end_y) in pixels (each can be None). The default (None)
+        is the whole frames.
+    resize_factor : int, optional
+        the factor by which the frames are resized (see resize_frames). Default is 1.
+    px_per_mm : float, optional
+        the scale of the frames, in pixels per mm. Default is 1.
+    dataset : str, optional
+        name of the dataset, or None if acquisition is a path
+    acquisition : str, optional
+        name of the acquisition in the dataset, or path to the acquisition if dataset is None
+    root_path : str, optional
+        folder containing the dataset (only used with dataset). The default is the one set with set_default_root_path.
 
     Returns
     -------
+    np.ndarray
+        the horizontal coordinates of the pixels, in mm (get_x_px / px_per_mm)
 
+    Raises
+    ------
+    FileNotFoundError
+        If there is no video for the acquisition.
+    IndexError
+        If a frame number is negative or beyond the last frame (see format_framenumbers).
     """
     acquisition_path = resolve_acquisition_path(acquisition_path, dataset=dataset, acquisition=acquisition, root_path=root_path)
     return get_x_px(acquisition_path, framenumbers, subregion, resize_factor) / px_per_mm
@@ -1107,16 +1265,35 @@ def get_frames(acquisition_path: Optional[str] = None, framenumbers: Framenumber
 
     Parameters
     ----------
-    acquisition_path
-    framenumbers
-    subregion
-    dataset
-    acquisition
-    root_path
+    acquisition_path : str, optional
+        path to the acquisition
+    framenumbers : array-like of int, optional
+        the numbers of the frames to read. The default (None) is all the frames of the video (which can be very heavy).
+    subregion : (start_x, start_y, end_x, end_y), optional
+        the part of the frames to read, (start_x, start_y, end_x, end_y) in pixels (each can be None). The default
+        (None) is the whole frames.
+    dataset : str, optional
+        name of the dataset, or None if acquisition is a path
+    acquisition : str, optional
+        name of the acquisition in the dataset, or path to the acquisition if dataset is None
+    root_path : str, optional
+        folder containing the dataset (only used with dataset). The default is the one set with set_default_root_path.
 
     Returns
     -------
+    np.ndarray
+        the frames, shaped (len(framenumbers), height, width): uint8, or uint16 for t16 videos
 
+    Raises
+    ------
+    FileNotFoundError
+        If there is no video for the acquisition.
+    IndexError
+        If a frame number is negative or beyond the last frame (see format_framenumbers).
+    TypeError
+        If the frame numbers are not integers.
+    OSError
+        If a frame cannot be read.
     """
     acquisition_path = resolve_acquisition_path(acquisition_path, dataset=dataset, acquisition=acquisition, root_path=root_path)
     framenumbers = format_framenumbers(acquisition_path, framenumbers)
@@ -1155,16 +1332,35 @@ def get_frame(acquisition_path: Optional[str] = None, framenumber: Optional[int]
 
     Parameters
     ----------
-    acquisition_path
-    framenumber
-    subregion
-    dataset
-    acquisition
-    root_path
+    acquisition_path : str, optional
+        path to the acquisition
+    framenumber : int
+        the number of the frame to read
+    subregion : (start_x, start_y, end_x, end_y), optional
+        the part of the frame to read, (start_x, start_y, end_x, end_y) in pixels (each can be None). The default (None)
+        is the whole frame.
+    dataset : str, optional
+        name of the dataset, or None if acquisition is a path
+    acquisition : str, optional
+        name of the acquisition in the dataset, or path to the acquisition if dataset is None
+    root_path : str, optional
+        folder containing the dataset (only used with dataset). The default is the one set with set_default_root_path.
 
     Returns
     -------
+    np.ndarray
+        the frame, shaped (height, width)
 
+    Raises
+    ------
+    FileNotFoundError
+        If there is no video for the acquisition.
+    IndexError
+        If a frame number is negative or beyond the last frame (see format_framenumbers).
+    TypeError
+        If framenumber is not given.
+    OSError
+        If the frame cannot be read.
     """
     acquisition_path = resolve_acquisition_path(acquisition_path, dataset=dataset, acquisition=acquisition, root_path=root_path)
     if framenumber is None:

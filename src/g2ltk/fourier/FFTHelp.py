@@ -14,6 +14,7 @@ def split_2d_argument(value: Any, fname: str = 'split_2d_argument') -> Tuple[Any
     Parameters
     ----------
     value : None, int, str or (value_axis0, value_axis1)
+        The argument, for both axes or for each one.
     fname : str, optional
         The name of the calling function, for logging.
 
@@ -50,6 +51,7 @@ def sanitize_nfft_1d(nfft: dtype_nfft, N: int):
     Parameters
     ----------
     nfft : int or 'auto', optional
+        None (the array length), an integer, or 'auto' (the next length for which the FFT is fast).
     N : int
         The array length
 
@@ -77,6 +79,7 @@ def sanitize_nfft_2d(nfft: dtype_nfft_2d, shape: Tuple[int, int]) -> Tuple[int, 
     Parameters
     ----------
     nfft : int, 'auto' or (axis0, axis1), optional
+        An nfft for both axes (see sanitize_nfft_1d), or a pair (nfft_axis0, nfft_axis1).
     shape : (int, int)
         The array shape
 
@@ -100,6 +103,7 @@ def sanitize_zpf_1d(zpf):
     Parameters
     ----------
     zpf : int, optional
+        None (no padding: 1), or a positive integer.
 
     Returns
     -------
@@ -122,6 +126,7 @@ def sanitize_zpf_2d(zpf: dtype_zpf_2d) -> Tuple[int, int]:
     Parameters
     ----------
     zpf : int or (int, int), optional
+        A zpf for both axes (see sanitize_zpf_1d), or a pair (zpf_axis0, zpf_axis1).
 
     Returns
     -------

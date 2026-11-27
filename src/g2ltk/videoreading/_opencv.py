@@ -70,6 +70,7 @@ def is_readable(acquisition_path: str, capture: Callable[[str], cv2.VideoCapture
     Parameters
     ----------
     acquisition_path : str
+        path to the acquisition
     capture : callable
         The function opening the video of the acquisition (capture_mkv, capture_mp4, capture_mov).
 
@@ -124,6 +125,7 @@ def read_frames(video: cv2.VideoCapture, framenumbers: np.ndarray, acquisition_p
     Parameters
     ----------
     video : cv2.VideoCapture
+        the video, opened with OpenCV (see open_video)
     framenumbers : np.ndarray
         the numbers of the frames to read (valid ones, see format_framenumbers)
     acquisition_path : str

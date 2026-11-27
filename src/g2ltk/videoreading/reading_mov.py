@@ -29,6 +29,7 @@ def is_this_a_mov(acquisition_path: str) -> bool:
     Parameters
     ----------
     acquisition_path : str
+        path to the acquisition
 
     Returns
     -------
@@ -43,6 +44,7 @@ def capture_mov(acquisition_path:str) -> cv2.VideoCapture:
     Parameters
     ----------
     acquisition_path : str
+        path to the acquisition
 
     Returns
     -------

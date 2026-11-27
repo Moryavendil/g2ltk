@@ -17,6 +17,7 @@ def is_regularly_spaced(arr: np.ndarray, rtol=1e-5) -> bool:
     Parameters
     ----------
     arr : np.ndarray
+        The array (e.g. coordinates).
     rtol : float, optional
         The relative tolerance. The default is 1e-5.
 
@@ -39,6 +40,7 @@ def step(arr: Optional[np.ndarray]) -> float:
     Parameters
     ----------
     arr : np.ndarray or None
+        The array, sorted and regularly spaced (e.g. coordinates).
 
     Returns
     -------
@@ -145,6 +147,7 @@ def der(y: np.ndarray, x: Optional[Union[np.ndarray, float]] = None, order: int 
     Parameters
     ----------
     y : np.ndarray
+        The values of the function, along axis.
     x : np.ndarray or float, optional
         Can be dx (grid spacing) or the grid directly. The default is a grid spacing of 1.
     order : int, optional

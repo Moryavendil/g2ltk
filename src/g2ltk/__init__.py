@@ -10,6 +10,7 @@ def force_print(text:str, flush:bool=True, end:str='\n', padding:bool=True):
     Parameters
     ----------
     text : str
+        The text to print.
     flush : bool, optional
         Whether to flush the output, so that the text is shown at once. Default is True.
     end : str, optional
