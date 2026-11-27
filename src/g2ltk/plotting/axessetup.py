@@ -22,9 +22,11 @@ The shrink keyword argument, which defaults to 1.0, may also be useful for furth
 I found that shrink=0.9 helped get it just right when I had two square subplots side by side
 '''
 def correct_limits(arr: np.ndarray) -> Tuple[float, float]:
+    """Returns the limits of arr widened by half a step, for image pixels centered on its values."""
     return arr.min() - step(arr) / 2, arr.max() + step(arr) / 2
 
 def correct_extent(arr_x: np.ndarray, arr_y: np.ndarray, origin='upper') -> Tuple[float, float, float, float]:
+    """Returns the extent for plt.imshow, for pixels centered on the values of arr_x and arr_y."""
     xlim = correct_limits(arr_x)
     ylim = correct_limits(arr_y)
     if origin == 'upper':
@@ -34,6 +36,7 @@ def correct_extent(arr_x: np.ndarray, arr_y: np.ndarray, origin='upper') -> Tupl
 
 
 def set_yaxis_rad(ax: plt.Axes):
+    """Puts the ticks of the y axis of ax at multiples of pi."""
     ymin, ymax = ax.get_ylim()
     major_spacing = np.pi/2
     major_label = r'\pi/2'
@@ -73,6 +76,7 @@ def set_yaxis_rad(ax: plt.Axes):
 
 def set_yaxis_log(ax: plt.Axes, maximum_amplitude:float, range_db:Union[int, float], text:bool=True,
                   step_minor=None):
+    """Puts the ticks of the y axis of ax in decibels below maximum_amplitude."""
     step_major = 40
     if range_db < 200:
         step_major = 20
@@ -106,16 +110,19 @@ def set_yaxis_log(ax: plt.Axes, maximum_amplitude:float, range_db:Union[int, flo
 
 import matplotlib.ticker as ticker
 def remove_ticklabels_trailing_zeros(ax):
+    """Writes the tick labels of ax without trailing zeros (1 instead of 1.0)."""
     for axis in [ax.xaxis, ax.yaxis]:
         axis.set_major_formatter(ticker.FuncFormatter(lambda x, _: f'{x:g}'))
 
 def set_bottom_xlabels(axs: list[list[plt.Axes]], label: str):
+    """Puts the x label and the ticks on the bottom row of a grid of axes."""
     for i in range(len(axs[-1])):
         axs[-1][i].set_xlabel(label)
         axs[-1][i].xaxis.set_ticks_position('bottom')
         axs[-1][i].xaxis.set_label_position('bottom')
 
 def set_top_xlabels(axs: list[list[plt.Axes]], label: str):
+    """Puts the x label and the ticks on the top row of a grid of axes."""
     for j in range(len(axs[0])):
         axs[0][j].set_xlabel(label)
         axs[0][j].xaxis.set_ticks_position('top')
@@ -123,6 +130,7 @@ def set_top_xlabels(axs: list[list[plt.Axes]], label: str):
 
 
 def set_left_ylabels(axs: list[list[plt.Axes]], label: str):
+    """Puts the y label and the ticks on the left column of a grid of axes."""
     for i in range(len(axs)):
         axs[i][0].set_ylabel(label)
         axs[i][0].yaxis.set_ticks_position('left')
@@ -130,18 +138,21 @@ def set_left_ylabels(axs: list[list[plt.Axes]], label: str):
 
 
 def set_right_ylabels(axs: list[list[plt.Axes]], label: Optional[str] = None):
+    """Puts the y label (if given) and the ticks on the right column of a grid of axes."""
     for i in range(len(axs)):
         if label is not None: axs[i][-1].set_ylabel(label)
         axs[i][-1].yaxis.set_ticks_position('right')
         axs[i][-1].yaxis.set_label_position('right')
 
 def set_ylabel_right(ax: plt.Axes, label: Optional[str] = None):
+    """Puts the y label (if given) and the ticks of ax on its right."""
     if label is not None: ax.set_ylabel(label)
     ax.yaxis.set_ticks_position('right')
     ax.yaxis.set_label_position('right')
 
 
 def grids(axs: list[list[plt.Axes]], which='major', axis='both', **kwargs):
+    """Shows the grid on every axes of a grid of axes."""
     for i in range(len(axs)):
         for j in range(len(axs[i])):
             axs[i][j].grid(which=which, axis=axis, **kwargs)

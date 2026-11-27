@@ -278,6 +278,7 @@ def rft2d(arr: floatarray2D, x: Optional[floatarray1D] = None, y: Optional[float
 
 def ift2d(sig_hat: complexarray2D, xdual: Optional[np.ndarray] = None, ydual: Optional[np.ndarray] = None,
           norm: Optional[str] = 'backward'):
+    """Inverse Fourier transform of a 2-D field (the inverse of ft2d)."""
     return fft.ifft2(np.fft.ifftshift(sig_hat), norm=norm) * span(xdual) * span(ydual)
 
 
@@ -696,6 +697,7 @@ from shapely import GeometryType, from_ragged_array, Point, LinearRing
 
 
 def find_shapely_contours(contourgenerator, zintercept):
+    """Returns the contours of the regions above zintercept, as shapely multipolygons."""
     contours = contourgenerator.filled(zintercept, np.inf)
     polygons = [([contours[0][i]], [contours[1][i]]) for i in range(len(contours[0]))]
     # polygons_for_shapely = convert_multi_filled(polygons, cg.fill_type, "ChunkCombinedOffsetOffset") # todo: works when contourpy >= 1.3, we have 1.2
@@ -770,6 +772,7 @@ def contours_perimeters(contours, scale_factor_x, scale_factor_y, condition: Opt
 
 
 def draw_multipolygon_edge(ax, multipolygon, xmin=None, **kwargs):
+    """Draws the edges of a shapely multipolygon on ax."""
     for geom in multipolygon.geoms:
         customlog.log_subtrace(f'geom is : {geom.geom_type}')
         customlog.log_subtrace(f'geom boundary is : {geom.boundary.geom_type}')
@@ -906,6 +909,7 @@ def peak_contour2d(peak_x: float, peak_y: float, z: np.ndarray, peak_depth_dB: f
 
 
 def grid_points_in_contour(contour, x: np.ndarray[float], y: np.ndarray[float]) -> np.ndarray:
+    """Returns the mask of the points of the grid (x, y) inside the contour."""
     incontour = np.zeros((len(y), len(x)), dtype=bool)
     xmin, ymin, xmax, ymax = contour.bounds
     for i_x in np.where((x >= xmin) * (x <= xmax))[0]:
@@ -918,6 +922,7 @@ def peak_vicinity2d(peak_x, peak_y, z: np.ndarray[np.ndarray[float]], peak_depth
                     x: Optional[np.ndarray[float]] = None, y: Optional[np.ndarray[float]] = None,
                     peak_contours: Optional[List] = None,
                     peak_max_area: Optional[float] = None, peak_min_circularity: Optional[float] = None):
+    """Returns the mask of the points of z around a peak (see peak_contour2d)."""
     if x is None:
         x = np.arange(z.shape[1])
     if y is None:
@@ -945,6 +950,7 @@ def peak_vicinity2d(peak_x, peak_y, z: np.ndarray[np.ndarray[float]], peak_depth
 def power_near_peak2d(peak_x, peak_y, z, peak_depth_dB, x=None, y=None,
                       peak_contours: Optional[List] = None, peak_vicinity: Optional[np.ndarray] = None,
                       peak_max_area: Optional[float] = None, peak_min_circularity: Optional[float] = None):
+    """Integrates the PSD z around a peak (see peak_vicinity2d)."""
     customlog.log_debug(f'Measuring the power around     ({round(peak_x, 3)}, {round(peak_y, 3)})')
     if peak_vicinity is None:
         peak_vicinity = peak_vicinity2d(peak_x=peak_x, peak_y=peak_y, z=z, peak_depth_dB=peak_depth_dB, x=x, y=y,

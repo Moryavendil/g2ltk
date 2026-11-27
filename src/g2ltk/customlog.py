@@ -136,25 +136,33 @@ def verbosity(verbose: Union[int, str]) -> Iterator[None]:
 
 # stacklevel=2 attributes each message to the function calling log_xxx, not to this module
 def log_criticalFailure(text: str) -> None:
+    """Logs a message at the critical level."""
     logger.log(logging.CRITICAL, str(text), stacklevel=2)
 
 def log_error(text: str) -> None:
+    """Logs a message at the error level."""
     logger.log(logging.ERROR, str(text), stacklevel=2)
 
 def log_warning(text: str) -> None:
+    """Logs a message at the warning level."""
     logger.log(logging.WARNING, str(text), stacklevel=2)
 
 def log_info(text: str) -> None:
+    """Logs a message at the info level."""
     logger.log(logging.INFO, str(text), stacklevel=2)
 
 def log_subinfo(text: str) -> None:
+    """Logs a message at the subinfo level (between info and debug)."""
     logger.log(SUBINFO, str(text), stacklevel=2)
 
 def log_debug(text: str) -> None:
+    """Logs a message at the debug level."""
     logger.log(logging.DEBUG, str(text), stacklevel=2)
 
 def log_trace(text: str) -> None:
+    """Logs a message at the trace level (below debug)."""
     logger.log(TRACE, str(text), stacklevel=2)
 
 def log_subtrace(text: str) -> None:
+    """Logs a message at the subtrace level (the most verbose)."""
     logger.log(SUBTRACE, str(text), stacklevel=2)

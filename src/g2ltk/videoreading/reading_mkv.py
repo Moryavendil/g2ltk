@@ -14,6 +14,7 @@ __all__ = ['find_available_mkv', 'is_this_a_mkv', 'capture_mkv',
 ###### LOSSLESSLY COMPRESSED VIDEO (mkv, codec FFV1) READING
 
 def find_available_mkv(dataset_path: str) ->List[str]:
+    """Lists the mkv acquisitions of a dataset folder."""
     available_acquisitions = [f[:-4] for f in os.listdir(dataset_path) if os.path.isfile(os.path.join(dataset_path, f)) and f.endswith('.mkv')]
     available_acquisitions.sort()
     return available_acquisitions
@@ -38,6 +39,7 @@ def is_this_a_mkv(acquisition_path: str) -> bool:
         return True
 
 def capture_mkv(acquisition_path:str) -> Optional[Any]:
+    """Opens the mkv video of an acquisition with OpenCV (cv2.VideoCapture), or returns None."""
     # This only captures LOSSLESSY COMPRESSED VIDEOS WITH CODEC FFV1 AND FILETYPE MKV
 
     # Check for existence
@@ -71,6 +73,7 @@ def capture_mkv(acquisition_path:str) -> Optional[Any]:
     return video
 
 def get_number_of_available_frames_mkv(acquisition_path: str) -> Optional[int]:
+    """Returns the number of frames of a mkv video."""
     video = capture_mkv(acquisition_path)
     n_framenumbers_tot:int = int(video.get(cv2.CAP_PROP_FRAME_COUNT))
     video.release()
@@ -94,6 +97,7 @@ def get_recording_settings_mkv(acquisition_path: str) -> Optional[Dict[str, str]
     return get_recording_settings_of_file(video_path)
 
 def get_acquisition_frequency_mkv(acquisition_path: str, unit='Hz') -> Optional[float]:
+    """Returns the acquisition frequency of a mkv video (the recorded one, else its frame rate)."""
     # Videos recorded with Limrendir are played at a fixed frame rate, which is not the one of the acquisition:
     # the capture frame rate is in their tags
     capture_frequency = recorded_capture_frequency(get_recording_settings_mkv(acquisition_path))
@@ -107,6 +111,7 @@ def get_acquisition_frequency_mkv(acquisition_path: str, unit='Hz') -> Optional[
     return None
 
 def get_frames_mkv(acquisition_path:str, framenumbers:np.ndarray) -> Optional[np.ndarray]:
+    """Reads frames of a mkv video."""
 
     # Capture the video
     video = capture_mkv(acquisition_path)

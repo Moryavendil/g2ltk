@@ -4,6 +4,7 @@ from g2ltk.plotting import in_per_mm, in_per_pc
 from g2ltk import customlog
 
 def fetch_styledict(style:Optional[str]=None):
+    """Returns the settings of a style (the default ones if the style is unknown)."""
     if style is None:
         styledict = styledict_default
     else:
@@ -11,6 +12,7 @@ def fetch_styledict(style:Optional[str]=None):
     return styledict
 
 def styled(key:str, style:Optional[str]=None):
+    """Returns the value of a setting in a style (or in the default style)."""
     styledict = fetch_styledict(style)
 
     return styledict.get(key, styledict_default.get(key, None))
@@ -49,6 +51,7 @@ figw_confort:Dict[str, float] = {'simple': 120*in_per_mm, 'wide': 190*in_per_mm,
 
 figw = {}
 def set_figw(new_figw:Dict[str, float]):
+    """Sets the named figure widths used by figsize."""
     global figw
     figw = {**new_figw}
 
@@ -70,6 +73,7 @@ styledicts = {'jfm': styledict_jfm, 'aps': styledict_aps,
               'default': styledict_default}
 
 def get_screen_DPI():
+    """Returns the DPI of the screen, to display the figures at their real size."""
     # # To get DPI:
     # from PyQt5.QtWidgets import QApplication
     # import sys
@@ -89,6 +93,7 @@ def get_screen_DPI():
 
 def figsize(w:Optional[Union[float, int, str]], h:Optional[Union[float, int, str]]=None,
             ratio:Optional[float]=None, unit: str='mm') ->Tuple[float, float]:
+    """Returns the size (width, height) of a figure in inches, from a width of the style or in mm."""
     default_width = 'simple'
     width_in = figw[default_width]
     if isinstance(w, str):

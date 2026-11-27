@@ -260,6 +260,7 @@ def ft1d(sig: complexarray1D, x: Optional[floatarray1D] = None,
 
 @alias_argument('zpf', 'zero_pad_factor')
 def ift1d(sig_hat: complexarray1D, xdual: Optional[np.ndarray] = None, axis: int = -1):
+    """Inverse Fourier transform of a 1-D signal (the inverse of ft1d)."""
 
     return fft.ifft(np.fft.ifftshift(sig_hat, axes=axis), norm='backward', axis=axis) * span(xdual)
 
@@ -296,6 +297,8 @@ def psd1d(sig: np.ndarray, x: Optional[np.ndarray] = None,
           nfft: dtype_nfft = None, zpf: Optional[int] = None,
           axis: int = -1) -> floatarray1D:
     """
+    Returns the power spectral density of a 1-D signal.
+
     Parameters
     ----------
     sig : np.ndarray
@@ -336,6 +339,8 @@ def rpsd1d(sig: floatarray1D, x: Optional[np.ndarray] = None,
            nfft: dtype_nfft = None, zpf: Optional[int] = None,
            axis: int = -1) -> floatarray1D:
     """
+    Returns the power spectral density of a 1-D real signal.
+
     Parameters
     ----------
     sig : np.ndarray
@@ -516,6 +521,7 @@ def estimatesignalfrequency(sig: floatarray1D, x: Optional[floatarray1D] = None,
 # find the edges of the peak (1D, everything is easy)
 def peak_contour1d(peak_x, sig_psd: floatarray1D, peak_depth_dB: Optional[int] = 40, x: Optional[floatarray1D] = None,
                    peak_max_length: Optional[float] = None):
+    """Returns the bounds of a peak of a PSD, where it is peak_depth_dB decibels below the peak."""
     if x is None: x = np.arange(sig_psd.shape[0])
 
     peak_index = np.argmin((x - peak_x) ** 2)
@@ -570,6 +576,7 @@ def peak_contour1d(peak_x, sig_psd: floatarray1D, peak_depth_dB: Optional[int] =
 
 def peak_vicinity1d(peak_x, sig_psd: floatarray1D, peak_depth_dB: Optional[int] = 40, x: Optional[floatarray1D] = None,
                     peak_contour: Optional[list] = None):
+    """Returns the mask of the points of x around a peak of a PSD (see peak_contour1d)."""
     if x is None: x = np.arange(sig_psd.shape[0])
 
     if peak_contour is None:

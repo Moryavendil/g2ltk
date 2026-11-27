@@ -8,11 +8,13 @@ from . import activate_saveplot
 __all__ = ['is_voila_active', 'apply_css', 'end_slide']
 
 def is_voila_active():
+    """Checks if the code runs in Voilà."""
     are_we_in_voila = os.environ.get('SERVER_SOFTWARE', '').startswith('voila')
     # are_we_in_voila = ('SERVER_SOFTWARE' in os.environ and 'voila' in os.environ['SERVER_SOFTWARE']) or 'QUERY_STRING' in os.environ # also works
     return are_we_in_voila
 
 def apply_css(latex=False, font_size=18):
+    """Sets up matplotlib and the page for presentations with Voilà."""
     activate_saveplot(latex, font_size=font_size, style='prez')
     plt.rcParams['figure.constrained_layout.use'] = False
     plt.rcParams['figure.autolayout'] = True
@@ -207,6 +209,7 @@ def apply_css(latex=False, font_size=18):
 import uuid
 
 def end_slide(label="Next ↓"):
+    """Ends a slide of a Voilà presentation, with a button to the next one (does nothing outside Voilà)."""
     if not is_voila_active(): return
     uid = uuid.uuid4().hex[:8]
     display(HTML(f"""

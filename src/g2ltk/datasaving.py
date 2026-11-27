@@ -421,6 +421,7 @@ def erase_items(parameters: dict, total_match: bool = False) -> None:
 
 
 def erase_datatype(datatype: Optional[str] = None):
+    """Erases the saved data of a datatype ('data' by default)."""
     if datatype is None: datatype = 'data'
     generic_parameters = {'datatype': datatype}
     erase_items(generic_parameters, total_match=False)

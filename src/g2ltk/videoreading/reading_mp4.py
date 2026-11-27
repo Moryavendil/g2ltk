@@ -16,6 +16,7 @@ __all__ = ['find_available_mp4', 'is_this_a_mp4', 'capture_mp4',
 ###### LOSSY COMPRESSED VIDEO (mp4) READING
 
 def find_available_mp4(dataset_path: str) ->List[str]:
+    """Lists the mp4 acquisitions of a dataset folder."""
     available_acquisitions = [f[:-4] for f in os.listdir(dataset_path) if os.path.isfile(os.path.join(dataset_path, f)) and f.endswith('.mp4')]
     available_acquisitions.sort()
     return available_acquisitions
@@ -40,6 +41,7 @@ def is_this_a_mp4(acquisition_path: str) -> bool:
         return True
 
 def capture_mp4(acquisition_path:str) -> Optional[Any]:
+    """Opens the mp4 video of an acquisition with OpenCV (cv2.VideoCapture), or returns None."""
     # This only captures LOSSY COMPRESSED VIDEOS WITH CODEC H264 AND FILETYPE MP4
 
     # Check for existence
@@ -71,6 +73,7 @@ def capture_mp4(acquisition_path:str) -> Optional[Any]:
     return video
 
 def get_number_of_available_frames_mp4(acquisition_path: str) -> Optional[int]:
+    """Returns the number of frames of a mp4 video."""
     video = capture_mp4(acquisition_path)
     n_framenumbers_tot:int = int(video.get(cv2.CAP_PROP_FRAME_COUNT))
     video.release()
@@ -95,6 +98,7 @@ def get_recording_settings_mp4(acquisition_path: str) -> Optional[Dict[str, str]
     return get_recording_settings_of_file(video_path)
 
 def get_acquisition_frequency_mp4(acquisition_path, unit='Hz'):
+    """Returns the acquisition frequency of a mp4 video (the recorded one, else its frame rate)."""
     # Videos recorded with Limrendir are played at a fixed frame rate, which is not the one of the acquisition:
     # the capture frame rate is in their tags
     capture_frequency = recorded_capture_frequency(get_recording_settings_mp4(acquisition_path))
@@ -107,6 +111,7 @@ def get_acquisition_frequency_mp4(acquisition_path, unit='Hz'):
         return fps
     return None
 def get_frame_geometry_mp4(acquisition_path):
+    """Returns the size (height, width) of the frames of a mp4 video."""
     video = capture_mp4(acquisition_path)
     if video is not None:
         height:int = int(video.get(cv2.CAP_PROP_FRAME_HEIGHT))
@@ -116,6 +121,7 @@ def get_frame_geometry_mp4(acquisition_path):
     return None
 
 def get_frames_mp4(acquisition_path:str, framenumbers:np.ndarray) -> Optional[np.ndarray]:
+    """Reads frames of a mp4 video."""
 
     # Capture the video
     mp4video = capture_mp4(acquisition_path)

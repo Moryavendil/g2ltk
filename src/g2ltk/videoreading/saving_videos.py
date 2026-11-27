@@ -17,6 +17,7 @@ __all__ = ['save_frames_to_video', 'save_acquisition_to_video', 'save_all_gcv_vi
 # save videos for easyvisualisation
 
 def save_frames_to_video(video_rawpath:str, frames:np.ndarray, fps:float = 25., filetype:str = 'mkv', codec:Optional[str] = None, resize_factor:int = 1):
+    """Saves frames as a video file (mkv with the FFV1 codec by default)."""
     # codec ok : DIVX, XVID (trow error with mp4)
     # couple ok : codec mp4v, filetype mp4
     # couple ok : codec H264, filetype avi
@@ -55,6 +56,7 @@ def save_frames_to_video(video_rawpath:str, frames:np.ndarray, fps:float = 25., 
     force_print(f'Video {video_path} saved', end='\n')
 
 def save_acquisition_to_video(acquisition_path:str, do_timestamp:bool = True, fps:float = 25., filetype:str = 'mkv', codec:Optional[str] = None, resize_factor:int = 1):
+    """Saves a gcv or t16 acquisition as a video file (mkv by default)."""
     if not(is_this_a_gcv(acquisition_path)) and not(is_this_a_t16(acquisition_path)):
         # todo error ERROR here
         customlog.log_error('WAW waow kois')
@@ -112,6 +114,7 @@ def save_acquisition_to_video(acquisition_path:str, do_timestamp:bool = True, fp
                          fps = fps, filetype=filetype, codec=codec, resize_factor=resize_factor)
 
 def save_all_gcv_videos(dataset:str, do_timestamp:bool = True, fps:float = 25., filetype:str = 'mkv', codec:Optional[str] = None, resize_factor:int = 1):
+    """Saves every gcv acquisition of a dataset as a video file."""
     customlog.log_info(f'Saving all the gcv acquisition in the dataset: {dataset}')
 
     available_acquisitions =  find_available_videos(dataset=dataset, videotype='gcv')
@@ -127,6 +130,7 @@ def save_all_gcv_videos(dataset:str, do_timestamp:bool = True, fps:float = 25., 
 
 
 def convert_tiff_to_gcv(acquisition_path, acquisition_frequency, exposure_time, framenumbers=None, subregion=None):
+    """Converts a tiff acquisition to a gcv video, saved next to it."""
     gcv_path = split_acquisition_path(acquisition_path)[0] + '_gcv' + '.gcv'
     if os.path.isdir(gcv_path):
         customlog.log_warning(f'FILE "{gcv_path}" ALREADY EXISTS. Aborting.')

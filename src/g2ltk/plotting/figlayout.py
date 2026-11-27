@@ -9,6 +9,7 @@ __all__ = ['force_aspect_ratio', 'subplots_adjust']
 
 
 def force_aspect_ratio(ax: plt.Axes, aspect=1):
+    """Sets the ratio width / height of the box of ax, whatever its limits."""
     # old version, for images
     # im = ax.get_images()
     # extent =  im[0].get_extent()
@@ -20,6 +21,7 @@ def force_aspect_ratio(ax: plt.Axes, aspect=1):
 
 
 def subplots_adjust(fig: plt.Figure, left=None, bottom=None, right=None, top=None, wspace=None, hspace=None, unit='rel'):
+    """Like fig.subplots_adjust, with the margins in fraction of the figure, in mm or in inches."""
     width_in, height_in = fig.get_size_inches()
 
     factor_w, factor_h = 1, 1

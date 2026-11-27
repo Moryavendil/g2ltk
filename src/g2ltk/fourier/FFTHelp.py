@@ -41,9 +41,11 @@ def split_2d_argument(value: Any, fname: str = 'split_2d_argument') -> Tuple[Any
 from scipy.fft import next_fast_len
 
 def is_fast_len(n: int):
+    """Checks if n is a fast length for scipy.fft (see scipy.fft.next_fast_len)."""
     return n == next_fast_len(n)
 
 def next_fast_aligned_len(n: int, align: int) -> int:
+    """Returns the smallest fast length for scipy.fft, at least n, that is a multiple of align."""
     if n < 1:
         raise ValueError("n must be >= 1")
     if align < 1:
@@ -162,6 +164,7 @@ dtype_shift_2d = Union[dtype_shift, Tuple[dtype_shift, dtype_shift]]
 ### WELCH
 
 def recommanded_welch_overlap(n: int, window: str):
+    """Returns the overlap recommended for Welch's method with the given window."""
     if window == 'boxcar':
         return 0
     elif window in ['hann', 'hamming', 'bartlett']:

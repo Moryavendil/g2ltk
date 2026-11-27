@@ -335,6 +335,7 @@ def find_dataset(dataset: Optional[str] = None, root_path: Optional[str] = None)
     return dataset
 
 def generate_dataset_path(dataset: Optional[str] = None, root_path: Optional[str] = None):
+    """Returns the path of a dataset (the default one if None) in the root path."""
     if root_path is None:
         global __ROOT_PATH__
         root_path = __ROOT_PATH__
@@ -400,6 +401,7 @@ from .reading_datasheets import (possible_acquisition_column_name, generate_data
 ### ACQUISITIONS DATA GATHERING
 
 def find_default_acquisition(dataset: Optional[str] = None, root_path:Optional[str] = None):
+    """Returns the acquisition of a dataset if it has only one, else None."""
     acquisition = None
     available_videos = find_available_videos(dataset=dataset, root_path=root_path)
     if len(available_videos) == 1:
@@ -809,6 +811,7 @@ def get_t_frames(acquisition_path: Optional[str] = None, framenumbers: Framenumb
     return format_framenumbers(acquisition_path, framenumbers=framenumbers).astype(float)
 def get_times(acquisition_path: Optional[str] = None, framenumbers: Optional[np.ndarray] = None, unit=None,
               *, dataset: Optional[str] = None, acquisition: Optional[str] = None, root_path: Optional[str] = None) -> Optional[np.ndarray]:
+    """Returns the times at which `framenumbers` were taken, in the given unit (s by default)."""
     acquisition_path = resolve_acquisition_path(acquisition_path, dataset=dataset, acquisition=acquisition, root_path=root_path)
     framenumbers = format_framenumbers(acquisition_path, framenumbers)
     if framenumbers is None:
@@ -950,6 +953,7 @@ _warned_lost_frames = set()
 
 def missing_frames_in_framenumbers(acquisition_path: Optional[str] = None, framenumbers: Optional[np.ndarray] = None,
                                    *, dataset: Optional[str] = None, acquisition: Optional[str] = None, root_path: Optional[str] = None) -> List:
+    """Returns the chunks of missing frames that are in `framenumbers`."""
     acquisition_path = resolve_acquisition_path(acquisition_path, dataset=dataset, acquisition=acquisition, root_path=root_path)
     customlog.log_subtrace('func:get_acquisition_duration')
     all_missing_chunks = missing_frames(acquisition_path)
@@ -969,6 +973,7 @@ def missing_frames_in_framenumbers(acquisition_path: Optional[str] = None, frame
 
 def are_there_missing_frames(acquisition_path: Optional[str] = None, framenumbers: Optional[np.ndarray] = None,
                              *, dataset: Optional[str] = None, acquisition: Optional[str] = None, root_path: Optional[str] = None) -> bool:
+    """Checks if frames are missing among `framenumbers`."""
     acquisition_path = resolve_acquisition_path(acquisition_path, dataset=dataset, acquisition=acquisition, root_path=root_path)
     missing_chunks = missing_frames_in_framenumbers(acquisition_path, framenumbers=framenumbers)
 
@@ -1109,12 +1114,14 @@ def get_x_mm(acquisition_path: Optional[str] = None, framenumbers: Framenumbers 
 def get_x_m(acquisition_path: Optional[str] = None, framenumbers: Framenumbers = None, subregion: Subregion = None,
             resize_factor: int = 1, px_per_mm: float = 1.,
             *, dataset: Optional[str] = None, acquisition: Optional[str] = None, root_path: Optional[str] = None) -> Optional[np.ndarray]:
+    """Returns the horizontal coordinates of the pixels of the frames cropped to `subregion`, in m."""
     acquisition_path = resolve_acquisition_path(acquisition_path, dataset=dataset, acquisition=acquisition, root_path=root_path)
     return get_x_mm(acquisition_path, framenumbers, subregion, resize_factor, px_per_mm) / 1e3
 
 def get_x_um(acquisition_path: Optional[str] = None, framenumbers: Framenumbers = None, subregion: Subregion = None,
              resize_factor: int = 1, px_per_mm: float = 1.,
              *, dataset: Optional[str] = None, acquisition: Optional[str] = None, root_path: Optional[str] = None) -> Optional[np.ndarray]:
+    """Returns the horizontal coordinates of the pixels of the frames cropped to `subregion`, in um."""
     acquisition_path = resolve_acquisition_path(acquisition_path, dataset=dataset, acquisition=acquisition, root_path=root_path)
     return get_x_mm(acquisition_path, framenumbers, subregion, resize_factor, px_per_mm) * 1e3
 
@@ -1251,6 +1258,7 @@ pass
 
 # Remove a background
 def remove_bckgnd_from_frames(frames: np.ndarray, bckgnd: np.ndarray = None):
+    """Subtracts a background from frames, and rescales them to [0, 255]."""
     if bckgnd is None:
         return frames
     # this takes time bck of the typecasting
@@ -1260,11 +1268,13 @@ def remove_bckgnd_from_frames(frames: np.ndarray, bckgnd: np.ndarray = None):
     return frames_bckgnd_removed
 
 def remove_bckgnd_from_frame(frame, bckgnd: np.ndarray = None):
+    """Subtracts a background from a frame, and rescales it to [0, 255]."""
     return remove_bckgnd_from_frames(np.array([frame]), bckgnd=bckgnd)[0]
 
 
 # Crop to a subregion
 def crop_frames(frames, subregion: Subregion = None):
+    """Crops frames to a subregion (start_x, start_y, end_x, end_y)."""
     if frames is None: return None
     if subregion is not None:
         start_x, start_y, end_x, end_y = subregion
@@ -1272,6 +1282,7 @@ def crop_frames(frames, subregion: Subregion = None):
     return frames
 
 def crop_frame(frame, subregion: Subregion = None):
+    """Crops a frame to a subregion (start_x, start_y, end_x, end_y)."""
     return crop_frames(np.array([frame]), subregion=subregion)[0]
 
 
@@ -1315,6 +1326,7 @@ def resize_frames(frames: np.ndarray, resize_factor:int = 1, bicubic:bool=False)
     return frames_enhanced
 
 def resize_frame(frame, resize_factor: int = 1):
+    """Resizes a frame with the given resize factor (see resize_frames)."""
     return resize_frames(np.array([frame]), resize_factor=resize_factor)[0]
 
 

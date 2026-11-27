@@ -29,14 +29,17 @@ default_window: str = 'boxcar'
 
 ### log
 def attenuate_power(value, attenuation_factor_dB):
+    """Returns the amplitude value attenuated by attenuation_factor_dB decibels."""
     return value / math.pow(10, attenuation_factor_dB / 20)
 
 
 def log_amplitude_range(maximum_amplitude: float, range_db: Union[float, int]):
+    """Returns the range (maximum, maximum - range_db decibels) of an amplitude in log scale."""
     return maximum_amplitude, attenuate_power(maximum_amplitude, range_db)
 
 
 def log_amplitude_cbticks(maximum_amplitude: float, range_db: Union[int, float]):
+    """Returns the colorbar ticks and their labels (0 dB, -10 dB...) of an amplitude in log scale."""
     step_major = 20
     step_minor = 5
     if range_db < 60:
@@ -59,6 +62,7 @@ def log_amplitude_cbticks(maximum_amplitude: float, range_db: Union[int, float])
 from functools import wraps
 
 def alias_argument(official_name, alias):
+    """Decorator letting a function receive its argument official_name under the name alias too."""
     def decorator(func):
         @wraps(func)
         def wrapper(*args, **kwargs):
@@ -287,12 +291,14 @@ def psd(sig, x: Optional[np.ndarray] = None, y: Optional[np.ndarray] = None, wel
 
 @alias_argument('zpf', 'zero_pad_factor')
 def rdual(x: floatarray1D, nfft: dtype_nfft = None, zpf: int = None):
+    """Returns the frequencies of the Fourier transform of a 1-D real signal (see rdual1d)."""
     return rdual1d(x, nfft=nfft, zpf=zpf)
 
 @alias_argument('zpf', 'zero_pad_factor')
 def rft(sig, x: Optional[np.ndarray] = None,
         window: str = default_window, remove_mean: bool = True,
         nfft: dtype_nfft = None, zpf=None, shift=None, axis: int = -1):
+    """Fourier transform of a 1-D real signal (see rft1d)."""
     return rft1d(sig, x=x, window=window, remove_mean=remove_mean,
                  nfft=nfft, zpf=zpf, shift=shift, axis=axis)
 
@@ -300,6 +306,7 @@ def rft(sig, x: Optional[np.ndarray] = None,
 def rpsd(sig, x: Optional[np.ndarray] = None, welch_factor=None,
          window: str = default_window, remove_mean: bool = True,
          nfft: dtype_nfft = None, zpf=None, axis: int = -1):
+    """Power spectral density of a 1-D real signal (see rpsd1d), with Welch's method if welch_factor is given."""
     if welch_factor is not None:
         return rwelch1d(sig, x=x, window=window, remove_mean=remove_mean,
                         nfft=nfft, zpf=zpf, welch_factor=welch_factor, axis=axis)

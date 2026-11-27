@@ -93,12 +93,14 @@ def span(arr: Optional[np.ndarray]) -> float:
 
 # find index of value
 def argval(arr: np.ndarray, val: Union[int, float]) -> np.intp:
+    """Returns the index of the element of arr closest to val."""
     # Returns the index of the element of arr closest to val
     return np.argmin(np.abs(arr - val))
 
 
 # root finding
 def interp_unexplicit_roots(y: np.ndarray, x: Optional[np.ndarray] = None) -> np.ndarray:
+    """Finds the roots of y(x) between its samples, where it changes sign, by linear interpolation."""
     # Roots of y(x) strictly between two points (sign changes), by linear interpolation
     if x is None:
         x = np.arange(len(y))
@@ -292,10 +294,12 @@ def find_global_max(y: np.ndarray, x: Optional[np.ndarray] = None) -> Optional[f
 
 
 def correct_limits(arr: np.ndarray) -> Tuple[float, float]:
+    """Returns the limits of arr widened by half a step, for image pixels centered on its values."""
     return arr.min() - step(arr) / 2, arr.max() + step(arr) / 2
 
 
 def correct_extent(arr_x: np.ndarray, arr_y: np.ndarray, origin='upper') -> Optional[Tuple[float, float, float, float]]:
+    """Returns the extent for plt.imshow, for pixels centered on the values of arr_x and arr_y."""
     xlim = correct_limits(arr_x)
     ylim = correct_limits(arr_y)
     if origin == 'upper':
@@ -308,9 +312,11 @@ def correct_extent(arr_x: np.ndarray, arr_y: np.ndarray, origin='upper') -> Opti
 
 # gaussian stuff
 def gaussian(x: Any, mu: float = 0.0, sigma: float = 1.0) -> Any:
+    """Returns the normalized gaussian of mean mu and standard deviation sigma at x."""
     # 1 D gaussian
     return 1/(sigma*np.sqrt(2*np.pi))*np.exp(-1/2*((x - mu)/sigma)**2)
 
 def gaussian_unnormalized(x: Any, mu: float = 0.0, sigma: float = 1.0) -> Any:
+    """Returns the gaussian of mean mu and standard deviation sigma at x, equal to 1 at its top."""
     # 1 D gaussian
     return np.exp(-1/2*((x - mu)/sigma)**2)

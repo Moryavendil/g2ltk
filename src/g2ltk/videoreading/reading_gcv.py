@@ -23,6 +23,7 @@ Stamps = Dict[str, np.ndarray]
 ###### GEVCAPTURE VIDEO (gcv) READING
 
 def find_available_gcv(dataset_path:str) ->List[str]:
+    """Lists the gcv acquisitions of a dataset folder."""
     available_acquisitions = [f[:-4] for f in os.listdir(dataset_path) if f.endswith('.gcv') and is_this_a_gcv(os.path.join(dataset_path, f[:-4]))]
     available_acquisitions.sort()
     return available_acquisitions
@@ -73,6 +74,7 @@ def is_this_a_gcv(acquisition_path:str) -> bool:
     return True
 
 def get_number_of_available_frames_gcv(acquisition_path:str) -> int:
+    """Returns the number of frames of a gcv video."""
     n_frames_stamps = get_number_of_available_frames_stamps(acquisition_path)
     n_frames_rawvideo = get_number_of_available_frames_rawvideo(acquisition_path)
 
@@ -83,6 +85,7 @@ def get_number_of_available_frames_gcv(acquisition_path:str) -> int:
     return n_frames_stamps
 
 def get_acquisition_frequency_gcv(acquisition_path:str, unit = None) -> float:
+    """Returns the acquisition frequency of a gcv video, from its camera timestamps."""
     if unit is None: # default unit
         unit = 'Hz'
     factor:np.int64 = 1 # Multiplication factor for the time unit
@@ -111,6 +114,7 @@ def get_acquisition_frequency_gcv(acquisition_path:str, unit = None) -> float:
     return freq_camera_timestamps
 
 def get_acquisition_duration_gcv(acquisition_path:str, framenumbers:np.ndarray, unit = None) -> float:
+    """Returns the duration spanned by `framenumbers` in a gcv video."""
     full_stamps = retrieve_stamps(acquisition_path)
     camera_timestamps = get_camera_timestamps(full_stamps, unit=unit)
 
@@ -119,6 +123,7 @@ def get_acquisition_duration_gcv(acquisition_path:str, framenumbers:np.ndarray, 
     return np.max(camera_timestamps) - np.min(camera_timestamps)
 
 def get_times_gcv(acquisition_path:str, framenumbers:np.ndarray, unit=None) -> Optional[np.ndarray]:
+    """Returns the camera timestamps of `framenumbers` in a gcv video."""
     full_stamps = retrieve_stamps(acquisition_path)
     camera_timestamps = get_camera_timestamps(full_stamps, unit=unit)
 
@@ -127,6 +132,7 @@ def get_times_gcv(acquisition_path:str, framenumbers:np.ndarray, unit=None) -> O
     return times
 
 def get_frames_gcv(acquisition_path:str, framenumbers:np.ndarray) -> Optional[np.ndarray]:
+    """Reads frames of a gcv video."""
     return get_frames_rawvideo(acquisition_path, framenumbers=framenumbers)
 
 ### CACHE
@@ -150,6 +156,7 @@ def clear_gcv_cache() -> None:
 ### META READING
 
 def retrieve_meta(acquisition_path: str) -> Meta:
+    """Reads the meta file of a gcv video, as a dictionary."""
     gcv_path = gcv_path_of(acquisition_path)
     meta_filename = [f for f in os.listdir(gcv_path) if f.endswith('.meta')][0]
     meta_path = os.path.join(gcv_path, meta_filename)
@@ -182,6 +189,7 @@ def _parse_meta_file(meta_path: str, mtime_ns: int, size: int) -> Meta:
     return meta
 
 def get_frame_geometry_gcv(acquisition_path: str) -> Tuple[int, int]:
+    """Returns the size (width, height) of the frames of a gcv video."""
     customlog.log_subtrace('func:get_frame_geometry_gcv')
     # returns the geometry from the metafile, in the format width, height
     meta:Meta = retrieve_meta(acquisition_path)
@@ -247,6 +255,7 @@ def _parse_stamps_file(stamps_path: str, mtime_ns: int, size: int) -> Stamps:
     return stamps
 
 def get_number_of_available_frames_stamps(acquisition_path: str) -> int:
+    """Returns the number of frames listed in the stamps file of a gcv video."""
     full_stamps:Stamps = retrieve_stamps(acquisition_path)
     n_frames_tot:int = len(full_stamps['framenumber'])
     return n_frames_tot
@@ -325,6 +334,7 @@ def identify_missing_framenumbers(framenumbers:np.ndarray) -> np.ndarray:
     return MF
 
 def get_camera_timestamps(stamps:Stamps, unit:str = None) -> np.ndarray:
+    """Returns the camera timestamps of the stamps of a gcv video (in s by default)."""
     if unit is None: # default unit
         unit = 's'
     factor:np.int64 = 1 # Multiplication factor for the time unit
@@ -348,6 +358,7 @@ def get_camera_timestamps(stamps:Stamps, unit:str = None) -> np.ndarray:
     return camera_timestamps / factor
 
 def get_computer_timestamps(stamps:Stamps, unit:str='s') -> np.ndarray:
+    """Returns the computer timestamps of the stamps of a gcv video (in s by default)."""
     # Multiplication factor for the time unit
     factor:np.int64 = 1
     # raw unit is ns
@@ -369,6 +380,7 @@ def get_computer_timestamps(stamps:Stamps, unit:str='s') -> np.ndarray:
     return computer_timestamps / factor
 
 def get_monotonic_timebound(acquisition_path:str, framenumbers:Optional[np.ndarray]=None, unit=None) -> Tuple[float, float]:
+    """Returns the computer times of the first and last of `framenumbers` in a gcv video."""
     framenumbers = format_framenumbers(acquisition_path, framenumbers)
 
     # Retrieve the frames
@@ -462,6 +474,7 @@ def get_regularly_spaced_stamps(full_stamps:Stamps, start_framenumber:int = 0, e
 ## RAWVIDEO READING
 
 def get_number_of_available_frames_rawvideo(acquisition_path: str) -> int:
+    """Returns the number of frames in the raw video file of a gcv video."""
     gcv_path = gcv_path_of(acquisition_path)
 
     rawvideofiles = [f for f in os.listdir(gcv_path) if f.endswith('.raw')]
@@ -490,6 +503,7 @@ def get_number_of_available_frames_rawvideo(acquisition_path: str) -> int:
     return n_frames_tot
 
 def get_frames_rawvideo(acquisition_path:str, framenumbers:np.ndarray) -> Optional[np.ndarray]:
+    """Reads frames from the raw video file of a gcv video."""
 
     width, height = get_frame_geometry_gcv(acquisition_path)
     length:int = len(framenumbers)

@@ -15,12 +15,14 @@ __all__ = ['find_available_mov', 'is_this_a_mov', 'capture_mov',
 ###### LOSSY COMPRESSED VIDEO (mp4) READING
 
 def find_available_mov(dataset_path: str) ->List[str]:
+    """Lists the mov acquisitions of a dataset folder."""
 
     available_acquisitions = [f[:-4] for f in os.listdir(dataset_path) if os.path.isfile(os.path.join(dataset_path, f)) and f.endswith('.MOV')]
     available_acquisitions.sort()
     return available_acquisitions
 
 def is_this_a_mov(acquisition_path: str) -> bool:
+    """Checks if there is a mov video for the given acquisition path."""
     customlog.log_subtrace('func:is_this_a_mov')
     video:Optional[Any] = capture_mov(acquisition_path)
     if video is None:
@@ -30,6 +32,7 @@ def is_this_a_mov(acquisition_path: str) -> bool:
         return True
 
 def capture_mov(acquisition_path:str) -> Optional[Any]:
+    """Opens the mov video of an acquisition with OpenCV (cv2.VideoCapture), or returns None."""
     customlog.log_subtrace('func:capture_mov')
     # This only captures LOSSY COMPRESSED VIDEOS WITH CODEC H264 AND FILETYPE MP4
 
@@ -61,6 +64,7 @@ def capture_mov(acquisition_path:str) -> Optional[Any]:
     return video
 
 def get_number_of_available_frames_mov(acquisition_path: str) -> Optional[int]:
+    """Returns the number of frames of a mov video."""
     video = capture_mov(acquisition_path)
     if video is not None:
         n_framenumbers_tot:int = int(video.get(cv2.CAP_PROP_FRAME_COUNT))
@@ -69,6 +73,7 @@ def get_number_of_available_frames_mov(acquisition_path: str) -> Optional[int]:
     return None
 
 def get_acquisition_frequency_mov(acquisition_path, unit='Hz'):
+    """Returns the frame rate of a mov video."""
     video = capture_mov(acquisition_path)
     if video is not None:
         fps = video.get(cv2.CAP_PROP_FPS)
@@ -77,6 +82,7 @@ def get_acquisition_frequency_mov(acquisition_path, unit='Hz'):
     return None
 
 def get_frame_geometry_mov(acquisition_path):
+    """Returns the size (height, width) of the frames of a mov video."""
     video = capture_mov(acquisition_path)
     if video is not None:
         height:int = int(video.get(cv2.CAP_PROP_FRAME_HEIGHT))
@@ -86,6 +92,7 @@ def get_frame_geometry_mov(acquisition_path):
     return None
 
 def get_frames_mov(acquisition_path:str, framenumbers:np.ndarray) -> Optional[np.ndarray]:
+    """Reads frames of a mov video."""
 
     # Capture the video
     video = capture_mov(acquisition_path)

@@ -17,17 +17,20 @@ from PIL import Image
 from PIL.TiffTags import TAGS
 
 def find_available_tiffs(dataset_path: str) ->List[str]:
+    """Lists the folders of tiff images of a dataset folder."""
     available_acquisitions = [f for f in os.listdir(dataset_path) if os.path.isdir(os.path.join(dataset_path, f)) and
                               np.prod([tifffile.endswith('.tiff') for tifffile in os.listdir(os.path.join(dataset_path, f))])]
     available_acquisitions.sort()
     return available_acquisitions
 
 def find_available_t16(dataset_path: str) ->List[str]:
+    """Lists the t16 acquisitions (folders of 16-bit tiff images) of a dataset folder."""
     available_acquisitions = [f for f in os.listdir(dataset_path) if is_this_a_t16(os.path.join(dataset_path, f))]
     available_acquisitions.sort()
     return available_acquisitions
 
 def find_available_t8(dataset_path: str) ->List[str]:
+    """Lists the t8 acquisitions (folders of 8-bit tiff images) of a dataset folder."""
     available_acquisitions = [f for f in os.listdir(dataset_path) if is_this_a_t8(os.path.join(dataset_path, f))]
     available_acquisitions.sort()
     return available_acquisitions
@@ -104,12 +107,14 @@ def is_this_a_t8(acquisition_path: str) -> bool:
     return tiff_is_8_bits
 
 def get_number_of_available_frames_t16(acquisition_path: str) -> int:
+    """Returns the number of frames of a t16 video (0 if it is not one)."""
     if is_this_a_t16(acquisition_path):
         return len(os.listdir(acquisition_path))
     else:
         return 0
 
 def get_number_of_available_frames_t8(acquisition_path: str) -> int:
+    """Returns the number of frames of a t8 video (0 if it is not one)."""
     if is_this_a_t8(acquisition_path):
         return len(os.listdir(acquisition_path))
     else:
@@ -142,6 +147,7 @@ def _read_tiff_frames(acquisition_path: str, framenumbers: np.ndarray, dtype) ->
     return frames
 
 def get_frames_t16(acquisition_path:str, framenumbers:np.ndarray) -> Optional[np.ndarray]:
+    """Reads frames of a t16 video, degraded to 8 bits."""
     frames = _read_tiff_frames(acquisition_path, framenumbers, np.uint16)
 
     frames = (frames // 2**8).astype(np.uint8, copy=False)
@@ -150,12 +156,15 @@ def get_frames_t16(acquisition_path:str, framenumbers:np.ndarray) -> Optional[np
     return frames
 
 def get_frames_t16_conservequality(acquisition_path:str, framenumbers:np.ndarray) -> Optional[np.ndarray]:
+    """Reads frames of a t16 video, in 16 bits."""
     return _read_tiff_frames(acquisition_path, framenumbers, np.uint16)
 
 def get_frames_t8(acquisition_path:str, framenumbers:np.ndarray) -> Optional[np.ndarray]:
+    """Reads frames of a t8 video."""
     return _read_tiff_frames(acquisition_path, framenumbers, np.uint8)
 
 def get_acquisition_frequency_t16(acquisition_path: str, unit = None) -> float:
+    """Returns the acquisition frequency of a t16 video (known for a few acquisitions, else 1)."""
     if '20230309_chronos_b' in acquisition_path:
         if 'f30tiff' in acquisition_path:
             return 1200
@@ -212,10 +221,12 @@ def get_acquisition_frequency_t16(acquisition_path: str, unit = None) -> float:
     return 1.
 
 def get_acquisition_frequency_t8(acquisition_path: str, unit = None) -> float:
+    """Returns 1: the acquisition frequency of a t8 video is not known."""
     customlog.log_warning(f'Trying to get the acquisition frequency of a t8 acquisition ({acquisition_path}). Returning 1, which is probably false.')
     return 1.
 
 def get_acquisition_duration_t16(acquisition_path: str, framenumbers:np.ndarray, unit = None) -> float:
+    """Returns the duration spanned by `framenumbers` in a t16 video."""
     acqu_freq: float = get_acquisition_frequency_t16(acquisition_path, unit =  'Hz')
     acqu_frames: float = len(framenumbers)
 

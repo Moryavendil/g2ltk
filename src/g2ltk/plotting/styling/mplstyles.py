@@ -50,6 +50,7 @@ params_saving = {'savefig.bbox': 'tight', # tight or standard
                  }
 
 def params_fontsize(font_size):
+    """Returns the matplotlib settings of the font sizes."""
     return { 'font.family': 'serif', 'font.size': font_size,
              'legend.fontsize': font_size,
              'axes.labelsize': font_size, 'axes.titlesize': font_size,
@@ -58,6 +59,7 @@ def params_fontsize(font_size):
 
 
 def apply_mpl_params(font_size):
+    """Applies the matplotlib settings of g2ltk, with the given font size."""
     plt.rcParams.update(params_fontsize(font_size))
     plt.rcParams.update(params_lines)
     plt.rcParams.update(params_legend)
@@ -65,6 +67,7 @@ def apply_mpl_params(font_size):
 
 
 def configure_mpl(font_size=None, style=None):
+    """Sets up matplotlib for a style: figure sizes, font size and layout."""
     # figure options
     plt.rcParams["figure.dpi"] = get_screen_DPI()
     plt.rcParams["figure.max_open_warning"] = 50 # we have RAM

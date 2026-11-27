@@ -47,14 +47,17 @@ def activate_saveplot(activate=True, font_size=None, style=None):
     configure_mpl(font_size=font_size, style=style)
 
 def deactivate_saveplot(font_size=None, style=None):
+    """Goes back to the rendering of matplotlib, without LaTeX, faster for working."""
     # stop using LaTeX for faster display
     activate_saveplot(activate=False, font_size=font_size, style=style)
 
 def is_saveplot_activated():
+    """Checks if activate_saveplot is active (the text is rendered with LaTeX)."""
     return plt.rcParams['text.usetex']
 
 
 def save_graphe(graph_name, imageonly=False, **kwargs):
+    """Saves the current figure in the figures folder, as png, pdf and svg (or jpg with imageonly)."""
     figures_directory = 'figures'
     if not os.path.isdir(figures_directory):
         os.mkdir(figures_directory)
@@ -73,6 +76,7 @@ def save_graphe(graph_name, imageonly=False, **kwargs):
         plt.savefig(raw_path + '.svg', **kwargs)
 
 def saveif(graph_name, imageonly=False, **kwargs):
+    """Saves the current figure with save_graphe, if activate_saveplot is active."""
     if is_saveplot_activated():
         save_graphe(graph_name, imageonly=imageonly, **kwargs)
 

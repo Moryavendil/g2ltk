@@ -19,6 +19,7 @@ __dataworkbook_acquisition_column_name_default__ = 'acquisition'
 possible_acquisition_column_name = ['title', 'acquisition_title']
 
 def generate_dataworkbook_path(dataset:str, root_path:Optional[str] = None) -> Optional[str]:
+    """Returns the path of the workbook (xlsx or ods) of a dataset, or None."""
     dataset_path = generate_dataset_path(dataset, root_path=root_path)
 
     ext = '.xlsx'
@@ -54,6 +55,7 @@ def generate_dataworkbook_path(dataset:str, root_path:Optional[str] = None) -> O
     return datasheet_path
 
 def obtain_metainfo(dataset:str, root_path:Optional[str] = None) -> Optional[Any]:
+    """Reads the sheet describing the acquisitions in the workbook of a dataset."""
     datasheet_path = generate_dataworkbook_path(dataset, root_path=root_path)
     if datasheet_path is None:
         return None
@@ -70,6 +72,7 @@ def obtain_metainfo(dataset:str, root_path:Optional[str] = None) -> Optional[Any
     return metainfo
 
 def obtain_acquisition_titles(dataset:str, root_path:Optional[str] = None) -> Optional[np.ndarray]:
+    """Returns the names of the acquisitions listed in the workbook of a dataset."""
     metainfo = obtain_metainfo(dataset, root_path=root_path)
     if metainfo is None:
         return None
@@ -105,6 +108,7 @@ def obtain_acquisition_titles(dataset:str, root_path:Optional[str] = None) -> Op
 
 def load_or_create_worksheet(dataset:str, sheet_name:str, columns:Optional[List[str]]=None,
                              root_path:Optional[str] = None) -> Optional[pd.DataFrame]:
+    """Returns a sheet of the workbook of a dataset, created with the given columns if needed."""
     workbook_path = generate_dataworkbook_path(dataset, root_path=root_path)
     if workbook_path is None:
         customlog.log_error(f'Did not found datasheet for dataset {dataset}.')
@@ -152,6 +156,7 @@ def load_or_create_worksheet(dataset:str, sheet_name:str, columns:Optional[List[
 
 
 def overwrite_datasheet(dataset:str, datasheet:pd.DataFrame, sheet_name:str, root_path:Optional[str] = None):
+    """Writes a DataFrame in a sheet of the workbook of a dataset, replacing it."""
     workbook_path = generate_dataworkbook_path(dataset, root_path=root_path)
     if workbook_path is None:
         customlog.log_error(f'Did not found datasheet for dataset {dataset}.')
