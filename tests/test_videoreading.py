@@ -258,7 +258,37 @@ def test_gcv_meta():
     assert meta['usingROI'] == 'false'
     assert meta['pixelFormat'] == '"Mono8"'
     assert float(meta['captureFrequency']) == 25.
-    assert vr.get_frame_geometry_gcv(path_of('test_gcv')) == (256, 256)  # (width, height)
+    assert vr.get_frame_geometry_gcv(path_of('test_gcv')) == (256, 256)  # (height, width)
+
+
+@pytest.fixture
+def tall_gcv(tmp_path):
+    """The reference gcv video, whose frames of 256x256 px are read as frames 128 px wide and 512 px high.
+
+    The reference videos are square: they do not tell the height from the width."""
+    gcv_path = tmp_path / 'tall.gcv'
+    shutil.copytree(os.path.join(DATA_DIR, 'test_gcv.gcv'), gcv_path)
+    meta_path = gcv_path / 'metainfo.meta'
+    meta = meta_path.read_text()
+    for prefix in ('cameraRegion', 'viewerRegion', 'subRegion'):
+        meta = meta.replace(f'{prefix}Width=256', f'{prefix}Width=128').replace(f'{prefix}Height=256', f'{prefix}Height=512')
+    meta_path.write_text(meta)
+    raw = np.fromfile(gcv_path / 'rawvideo.raw', dtype=np.uint8).reshape((-1, 512, 128))
+    return str(tmp_path / 'tall'), raw
+
+
+def test_gcv_geometry_is_height_then_width(tall_gcv):
+    acquisition_path, raw = tall_gcv
+    assert vr.get_frame_geometry_gcv(acquisition_path) == (512, 128)
+    assert vr.get_geometry(acquisition_path) == (21, 512, 128)
+    assert vr.get_number_of_available_frames(acquisition_path) == 21
+    assert len(vr.get_z_px(acquisition_path)) == 512
+    assert len(vr.get_x_px(acquisition_path)) == 128
+    # consecutive frames are read at once, the others one by one
+    np.testing.assert_array_equal(vr.get_frames(acquisition_path, framenumbers=np.arange(3, 8)), raw[3:8])
+    np.testing.assert_array_equal(vr.get_frames(acquisition_path, framenumbers=[1, 6, 9]), raw[[1, 6, 9]])
+    frames = vr.get_frames(acquisition_path, framenumbers=[2, 5], subregion=(10, 20, 110, 300))
+    np.testing.assert_array_equal(frames, raw[[2, 5], 20:300, 10:110])
 
 
 def test_gcv_frequency_close_to_nominal():

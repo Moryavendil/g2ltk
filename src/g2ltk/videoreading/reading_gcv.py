@@ -189,9 +189,9 @@ def _parse_meta_file(meta_path: str, mtime_ns: int, size: int) -> Meta:
     return meta
 
 def get_frame_geometry_gcv(acquisition_path: str) -> Tuple[int, int]:
-    """Returns the size (width, height) of the frames of a gcv video."""
+    """Returns the size (height, width) of the frames of a gcv video."""
     customlog.log_subtrace('func:get_frame_geometry_gcv')
-    # returns the geometry from the metafile, in the format width, height
+    # returns the geometry from the metafile, in the format height, width (like the frames arrays, and mp4 and mov)
     meta:Meta = retrieve_meta(acquisition_path)
 
     usingROI = meta.get('usingROI', 'false') == 'true'
@@ -213,9 +213,9 @@ def get_frame_geometry_gcv(acquisition_path: str) -> Tuple[int, int]:
     # height:int = int(meta.get('subRegionHeight', '0'))
 
     customlog.log_debug(f'Video {acquisition_path}: Retrieved frame geometry from metafile.')
-    customlog.log_trace(f'Video {acquisition_path}: Frame geometry: (w,h)=({width},{height})')
+    customlog.log_trace(f'Video {acquisition_path}: Frame geometry: (h,w)=({height},{width})')
 
-    return width, height
+    return height, width
 
 ### STAMPS READING
 
@@ -495,7 +495,7 @@ def get_number_of_available_frames_rawvideo(acquisition_path: str) -> int:
     f.seek(0, 2)
     file_size:int = f.tell()
 
-    img_w, img_h = get_frame_geometry_gcv(acquisition_path)
+    img_h, img_w = get_frame_geometry_gcv(acquisition_path)
     img_s:int = img_w * img_h
     n_frames_tot:int = file_size // img_s
     if img_s == 0 or file_size % img_s != 0:
@@ -505,7 +505,7 @@ def get_number_of_available_frames_rawvideo(acquisition_path: str) -> int:
 def get_frames_rawvideo(acquisition_path:str, framenumbers:np.ndarray) -> Optional[np.ndarray]:
     """Reads frames from the raw video file of a gcv video."""
 
-    width, height = get_frame_geometry_gcv(acquisition_path)
+    height, width = get_frame_geometry_gcv(acquisition_path)
     length:int = len(framenumbers)
 
     bytes_per_image:int = width * height

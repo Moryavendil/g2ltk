@@ -1025,7 +1025,7 @@ def get_geometry(acquisition_path: Optional[str] = None, framenumbers: Framenumb
     # get the geometry of a sample frame
     if is_this_a_gcv(acquisition_path):
         # With gcv we do not need the video, the info is in the meta file
-        width, height = get_frame_geometry_gcv(acquisition_path)
+        height, width = get_frame_geometry_gcv(acquisition_path)
         sampleframe = crop_frame(np.empty((height, width)), subregion=subregion)
     else:
         # General method
