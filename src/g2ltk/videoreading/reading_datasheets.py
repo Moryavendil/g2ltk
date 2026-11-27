@@ -8,8 +8,8 @@ from .. import customlog
 from . import generate_dataset_path, find_available_videos
 
 # The names g2ltk.videoreading imports from this module: add new public functions here and to that import
-__all__ = ['possible_acquisition_column_name', 'generate_dataworkbook_path', 'obtain_metainfo',
-           'obtain_acquisition_titles', 'load_or_create_worksheet', 'overwrite_datasheet']
+__all__ = ['possible_acquisition_column_name', 'generate_dataworkbook_path', 'get_metainfo',
+           'get_acquisition_titles', 'load_or_create_worksheet', 'overwrite_datasheet']
 
 # a worksheet is part of an excel workbook
 __dataworkbook_name_default__ = 'dataworkbook'
@@ -73,7 +73,7 @@ def generate_dataworkbook_path(dataset:str, root_path:Optional[str] = None) -> s
     datasheet_path = os.path.join(dataset_path, datasheet_name)
     return datasheet_path
 
-def obtain_metainfo(dataset:str, root_path:Optional[str] = None) -> pd.DataFrame:
+def get_metainfo(dataset:str, root_path:Optional[str] = None) -> pd.DataFrame:
     """Reads the sheet describing the acquisitions in the workbook of a dataset."""
     datasheet_path = generate_dataworkbook_path(dataset, root_path=root_path)
 
@@ -88,9 +88,9 @@ def obtain_metainfo(dataset:str, root_path:Optional[str] = None) -> pd.DataFrame
     metainfo = pd.read_excel(datasheet_file, sheet_name=metasheet_name, skiprows=2)
     return metainfo
 
-def obtain_acquisition_titles(dataset:str, root_path:Optional[str] = None) -> np.ndarray:
+def get_acquisition_titles(dataset:str, root_path:Optional[str] = None) -> np.ndarray:
     """Returns the names of the acquisitions listed in the workbook of a dataset."""
-    metainfo = obtain_metainfo(dataset, root_path=root_path)
+    metainfo = get_metainfo(dataset, root_path=root_path)
 
     meaningful_keys = [key for key in metainfo.keys() if 'unnamed' not in key.lower()]
 
@@ -145,14 +145,14 @@ def load_or_create_worksheet(dataset:str, sheet_name:str, columns:Optional[List[
                     # return None
 
                     # New behaviour : we add the missing columns
-                    acquisition_titles = obtain_acquisition_titles(dataset, root_path=root_path)
+                    acquisition_titles = get_acquisition_titles(dataset, root_path=root_path)
                     for wanted_key in unexisting_wanted_key:
                         datasheet[wanted_key] = np.full(len(acquisition_titles), np.nan)
                     overwrite_datasheet(dataset, datasheet, sheet_name=sheet_name, root_path=root_path)
                     customlog.log_warning(f"Added columns {unexisting_wanted_key} to worksheet {sheet_name}.")
     else:
         # We must create the sheet ourselves
-        acquisition_titles = obtain_acquisition_titles(dataset, root_path=root_path)
+        acquisition_titles = get_acquisition_titles(dataset, root_path=root_path)
         datadict = {__dataworkbook_acquisition_column_name_default__: acquisition_titles}
         for column in (columns or []):
             datadict[column] = np.full(len(acquisition_titles), np.nan)

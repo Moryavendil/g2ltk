@@ -40,10 +40,6 @@ def split_2d_argument(value: Any, fname: str = 'split_2d_argument') -> Tuple[Any
 ### NFFT
 from scipy.fft import next_fast_len
 
-def is_fast_len(n: int):
-    """Checks if n is a fast length for scipy.fft (see scipy.fft.next_fast_len)."""
-    return n == next_fast_len(n)
-
 dtype_nfft = Optional[Union[int, Literal['auto']]]
 dtype_nfft_2d = Union[dtype_nfft, Tuple[dtype_nfft, dtype_nfft]]
 
@@ -142,11 +138,11 @@ dtype_shift_2d = Union[dtype_shift, Tuple[dtype_shift, dtype_shift]]
 
 ### WELCH
 
-def recommanded_welch_overlap(n: int, window: str):
+def recommended_welch_overlap(n: int, window: str):
     """Returns the overlap recommended for Welch's method with the given window."""
     if window == 'boxcar':
         return 0
     elif window in ['hann', 'hamming', 'bartlett']:
         return n//2
-    customlog.log_debug(f'recommanded_welch_overlap: no recommended overlap for the window {window!r}: using 50%')
+    customlog.log_debug(f'recommended_welch_overlap: no recommended overlap for the window {window!r}: using 50%')
     return n//2

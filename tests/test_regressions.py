@@ -162,7 +162,7 @@ def test_save_frames_to_video_refuses_values_beyond_8_bits(tmp_path):
 def test_remove_background_of_frames_equal_to_it():
     # Frames equal to the background were divided by 0 (NaN)
     frames = np.full((2, 3, 3), 7, dtype=np.uint8)
-    result = vr.remove_bckgnd_from_frames(frames, bckgnd=np.full((3, 3), 7.))
+    result = vr.remove_background_from_frames(frames, background=np.full((3, 3), 7.))
     np.testing.assert_array_equal(result, 0)
 
 

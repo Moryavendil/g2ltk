@@ -164,7 +164,7 @@ def test_estimatesignalfrequency():
     x = np.linspace(0, 10, 2048, endpoint=False)
     f_true = 0.812
     z = np.sin(2*np.pi*f_true*x) + np.random.randn(len(x)) / snr
-    f_est = ft.estimatesignalfrequency(z, x=x,
+    f_est = ft.estimate_signal_frequency(z, x=x,
     window='boxcar', zero_pad_factor=8, bounds=None)
 
     max_acceptable_error = 1/ft.span(x)

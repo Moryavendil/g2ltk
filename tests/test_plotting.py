@@ -16,7 +16,7 @@ def restore_styles():
     styling.styledicts.clear()
     styling.styledicts.update(styledicts)
     styling.set_figw(figw)
-    styling.set_screen_DPI(None)
+    styling.set_screen_dpi(None)
 
 
 def test_styles_have_a_preamble():
@@ -47,12 +47,12 @@ def test_register_style_with_unknown_setting():
 
 def test_screen_dpi():
     import matplotlib.pyplot as plt
-    assert styling.get_screen_DPI() == plt.rcParamsDefault['figure.dpi']
-    plotting.set_screen_DPI(92.6)
+    assert styling.get_screen_dpi() == plt.rcParamsDefault['figure.dpi']
+    plotting.set_screen_dpi(92.6)
     plotting.configure_mpl()
     assert plt.rcParams['figure.dpi'] == pytest.approx(92.6)
     with pytest.raises(ValueError):
-        plotting.set_screen_DPI(0)
+        plotting.set_screen_dpi(0)
 
 
 def test_figsize():

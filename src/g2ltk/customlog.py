@@ -17,10 +17,9 @@ import logging
 import sys
 from typing import Iterator, Union
 
-from g2ltk import throw_G2L_warning
 
 __all__ = ['SUBINFO', 'TRACE', 'SUBTRACE', 'LEVELS', 'logger', 'set_verbose', 'verbosity',
-           'log_criticalFailure', 'log_error', 'log_warning', 'log_info', 'log_subinfo',
+           'log_critical', 'log_error', 'log_warning', 'log_info', 'log_subinfo',
            'log_debug', 'log_trace', 'log_subtrace']
 
 # Custom levels, in the standard numbering (a lower number means more verbose)
@@ -99,9 +98,8 @@ class _StdoutHandler(logging.StreamHandler):
 
 def _to_level(verbose: Union[int, str]) -> int:
     level = LEVELS.get(verbose.lower(), None) if isinstance(verbose, str) else verbose
-    if not isinstance(level, int):
-        throw_G2L_warning(f'Could not recognize verbose {verbose!r}, using "{default_verbose}".')
-        level = LEVELS[default_verbose]
+    if not isinstance(level, int) or isinstance(level, bool):
+        raise ValueError(f'Unrecognized verbosity {verbose!r}: use one of {list(LEVELS)}, or a logging level number.')
     return level
 
 
@@ -135,7 +133,7 @@ def verbosity(verbose: Union[int, str]) -> Iterator[None]:
 
 
 # stacklevel=2 attributes each message to the function calling log_xxx, not to this module
-def log_criticalFailure(text: str) -> None:
+def log_critical(text: str) -> None:
     """Logs a message at the critical level."""
     logger.log(logging.CRITICAL, str(text), stacklevel=2)
 

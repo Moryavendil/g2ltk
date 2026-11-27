@@ -92,7 +92,7 @@ def test_interp_roots_default_x():
 
 
 def test_interp_unexplicit_roots_default_x():
-    np.testing.assert_allclose(arrtools.interp_unexplicit_roots(np.array([-1., 3.])), [0.25])
+    np.testing.assert_allclose(arrtools.interp_implicit_roots(np.array([-1., 3.])), [0.25])
 
 
 ### DERIVATIVES
@@ -153,10 +153,3 @@ def test_correct_extent_unsupported_origin():
     with pytest.raises(ValueError, match='Upper'):
         arrtools.correct_extent(np.arange(4.), np.arange(3.), origin='Upper')
 
-
-### DEPRECATED ALIAS
-
-def test_peakfinder_is_an_alias_of_arrtools():
-    from g2ltk import peakfinder
-    assert peakfinder.step is arrtools.step
-    assert peakfinder.find_global_max is arrtools.find_global_max

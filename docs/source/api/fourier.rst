@@ -41,7 +41,7 @@ One-dimensional analysis
 
 Frequency, phase, amplitude and peaks of 1-D signals.
 
-.. autofunction:: estimatesignalfrequency
+.. autofunction:: estimate_signal_frequency
 .. autofunction:: estimate_phase
 .. autofunction:: peak_contour1d
 .. autofunction:: peak_vicinity1d
@@ -49,7 +49,7 @@ Frequency, phase, amplitude and peaks of 1-D signals.
 .. autofunction:: hilbert
 .. autofunction:: monogenic1d
 .. autofunction:: local_frequency1d
-.. autofunction:: synchronous_enveloppe_detection
+.. autofunction:: synchronous_envelope_detection
 
 Two-dimensional transforms
 --------------------------
@@ -85,9 +85,9 @@ Contours
 Contours of the peaks of 2-D spectra, as shapely geometries.
 
 .. autofunction:: find_shapely_contours
-.. autofunction:: contour_containspoint
-.. autofunction:: contour_containspoints
-.. autofunction:: contours_containsanyofthepoints
+.. autofunction:: contour_contains_point
+.. autofunction:: contour_contains_points
+.. autofunction:: contours_contain_any_point
 .. autofunction:: contours_areas
 .. autofunction:: contours_perimeters
 .. autofunction:: draw_multipolygon_edge

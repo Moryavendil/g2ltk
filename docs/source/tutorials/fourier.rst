@@ -45,7 +45,7 @@ To estimate the frequency of a signal more precisely than the resolution of its 
 
 .. code-block:: python
 
-    fourier.estimatesignalfrequency(sig, t)  # 3.1995
+    fourier.estimate_signal_frequency(sig, t)  # 3.1995
 
 Two-dimensional fields
 ----------------------

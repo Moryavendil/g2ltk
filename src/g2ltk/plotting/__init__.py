@@ -15,7 +15,7 @@ in_per_mm = 1 / 25.4
 in_per_pt = 0.01384
 in_per_pc = 0.16605
 
-from .styling import configure_mpl, set_figw, latex_preamble, figsize, register_style, set_screen_DPI
+from .styling import configure_mpl, set_figw, latex_preamble, figsize, register_style, set_screen_dpi
 
 def activate_saveplot(activate=True, font_size=None, style=None):
     """
@@ -56,7 +56,7 @@ def is_saveplot_activated():
     return plt.rcParams['text.usetex']
 
 
-def save_graphe(graph_name, imageonly=False, **kwargs):
+def save_figure(graph_name, imageonly=False, **kwargs):
     """Saves the current figure in the figures folder, as png, pdf and svg (or jpg with imageonly)."""
     figures_directory = 'figures'
     if not os.path.isdir(figures_directory):
@@ -76,16 +76,19 @@ def save_graphe(graph_name, imageonly=False, **kwargs):
         plt.savefig(raw_path + '.svg', **kwargs)
 
 def saveif(graph_name, imageonly=False, **kwargs):
-    """Saves the current figure with save_graphe, if activate_saveplot is active."""
+    """Saves the current figure with save_figure, if activate_saveplot is active."""
     if is_saveplot_activated():
-        save_graphe(graph_name, imageonly=imageonly, **kwargs)
+        save_figure(graph_name, imageonly=imageonly, **kwargs)
 
 from .colorscheme import (errorbar_kw_default, fill_between_kw_default, gray, red, blue, green, anglecmap, anglecmap_r,
                           anglecmap_shifted, anglecmap_shifted_r, cmap_from_white)
 
 from .figlayout import force_aspect_ratio, subplots_adjust
 
-from .axessetup import (cb_magic_args, correct_limits, correct_extent, set_yaxis_rad, set_yaxis_log,
+# correct_limits and correct_extent are those of g2ltk.arrtools, also available here
+from g2ltk.arrtools import correct_limits, correct_extent
+
+from .axessetup import (colorbar_kw_default, set_yaxis_rad, set_yaxis_log,
                         remove_ticklabels_trailing_zeros, set_bottom_xlabels, set_top_xlabels, set_left_ylabels,
                         set_right_ylabels, set_ylabel_right, grids)
 

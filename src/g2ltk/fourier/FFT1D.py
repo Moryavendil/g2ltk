@@ -7,14 +7,14 @@ from scipy import fft
 from g2ltk import customlog
 from g2ltk.arrtools import step, span, interp_roots, find_global_max
 from . import floatarray1D, complexarray1D, attenuate_power, alias_argument, default_window
-from .FFTHelp import sanitize_nfft_1d, dtype_nfft, sanitize_zpf_1d, recommanded_welch_overlap
+from .FFTHelp import sanitize_nfft_1d, dtype_nfft, sanitize_zpf_1d, recommended_welch_overlap
 
 # The names g2ltk.fourier imports from this module: add new public functions here and to that import
 __all__ = ['detrend_dtype', 'dual1d', 'rdual1d', 'prepare_signal_for_ft1d', 'rft1d', 'ft1d',
            'ift1d', 'window_factor1d', 'psd1d', 'rpsd1d', 'welch1d', 'rwelch1d',
-           'estimatesignalfrequency', 'peak_contour1d', 'peak_vicinity1d', 'power_near_peak1d',
+           'estimate_signal_frequency', 'peak_contour1d', 'peak_vicinity1d', 'power_near_peak1d',
            'estimate_phase', 'hilbert', 'monogenic1d', 'local_frequency1d',
-           'synchronous_enveloppe_detection']
+           'synchronous_envelope_detection']
 
 detrend_dtype = Literal['constant', False]
 
@@ -131,7 +131,6 @@ def prepare_signal_for_ft1d(sig: complexarray1D,
     sig_nozero = sig.copy() - np.mean(sig, axis=axis, keepdims=True) * remove_mean
 
     # windowing
-    # sig_windowed = sig_nozero * get_window(window, N) # old 1D code
     target_shape = [1] * sig_nozero.ndim
     target_shape[axis] = N
     sig_windowed = sig_nozero * get_window(window, N).reshape(target_shape)
@@ -143,14 +142,6 @@ def prepare_signal_for_ft1d(sig: complexarray1D,
     nfft_final = nfft * zpf
 
     customlog.log_debug(f'{fname}: {N} -> {nfft_final} ({nfft} x {zpf})')
-
-    # old 1D code
-    # pad_width = (0, 0)
-    # if nfft_final < len(sig_windowed):
-    #     sig_padded = sig_windowed[:nfft_final]
-    # else:
-    #     pad_width = (0, nfft_final - N)
-    #     sig_padded = np.pad(sig_windowed, pad_width=pad_width, mode='constant', constant_values=0)
 
     pad_width = [(0, 0)] * sig_windowed.ndim
     if nfft_final < sig_windowed.shape[axis]:
@@ -201,9 +192,6 @@ def rft1d(sig: floatarray1D, x: Optional[floatarray1D] = None,
     np.ndarray
         The Fourier transform (complex), for the frequencies given by rdual1d.
     """
-    if x is None:
-        customlog.log_warning('rft1d: No x given?!')
-
     customlog.log_trace(f'rft1d: Computing 1-D FFT of array of shape {sig.shape}')
 
     sig_prepared = prepare_signal_for_ft1d(sig, window=window, remove_mean=remove_mean,
@@ -244,9 +232,6 @@ def ft1d(sig: complexarray1D, x: Optional[floatarray1D] = None,
     np.ndarray
         The Fourier transform (complex), for the frequencies given by dual1d.
     """
-    if x is None:
-        customlog.log_warning('ft1d: No x given?!')
-
     customlog.log_trace(f'ft1d: Computing 1-D FFT of array of shape {sig.shape}')
 
     sig_prepared = prepare_signal_for_ft1d(sig, window=window, remove_mean=remove_mean,
@@ -258,7 +243,6 @@ def ft1d(sig: complexarray1D, x: Optional[floatarray1D] = None,
     return fft.fftshift(sig_hat, axes=axis) * step(x)
 
 
-@alias_argument('zpf', 'zero_pad_factor')
 def ift1d(sig_hat: complexarray1D, xdual: Optional[np.ndarray] = None, axis: int = -1):
     """Inverse Fourier transform of a 1-D signal (the inverse of ft1d)."""
 
@@ -421,7 +405,7 @@ def welch1d(sig: floatarray1D, x: Optional[np.ndarray] = None,
 
     fs = 1 / step(x)
     nperseg: int = int(nfft / welch_factor)
-    noverlap: int = recommanded_welch_overlap(nperseg, window)
+    noverlap: int = recommended_welch_overlap(nperseg, window)
     if nperseg <= sig.shape[axis]:
         sig_for_welch = sig
     else:
@@ -475,7 +459,7 @@ def rwelch1d(sig: floatarray1D, x: Optional[np.ndarray] = None,
 
     fs = 1 / step(x)
     nperseg: int = int(np.rint(nfft / welch_factor))
-    noverlap: int = recommanded_welch_overlap(nperseg, window)
+    noverlap: int = recommended_welch_overlap(nperseg, window)
     if nperseg <= sig.shape[axis]:
         sig_for_welch = sig
     else:
@@ -490,9 +474,10 @@ def rwelch1d(sig: floatarray1D, x: Optional[np.ndarray] = None,
 
 ### QOL functions
 
-def estimatesignalfrequency(sig: floatarray1D, x: Optional[floatarray1D] = None,
-                            window: str = 'boxcar', zero_pad_factor: Optional[int] = 4,
-                            bounds=None) -> float:
+@alias_argument('zpf', 'zero_pad_factor')
+def estimate_signal_frequency(sig: floatarray1D, x: Optional[floatarray1D] = None,
+                              window: str = 'boxcar', zpf: Optional[int] = 4,
+                              bounds=None) -> float:
     """
     Estimates the frequency of a signal
 
@@ -502,8 +487,9 @@ def estimatesignalfrequency(sig: floatarray1D, x: Optional[floatarray1D] = None,
     x : np.ndarray, optional
     window : str, optional
         By default we use a rectangular ('boxcar') window since it is the most precise for single-frequency finding. But it is very sensitive to noise.
-    zero_pad_factor : int, optional
-        By default we use zero-padding (a factor of 4) to have a 'more precise' frequency measurement.
+    zpf : int, optional
+        The zero padding factor. By default we use zero-padding (a factor of 4) to have a 'more precise' frequency
+        measurement. An alias is ``zero_pad_factor``.
     bounds : (float, float), optional
         If given, only the frequencies strictly between bounds[0] and bounds[1] are considered.
 
@@ -514,8 +500,8 @@ def estimatesignalfrequency(sig: floatarray1D, x: Optional[floatarray1D] = None,
     """
     if x is None:
         x = np.arange(len(sig))
-    fx: floatarray1D = rdual1d(x, zero_pad_factor=zero_pad_factor)
-    pw: floatarray1D = rpsd1d(sig, x, window=window, zero_pad_factor=zero_pad_factor)
+    fx: floatarray1D = rdual1d(x, zpf=zpf)
+    pw: floatarray1D = rpsd1d(sig, x, window=window, zpf=zpf)
     if bounds is not None:
         pw = pw[(fx > bounds[0]) & (fx < bounds[1])]
         fx = fx[(fx > bounds[0]) & (fx < bounds[1])]
@@ -611,11 +597,7 @@ def power_near_peak1d(peak_x, sig_psd: floatarray1D, peak_depth_dB: Optional[int
     if peak_vicinity is None:
         peak_vicinity = peak_vicinity1d(peak_x=peak_x, sig_psd=sig_psd, peak_depth_dB=peak_depth_dB, x=x,
                                         peak_contour=peak_contour)
-    # ### (abandoned) do a trapezoid integration
-    # x_f = np.concatenate(([freqpre], freqs[(freqpre < freqs)*(freqs < freqpost)], [freqpost]))
-    # y_f = np.concatenate(([np.interp(freqpre, freqs, zmeanx_psd)], zmeanx_psd[(freqpre < freqs)*(freqs < freqpost)], [np.interp(freqpost, freqs, zmeanx_psd)]))
-    # p_ft_peak = trapezoid(y_f, x_f)
-    ### Go bourrin (we are in log we do not care) : rectangular integration
+    # rectangular integration (the peak is narrow, and the PSD is usually looked at in log scale)
     pw = np.sum(sig_psd[peak_vicinity]) * step(x)
     customlog.log_debug(f'Power: {pw} (amplitude: {np.sqrt(pw * 2)})')
     return pw
@@ -634,7 +616,7 @@ def estimate_phase(sig, x: Optional[floatarray1D] = None, frequency: Optional[fl
     sig : np.ndarray
     x : np.ndarray, optional
     frequency : float, optional
-        If not given, it is estimated with estimatesignalfrequency.
+        If not given, it is estimated with estimate_signal_frequency.
 
     Returns
     -------
@@ -642,7 +624,7 @@ def estimate_phase(sig, x: Optional[floatarray1D] = None, frequency: Optional[fl
         The phase of the signal at this frequency, in radians, in (-pi, pi].
     """
     if x is None: x = np.arange(sig.shape[0])
-    if frequency is None: frequency = estimatesignalfrequency(sig, x=x)
+    if frequency is None: frequency = estimate_signal_frequency(sig, x=x)
     return np.angle(np.sum(sig * np.exp(-1j * 2 * np.pi * frequency * x)))
 
 
@@ -735,7 +717,7 @@ def local_frequency1d(sig: floatarray1D, x: Optional[floatarray1D] = None, symme
     return dphase / (2 * np.pi)
 
 
-def synchronous_enveloppe_detection(sig, x: Optional[floatarray1D] = None, frequency: Optional[float] = None,
+def synchronous_envelope_detection(sig, x: Optional[floatarray1D] = None, frequency: Optional[float] = None,
                                     phase: Optional[float] = None) -> floatarray1D:
     """
     Performs synchronous detection / coherent demodulation.
@@ -745,7 +727,7 @@ def synchronous_enveloppe_detection(sig, x: Optional[floatarray1D] = None, frequ
     sig : np.ndarray
     x : np.ndarray, optional
     frequency : float, optional
-        If not given, it is estimated with estimatesignalfrequency.
+        If not given, it is estimated with estimate_signal_frequency.
     phase : float, optional
         If not given, it is estimated with estimate_phase.
 
@@ -755,7 +737,7 @@ def synchronous_enveloppe_detection(sig, x: Optional[floatarray1D] = None, frequ
         The enveloppe of the signal: the signal demodulated at this frequency and phase, then low-pass filtered.
     """
     if x is None: x = np.arange(sig.shape[0])
-    if frequency is None: frequency = estimatesignalfrequency(sig, x=x)
+    if frequency is None: frequency = estimate_signal_frequency(sig, x=x)
     if phase is None: phase = estimate_phase(sig, x=x, frequency=frequency)
     fs = 1 / step(x)
     b, a = signal.butter(4, frequency * 2 / 3, btype='lowpass', analog=False, fs=fs)

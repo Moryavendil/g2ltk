@@ -3,17 +3,19 @@ import numpy as np
 from typing import Union, Tuple, Optional
 import math
 
-from g2ltk.arrtools import step
+from g2ltk.arrtools import step, correct_limits, correct_extent
 from g2ltk.fourier import attenuate_power
 
 # The names g2ltk.plotting imports from this module: add new public functions here and to that import
-__all__ = ['cb_magic_args', 'correct_limits', 'correct_extent', 'set_yaxis_rad', 'set_yaxis_log',
+__all__ = ['colorbar_kw_default', 'set_yaxis_rad', 'set_yaxis_log',
            'remove_ticklabels_trailing_zeros', 'set_bottom_xlabels', 'set_top_xlabels',
            'set_left_ylabels', 'set_right_ylabels', 'set_ylabel_right', 'grids']
 
 
-# This is from https://stackoverflow.com/questions/18195758/set-matplotlib-colorbar-size-to-match-graph
-cb_magic_args = {'fraction':0.046, 'pad':0.04}
+# The arguments of plt.colorbar for a colorbar as high as its (square) image:
+# plt.colorbar(im, **colorbar_kw_default). From
+# https://stackoverflow.com/questions/18195758/set-matplotlib-colorbar-size-to-match-graph
+colorbar_kw_default = {'fraction':0.046, 'pad':0.04}
 '''
 You can correct for the case where image is too wide using this trick: 
 im_ratio = data.shape[0]/data.shape[1] plt.colorbar(im,fraction=0.046*im_ratio, pad=0.04) where data is your image
@@ -21,20 +23,6 @@ im_ratio = data.shape[0]/data.shape[1] plt.colorbar(im,fraction=0.046*im_ratio, 
 The shrink keyword argument, which defaults to 1.0, may also be useful for further fine tuned adjustments. 
 I found that shrink=0.9 helped get it just right when I had two square subplots side by side
 '''
-def correct_limits(arr: np.ndarray) -> Tuple[float, float]:
-    """Returns the limits of arr widened by half a step, for image pixels centered on its values."""
-    return arr.min() - step(arr) / 2, arr.max() + step(arr) / 2
-
-def correct_extent(arr_x: np.ndarray, arr_y: np.ndarray, origin='upper') -> Tuple[float, float, float, float]:
-    """Returns the extent for plt.imshow, for pixels centered on the values of arr_x and arr_y."""
-    xlim = correct_limits(arr_x)
-    ylim = correct_limits(arr_y)
-    if origin == 'upper':
-        return xlim[0], xlim[1], ylim[1], ylim[0]
-    elif origin == 'lower':
-        return xlim[0], xlim[1], ylim[0], ylim[1]
-
-
 def set_yaxis_rad(ax: plt.Axes):
     """Puts the ticks of the y axis of ax at multiples of pi."""
     ymin, ymax = ax.get_ylim()

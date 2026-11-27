@@ -3,7 +3,7 @@ import numpy as np
 import os
 import cv2 # to manipulate images and videos
 
-from .. import force_print, throw_G2L_warning
+from .. import force_print, throw_warning
 from .. import customlog
 
 from . import are_there_missing_frames, resize_frames, find_available_videos, get_frames, get_times, format_framenumbers
@@ -30,7 +30,7 @@ def save_frames_to_video(video_rawpath:str, frames:np.ndarray, fps:float = 25., 
         elif filetype == 'mp4':
             codec = 'mp4v'
         else:
-            throw_G2L_warning(f'Did not find appropriate codec for filetype {filetype}.')
+            throw_warning(f'Did not find appropriate codec for filetype {filetype}.')
             codec = 'XVID'
 
     # The videos are written in 8 bits: frames with values outside [0, 255] (e.g. 16-bit frames) would wrap around
@@ -67,6 +67,8 @@ def save_acquisition_to_video(acquisition_path:str, do_timestamp:bool = True, fp
         raise ValueError(f'Only gcv and t16 acquisitions can be saved as videos: {acquisition_path} is not one.')
 
     frames = get_frames(acquisition_path, framenumbers = None, subregion=None)
+    if frames.dtype == np.uint16:  # t16 videos: the video files are written in 8 bits
+        frames = (frames // 2**8).astype(np.uint8)
     frames = np.copy(frames)
     length, height, width = frames.shape
 
@@ -130,7 +132,7 @@ def save_all_gcv_videos(dataset:str, do_timestamp:bool = True, fps:float = 25., 
         if is_this_a_gcv(acquisition_path):
             save_acquisition_to_video(acquisition_path, do_timestamp=do_timestamp, fps=fps, filetype=filetype, codec=codec, resize_factor=resize_factor)
         else:
-            throw_G2L_warning(f'GCV acquisition {acquisition} is found but does not exist ?')
+            throw_warning(f'GCV acquisition {acquisition} is found but does not exist ?')
 
 
 def convert_tiff_to_gcv(acquisition_path, acquisition_frequency, exposure_time, framenumbers=None, subregion=None):
@@ -195,6 +197,9 @@ def convert_tiff_to_gcv(acquisition_path, acquisition_frequency, exposure_time, 
 
     # Data fetching
     frames = get_frames(acquisition_path, framenumbers=framenumbers, subregion=subregion)
+    if frames.dtype == np.uint16:  # t16 videos: gcv videos are 8-bit
+        customlog.log_info(f'The 16-bit frames of {acquisition_path} are converted to 8 bits for the gcv video')
+        frames = (frames // 2**8).astype(np.uint8)
 
     #bytesToWrite = frames.flatten().tobytes()
     frames.flatten().tofile(rawvideofilepath)

@@ -20,7 +20,7 @@ Subregion = Optional[
 
 #### GENERAL VIDEO READING
 
-def alert_me_if_there_is_no_video(acquisition_path: str) -> None:
+def warn_if_no_video(acquisition_path: str) -> None:
     """
     Prints an error message if the acquisition path is missing a video.
 
@@ -133,32 +133,39 @@ def video_path_for_type(acquisition_path: str, videotype: str) -> Optional[str]:
         return acquisition_path.rstrip('/\\') or acquisition_path
     return None
 
-def find_available_videos(dataset_path: Optional[str] = None, dataset: Optional[str] = None,
-                          root_path: Optional[str] = None,
+def find_available_videos(dataset: Optional[str] = None, root_path: Optional[str] = None,
                           videotype: Optional[str] = None) -> List[str]:
     """
-    Lists available videos in a dataset.
+    Lists the available videos of a dataset.
 
     Parameters
     ----------
-    dataset_path
-    dataset
-    root_path
-    videotype
+    dataset : str, optional
+        name of the dataset. The default is the only dataset of the root path (see find_default_dataset).
+    root_path : str, optional
+        folder containing the dataset. The default is the one set with set_default_root_path.
+    videotype : str, optional
+        the type of videos to list: one of VIDEOTYPES ('gcv', 't16', 't8', 'mkv', 'mp4', 'mov'), 'tiff' (t16 and t8)
+        or 'all'. The default (None) is all the types.
 
     Returns
     -------
+    list of str
+        the names of the acquisitions, sorted, without their extension
 
+    Raises
+    ------
+    NotADirectoryError
+        If the dataset is not a folder.
+    ValueError
+        If videotype is not one of the types above.
     """
     if root_path is None:
         global __ROOT_PATH__
         root_path = __ROOT_PATH__
     if dataset is None:
         dataset = find_default_dataset(root_path)
-    if dataset_path is not None:
-        customlog.log_warning('find_available_videos: Passing a path directly is deprecated')
-    else:
-        dataset_path = generate_dataset_path(dataset, root_path=root_path)
+    dataset_path = generate_dataset_path(dataset, root_path=root_path)
     if not os.path.isdir(dataset_path):
         raise NotADirectoryError(f'Cannot find videos in dataset {dataset}: {dataset_path} is not a directory')
 
@@ -340,28 +347,25 @@ def generate_dataset_path(dataset: Optional[str] = None, root_path: Optional[str
     dataset_path = os.path.join(root_path, dataset)
     return dataset_path
 
-def describe_dataset(dataset_path: Optional[str] = None, dataset: Optional[str] = None, root_path: Optional[str] = None,
-                     videotype: Optional[str] = None, makeitshort=False) -> None:
+def describe_dataset(dataset: Optional[str] = None, root_path: Optional[str] = None,
+                     videotype: Optional[str] = None, short: bool = False) -> None:
     """
-    Lists the available acquisitions of the dataset.
-    
+    Logs the available acquisitions of the dataset (at the info level), with their video types.
+
     Parameters
     ----------
-    dataset_path
-    dataset
-    root_path
-    videotype
-    makeitshort
-
-    Returns
-    -------
-
+    dataset : str, optional
+        name of the dataset. The default is the only dataset of the root path (see find_default_dataset).
+    root_path : str, optional
+        folder containing the dataset. The default is the one set with set_default_root_path.
+    videotype : str, optional
+        the type of videos to list (see find_available_videos). The default (None) is all the types.
+    short : bool, optional
+        list the acquisitions on one line, without their video types. Default is False.
     """
     if root_path is None:
         global __ROOT_PATH__
         root_path = __ROOT_PATH__
-    if dataset_path is not None:
-        customlog.log_warning('describe_dataset: Passing a path directly is deprecated')
     customlog.log_trace(f'describe_dataset: dataset {dataset} from root path {root_path}')
     if dataset is None:
         dataset = find_default_dataset(root_path)
@@ -369,13 +373,12 @@ def describe_dataset(dataset_path: Optional[str] = None, dataset: Optional[str] 
     customlog.log_trace(f'Dataset: {dataset} (root path: {root_path})')
     if not is_this_a_dataset(dataset, root_path=root_path):
         customlog.log_warning('Does not seem to be a valid dataset!')
-    available_acquisitions = find_available_videos(dataset_path=dataset_path, dataset=dataset, root_path=root_path,
-                                                   videotype=videotype)
+    available_acquisitions = find_available_videos(dataset=dataset, root_path=root_path, videotype=videotype)
     if len(available_acquisitions) == 0:
         customlog.log_warning(
             f'No videos {"" if videotype is None else f"of type {videotype} "} found in dataset {dataset} ({root_path})!')
         return
-    if makeitshort:
+    if short:
         customlog.log_info(f'Available acquisitions: {available_acquisitions}')
     else:
         # The same acquisition can exist in several types (e.g. 'acq.gcv' and 'acq.mp4'): list it once, with all its types
@@ -391,8 +394,8 @@ def describe_dataset(dataset_path: Optional[str] = None, dataset: Optional[str] 
 
 ### DATASHEET MANAGEMENT
 
-from .reading_datasheets import (possible_acquisition_column_name, generate_dataworkbook_path, obtain_metainfo,
-                                 obtain_acquisition_titles, load_or_create_worksheet, overwrite_datasheet)
+from .reading_datasheets import (possible_acquisition_column_name, generate_dataworkbook_path, get_metainfo,
+                                 get_acquisition_titles, load_or_create_worksheet, overwrite_datasheet)
 
 ### ACQUISITIONS DATA GATHERING
 
@@ -1185,7 +1188,7 @@ from .reading_gcv import (Meta, Stamps, find_available_gcv, gcv_path_of, is_this
 
 from .reading_tiffs import (find_available_tiffs, find_available_t16, find_available_t8, is_this_a_tiff, is_this_a_t16,
                             is_this_a_t8, get_number_of_available_frames_t16, get_number_of_available_frames_t8,
-                            get_frames_t16, get_frames_t16_conservequality, get_frames_t8,
+                            get_frames_t16, get_frames_t8,
                             set_acquisition_frequency, get_acquisition_frequency_t16, get_acquisition_frequency_t8)
 
 ### LOSSLESSLY COMPRESSED VIDEO (mkv) READING
@@ -1212,21 +1215,36 @@ from .reading_mov import (find_available_mov, is_this_a_mov, capture_mov, get_nu
 pass
 
 # Remove a background
-def remove_bckgnd_from_frames(frames: np.ndarray, bckgnd: np.ndarray = None):
-    """Subtracts a background from frames, and rescales them to [0, 255]."""
-    if bckgnd is None:
+def remove_background_from_frames(frames: np.ndarray, background: Optional[np.ndarray] = None) -> np.ndarray:
+    """
+    Subtracts a background from frames, and rescales them to [0, 255].
+
+    Parameters
+    ----------
+    frames : np.ndarray
+        shaped (length, height, width)
+    background : np.ndarray, optional
+        the background, shaped (height, width). If None, the frames are returned as they are.
+
+    Returns
+    -------
+    np.ndarray
+        the frames minus the background (float), rescaled so that they span [0, 255] (all 0 if they are equal to
+        the background)
+    """
+    if background is None:
         return frames
     # this takes time bck of the typecasting
-    frames_bckgnd_removed = frames.astype(float) - np.expand_dims(bckgnd, axis=0)  # remove bckgnd
-    frames_bckgnd_removed -= np.min(frames_bckgnd_removed)  # minimum is zero
-    maximum = np.max(frames_bckgnd_removed)
+    frames_background_removed = frames.astype(float) - np.expand_dims(background, axis=0)
+    frames_background_removed -= np.min(frames_background_removed)  # minimum is zero
+    maximum = np.max(frames_background_removed)
     if maximum > 0:  # frames equal to the background stay 0 everywhere
-        frames_bckgnd_removed *= 255 / maximum  # maximum is 255
-    return frames_bckgnd_removed
+        frames_background_removed *= 255 / maximum  # maximum is 255
+    return frames_background_removed
 
-def remove_bckgnd_from_frame(frame, bckgnd: np.ndarray = None):
-    """Subtracts a background from a frame, and rescales it to [0, 255]."""
-    return remove_bckgnd_from_frames(np.array([frame]), bckgnd=bckgnd)[0]
+def remove_background_from_frame(frame: np.ndarray, background: Optional[np.ndarray] = None) -> np.ndarray:
+    """Subtracts a background from a frame, and rescales it to [0, 255] (see remove_background_from_frames)."""
+    return remove_background_from_frames(np.array([frame]), background=background)[0]
 
 
 # Crop to a subregion

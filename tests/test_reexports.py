@@ -22,7 +22,6 @@ PACKAGE_DIR = Path(importlib.util.find_spec('g2ltk').origin).parent
 # Add a module here when a package re-exports it.
 REEXPORTS = {
     'g2ltk': ['g2ltk.customlog'],
-    'g2ltk.peakfinder': ['g2ltk.arrtools'],  # g2ltk.peakfinder is the deprecated name of g2ltk.arrtools
     'g2ltk.fourier': ['g2ltk.fourier.FFT1D', 'g2ltk.fourier.FFT2D'],
     'g2ltk.plotting': ['g2ltk.plotting.colorscheme', 'g2ltk.plotting.figlayout', 'g2ltk.plotting.axessetup',
                        'g2ltk.plotting.voila'],
@@ -122,7 +121,7 @@ def test_reexports_are_found():
     # guards against the import search silently finding nothing
     assert 'is_this_a_gcv' in names_imported_from('g2ltk.videoreading', 'g2ltk.videoreading.reading_gcv')
     assert 'log_info' in names_imported_from('g2ltk', 'g2ltk.customlog')
-    assert 'step' in names_imported_from('g2ltk.peakfinder', 'g2ltk.arrtools')
+    assert 'step' in names_imported_from('g2ltk.fourier', 'g2ltk.arrtools')
 
 
 @pytest.mark.parametrize('importer, imported', REEXPORT_PAIRS, ids=[f'{a}<-{b}' for a, b in REEXPORT_PAIRS])

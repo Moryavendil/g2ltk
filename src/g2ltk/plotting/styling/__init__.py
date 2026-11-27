@@ -118,10 +118,10 @@ def register_style(name: str, settings: Dict[str, Any]) -> None:
     styledicts[name] = {**styledict_default, **settings, 'figw': figw_style, 'name': name}
 
 # The resolution of the screen, in dots per inch, so that the figures are displayed at their real size
-# (see set_screen_DPI). None: the default of matplotlib.
+# (see set_screen_dpi). None: the default of matplotlib.
 _screen_dpi: Optional[float] = None
 
-def set_screen_DPI(dpi: Optional[float]) -> None:
+def set_screen_dpi(dpi: Optional[float]) -> None:
     """
     Sets the resolution of the screen, used by configure_mpl to display the figures at their real size.
 
@@ -136,8 +136,8 @@ def set_screen_DPI(dpi: Optional[float]) -> None:
         raise ValueError(f'The resolution of the screen must be positive, not {dpi}')
     _screen_dpi = dpi
 
-def get_screen_DPI() -> float:
-    """Returns the resolution of the screen, in dots per inch (see set_screen_DPI), used to display the figures."""
+def get_screen_dpi() -> float:
+    """Returns the resolution of the screen, in dots per inch (see set_screen_dpi), used to display the figures."""
     if _screen_dpi is None:
         return plt.rcParamsDefault['figure.dpi']
     return _screen_dpi

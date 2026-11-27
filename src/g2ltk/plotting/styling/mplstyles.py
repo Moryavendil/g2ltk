@@ -3,7 +3,7 @@
 import matplotlib.pyplot as plt
 
 from g2ltk.customlog import log_debug
-from . import styled, get_screen_DPI, set_figw
+from . import styled, get_screen_dpi, set_figw
 
 # Default visible at : https://matplotlib.org/stable/users/explain/customizing.html (at leas version 3.10)
 
@@ -69,7 +69,7 @@ def apply_mpl_params(font_size):
 def configure_mpl(font_size=None, style=None):
     """Sets up matplotlib for a style: figure sizes, font size and layout."""
     # figure options
-    plt.rcParams["figure.dpi"] = get_screen_DPI()
+    plt.rcParams["figure.dpi"] = get_screen_dpi()
     plt.rcParams["figure.max_open_warning"] = 50 # we have RAM
 
     # use confortable figure size

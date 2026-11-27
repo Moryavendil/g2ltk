@@ -15,7 +15,7 @@ Verbosity
 Logging functions
 -----------------
 
-.. autofunction:: log_criticalFailure
+.. autofunction:: log_critical
 .. autofunction:: log_error
 .. autofunction:: log_warning
 .. autofunction:: log_info
@@ -30,6 +30,5 @@ Warnings and messages (``g2ltk``)
 .. currentmodule:: g2ltk
 
 .. autoclass:: G2LWarning
-.. autofunction:: throw_G2L_warning
+.. autofunction:: throw_warning
 .. autofunction:: force_print
-.. autofunction:: display

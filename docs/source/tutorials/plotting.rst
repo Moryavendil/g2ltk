@@ -30,7 +30,7 @@ matplotlib, for working.
                                        'latex_preamble': r'\usepackage{erewhon}'})
     plotting.activate_saveplot(style='thesis')
 
-``set_screen_DPI`` sets the resolution of your screen, so that the figures are displayed at their real size.
+``set_screen_dpi`` sets the resolution of your screen, so that the figures are displayed at their real size.
 
 Figure sizes
 ------------
@@ -47,7 +47,7 @@ Figure sizes
 Saving figures
 --------------
 
-``save_graphe`` saves the current figure in the ``figures`` folder, as png, pdf and svg. ``saveif`` only saves it
+``save_figure`` saves the current figure in the ``figures`` folder, as png, pdf and svg. ``saveif`` only saves it
 when ``activate_saveplot`` is active, so that the same script displays the figures quickly while working, and saves
 them when they are final.
 

@@ -13,20 +13,19 @@ from .FFT1D import dual1d, rdual1d
 # The names g2ltk.fourier imports from this module: add new public functions here and to that import
 __all__ = ['dual2d', 'rdual2d', 'prepare_signal_for_ft2d', 'ft2d', 'rft2d', 'ift2d', 'riesz2d',
            'monogenic2d', 'local_frequency2d', 'window_factor2d', 'psd2d', 'rpsd2d',
-           'find_shapely_contours', 'contour_containspoint', 'contour_containspoints',
-           'contours_containsanyofthepoints', 'contours_areas', 'contours_perimeters',
+           'find_shapely_contours', 'contour_contains_point', 'contour_contains_points',
+           'contours_contain_any_point', 'contours_areas', 'contours_perimeters',
            'draw_multipolygon_edge', 'peak_max_area_default', 'peak_min_circularity_default',
            'peak_contour2d', 'grid_points_in_contour', 'peak_vicinity2d', 'power_near_peak2d']
 
-# todo fix directions, (axis0, axis 1) must correspond to x, y...
-# todo because for now x and y are interverted?!
-# todo or keep it idc but make it generlizable
-# todo like axis n, n-1, 3,2, 1, 0  = ?, ?, ..., ?, z y x
-
-### Arguments handling
-# In 2D, nfft, zpf and shift can be given either as a single value (used for both axes)
-# or as a pair (value_axis0, value_axis1).
-# The arrays are shaped (len(y), len(x)): axis 0 corresponds to y, axis 1 corresponds to x.
+### Convention of the axes
+# The 2-D arrays are shaped (len(y), len(x)), like images and the arrays drawn by plt.imshow:
+#   - axis 0 (the rows) corresponds to y,
+#   - axis 1 (the columns) corresponds to x.
+# The coordinates are given and returned in the order (x, y): ft2d(arr, x=x, y=y), dual2d(x, y) -> (x_dual, y_dual),
+# peak_contour2d(peak_x, peak_y, ...).
+# The arguments that can differ between the axes (nfft, zpf and shift) are given either as a single value (used for both
+# axes) or as a pair in the order of the axes of the array: (value_axis0, value_axis1) = (value_y, value_x).
 
 
 ### Dual: changing from real space to frequency space
@@ -557,34 +556,38 @@ def local_frequency2d(arr: floatarray2D, x: Optional[floatarray1D] = None, y: Op
 from .FFT1D import window_factor1d
 
 
-def window_factor2d(window: str, winstyle: Optional[str] = None, NxNy: Tuple[int, int] = (16384, 16384)):
+def window_factor2d(window: str, winstyle: Optional[str] = None, shape: Tuple[int, int] = (16384, 16384)):
     """
     Returns the factor by which the energy is multiplied when the signal is windowed.
 
     Parameters
     ----------
     window : str
+        The window, as named by scipy.signal.get_window ('boxcar', 'hann'...).
     winstyle : str, optional
         Can be 'outer' (default) or 'circular'
-    NxNy : (int, int), optional
-        The size over which to evaluate the window corrected factor.
+    shape : (int, int), optional
+        The shape of the array over which to evaluate the window corrected factor.
 
     Returns
     -------
     float
+
+    Raises
+    ------
+    ValueError
+        If winstyle is not 'outer' or 'circular'.
     """
     if winstyle is None:
         winstyle = 'outer'
     winstyle = str(winstyle)
     customlog.log_subtrace(f'window_factor2d: Using windowing | window={window} | style={winstyle}')
-    Nx, Ny = NxNy
+    N0, N1 = shape
     if winstyle == 'outer':
-        return window_factor1d(window, Nx) * window_factor1d(window, Ny)
+        return window_factor1d(window, N0) * window_factor1d(window, N1)
     elif winstyle == 'circular':
-        return 1 / (np.sum(filters.window(window, (Nx, Ny), warp_kwargs={'order': 3}) ** 2) / (Nx * Ny))
-    else:
-        customlog.log_warning(f'Unrecognized 2d-windowing style: {winstyle}.')
-        return 1
+        return 1 / (np.sum(filters.window(window, (N0, N1), warp_kwargs={'order': 3}) ** 2) / (N0 * N1))
+    raise ValueError(f"window_factor2d: unrecognized 2d-windowing style {winstyle!r}: use 'outer' or 'circular'.")
 
 
 @alias_argument('zpf', 'zero_pad_factor')
@@ -626,7 +629,7 @@ def psd2d(z: np.ndarray, x: Optional[np.ndarray] = None, y: Optional[np.ndarray]
     # It is the total energy (i.e., during all the sampling time) of the signal at this 2-frequency
     # It is useful in itself for space-time-limited signals (wavelets)
     # if the unit of z(t, x) is [V(s, mm)], then the unit of $ESD(z)$ is [V^2/Hz^2/mm^{-2}(Hz, mm-1)]
-    esd = np.abs(y_ft) ** 2 * window_factor2d(window, winstyle=winstyle, NxNy=z.shape)
+    esd = np.abs(y_ft) ** 2 * window_factor2d(window, winstyle=winstyle, shape=z.shape)
     ### Step 3 : compute the PSD (Power Spectral Density)
     # Assuming that the signal is 2-D periodic, then PSD = ESD / (duration_1.duration_2)
     # Thus if the unit of z(t, x) is [V(s, mm)], then the unit of PSD(z)$ is [V^2/Hz/mm^{-1}(Hz, mm-1)]
@@ -675,7 +678,7 @@ def rpsd2d(z: np.ndarray, x: Optional[np.ndarray] = None, y: Optional[np.ndarray
     # It is the total energy (i.e., during all the sampling time) of the signal at this 2-frequency
     # It is useful in itself for space-time-limited signals (wavelets)
     # if the unit of z(t, x) is [V(s, mm)], then the unit of $ESD(z)$ is [V^2/Hz^2/mm^{-2}(Hz, mm-1)]
-    esd = np.abs(y_ft) ** 2 * window_factor2d(window, winstyle=winstyle, NxNy=z.shape)
+    esd = np.abs(y_ft) ** 2 * window_factor2d(window, winstyle=winstyle, shape=z.shape)
     n1 = sanitize_nfft_2d(nfft, z.shape)[1] * sanitize_zpf_2d(zpf)[1]
     esd[:, 1:esd.shape[1] - (1 - n1 % 2)] *= 2  # x 2 because of rfft which truncates the spectrum (except the 0 harmonic, and last depending on the parity)
     ### Step 3 : compute the PSD (Power Spectral Density)
@@ -718,19 +721,19 @@ def find_shapely_contours(contourgenerator, zintercept):
     return multipolygons
 
 
-def contour_containspoint(contour, point: Tuple[float, float]) -> bool:
+def contour_contains_point(contour, point: Tuple[float, float]) -> bool:
     """Returns whether or not the points are contained in the contour."""
     return contour.contains(Point(point[0], point[1]))
 
 
-def contour_containspoints(contour, points: List[Tuple[float, float]]) -> np.ndarray:
+def contour_contains_points(contour, points: List[Tuple[float, float]]) -> np.ndarray:
     """Returns whether or not the points are contained in the contour."""
     return np.array([contour.contains(Point(point[0], point[1])) for point in points]).astype(bool)
 
 
-def contours_containsanyofthepoints(contours, points: List[Tuple[float, float]]) -> np.ndarray:
+def contours_contain_any_point(contours, points: List[Tuple[float, float]]) -> np.ndarray:
     """Returns wheter any of the points are contained in the contours."""
-    return np.array([contour_containspoints(contour, points).any() for contour in contours])
+    return np.array([contour_contains_points(contour, points).any() for contour in contours])
 
 
 def contours_areas(contours, scale_factor_x, scale_factor_y,
@@ -836,10 +839,8 @@ def peak_contour2d(peak_x: float, peak_y: float, z: np.ndarray, peak_depth_dB: f
         raise ValueError(f'peak_contour2d: z is shaped {z.shape}, but x and y have {len(x)} and {len(y)} points: '
                          f'z must be shaped (len(y), len(x)).')
     if peak_max_area is None:
-        global peak_max_area_default
         peak_max_area = peak_max_area_default
     if peak_min_circularity is None:
-        global peak_min_circularity_default
         peak_min_circularity = peak_min_circularity_default
 
     customlog.log_debug(
@@ -871,7 +872,7 @@ def peak_contour2d(peak_x: float, peak_y: float, z: np.ndarray, peak_depth_dB: f
 
         multipolygons = find_shapely_contours(cg, zintercept)
 
-        containspeak = contours_containsanyofthepoints(multipolygons, interestpoints)
+        containspeak = contours_contain_any_point(multipolygons, interestpoints)
         areas = contours_areas(multipolygons, step(x), step(y), condition=containspeak if fastmode else None)
         perimeters = contours_perimeters(multipolygons, step(x), step(y), condition=containspeak if fastmode else None)
         circularities = 4 * np.pi * areas / perimeters ** 2
@@ -911,7 +912,7 @@ def grid_points_in_contour(contour, x: np.ndarray[float], y: np.ndarray[float]) 
     xmin, ymin, xmax, ymax = contour.bounds
     for i_x in np.where((x >= xmin) * (x <= xmax))[0]:
         for i_y in np.where((y >= ymin) * (y <= ymax))[0]:
-            incontour[i_y, i_x] = contour_containspoint(contour, (x[i_x], y[i_y]))
+            incontour[i_y, i_x] = contour_contains_point(contour, (x[i_x], y[i_y]))
     return incontour
 
 

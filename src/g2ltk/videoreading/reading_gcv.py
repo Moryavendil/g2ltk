@@ -165,12 +165,12 @@ def _parse_meta_file(meta_path: str, mtime_ns: int, size: int) -> Meta:
     for line in lines:
         if '=' in line:
             if line.count('=') > 1:
-                customlog.throw_G2L_warning(f'Ambiguity when parsing the {meta_path} meta file: is there a rogue "=" somewhere in it?.')
+                customlog.throw_warning(f'Ambiguity when parsing the {meta_path} meta file: is there a rogue "=" somewhere in it?.')
             variable = line[:-1].split('=')[0]
             value = '='.join( line[:-1].split('=')[1:] )
             meta[variable] = value
         else:
-            customlog.throw_G2L_warning(f'Could not parse correctly the {meta_path} meta file.')
+            customlog.throw_warning(f'Could not parse correctly the {meta_path} meta file.')
 
     customlog.log_subtrace(f'Meta file {meta_path} read: meta={meta}')
 
@@ -236,7 +236,7 @@ def _parse_stamps_file(stamps_path: str, mtime_ns: int, size: int) -> Stamps:
             camera_time.append(line[:-1].split('\t')[1])     # The time given by the camera, in ns (int)
             computer_time.append(line[:-1].split('\t')[2])   # The time given by the computer, in ms (int)
         else:
-            customlog.throw_G2L_warning(f'Could not parse correctly the {stamps_path} stamps file.')
+            customlog.throw_warning(f'Could not parse correctly the {stamps_path} stamps file.')
     #Todo: check if a typecasting error can happen here ?
     stamps:Stamps = {'framenumber': np.array(framenumber, dtype=int),
                      'camera_time': np.array(camera_time, dtype=np.int64),

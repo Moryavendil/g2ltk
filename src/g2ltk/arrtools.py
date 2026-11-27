@@ -4,8 +4,8 @@ from findiff import Diff
 
 from g2ltk import customlog
 
-# The names g2ltk.peakfinder (deprecated) imports from this module: add new public functions here and to that import
-__all__ = ['is_regularly_spaced', 'step', 'span', 'argval', 'interp_unexplicit_roots',
+# The public names of this module
+__all__ = ['is_regularly_spaced', 'step', 'span', 'argval', 'interp_implicit_roots',
            'interp_roots', 'der', 'find_extrema', 'find_global_peak', 'find_global_max',
            'correct_limits', 'correct_extent', 'gaussian', 'gaussian_unnormalized']
 
@@ -101,7 +101,7 @@ def argval(arr: np.ndarray, val: Union[int, float]) -> np.intp:
 
 
 # root finding
-def interp_unexplicit_roots(y: np.ndarray, x: Optional[np.ndarray] = None) -> np.ndarray:
+def interp_implicit_roots(y: np.ndarray, x: Optional[np.ndarray] = None) -> np.ndarray:
     """Finds the roots of y(x) between its samples, where it changes sign, by linear interpolation."""
     # Roots of y(x) strictly between two points (sign changes), by linear interpolation
     if x is None:
@@ -131,7 +131,7 @@ def interp_roots(y: np.ndarray, x: Optional[np.ndarray] = None) -> np.ndarray:
     if x is None:
         x = np.arange(len(y))
 
-    return np.unique(np.concatenate((x[y == 0], interp_unexplicit_roots(y, x=x))))
+    return np.unique(np.concatenate((x[y == 0], interp_implicit_roots(y, x=x))))
 
 
 # Finite difference

@@ -18,7 +18,7 @@ Designating an acquisition
 .. autofunction:: split_acquisition_path
 .. autofunction:: video_path_for_type
 .. autofunction:: find_default_acquisition
-.. autofunction:: alert_me_if_there_is_no_video
+.. autofunction:: warn_if_no_video
 
 Root path and datasets
 ----------------------
@@ -41,8 +41,8 @@ Datasheets
 Spreadsheets (xlsx workbooks) describing the acquisitions of a dataset.
 
 .. autofunction:: generate_dataworkbook_path
-.. autofunction:: obtain_metainfo
-.. autofunction:: obtain_acquisition_titles
+.. autofunction:: get_metainfo
+.. autofunction:: get_acquisition_titles
 .. autofunction:: load_or_create_worksheet
 .. autofunction:: overwrite_datasheet
 
@@ -94,8 +94,8 @@ Editing frames
 
 Background removal, cropping and resizing of frames already read.
 
-.. autofunction:: remove_bckgnd_from_frames
-.. autofunction:: remove_bckgnd_from_frame
+.. autofunction:: remove_background_from_frames
+.. autofunction:: remove_background_from_frame
 .. autofunction:: crop_frames
 .. autofunction:: crop_frame
 .. autofunction:: resize_frames
@@ -151,7 +151,6 @@ Folders of tiff images (t16, t8)
 .. autofunction:: get_number_of_available_frames_t16
 .. autofunction:: get_number_of_available_frames_t8
 .. autofunction:: get_frames_t16
-.. autofunction:: get_frames_t16_conservequality
 .. autofunction:: get_frames_t8
 .. autofunction:: get_acquisition_frequency_t16
 .. autofunction:: get_acquisition_frequency_t8

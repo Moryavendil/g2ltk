@@ -22,7 +22,7 @@ Roots and extrema
 Roots and extrema of sampled functions, more precise than the sampling.
 
 .. autofunction:: interp_roots
-.. autofunction:: interp_unexplicit_roots
+.. autofunction:: interp_implicit_roots
 .. autofunction:: find_extrema
 .. autofunction:: find_global_peak
 .. autofunction:: find_global_max

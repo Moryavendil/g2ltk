@@ -463,14 +463,15 @@ def test_psd2d_real_signal_symmetry(shape, zpf):
 def test_window_factor2d(shape, window):
     wf_expected = 1 / np.mean(outer_window(window, shape)**2)
 
-    assert np.isclose(ft.window_factor2d(window, winstyle='outer', NxNy=shape), wf_expected)
-    assert np.isclose(ft.window_factor2d(window, NxNy=shape), wf_expected)  # outer is the default
-    assert np.isclose(ft.window_factor2d(window, NxNy=shape),
+    assert np.isclose(ft.window_factor2d(window, winstyle='outer', shape=shape), wf_expected)
+    assert np.isclose(ft.window_factor2d(window, shape=shape), wf_expected)  # outer is the default
+    assert np.isclose(ft.window_factor2d(window, shape=shape),
                       ft.window_factor1d(window, shape[0]) * ft.window_factor1d(window, shape[1]))
 
 
 def test_window_factor2d_unknown_winstyle():
-    assert ft.window_factor2d('hann', winstyle='banana', NxNy=(20, 31)) == 1
+    with pytest.raises(ValueError, match='banana'):
+        ft.window_factor2d('hann', winstyle='banana', shape=(20, 31))
 
 
 def test_ft2d_unknown_winstyle():
@@ -495,7 +496,7 @@ def test_psd2d_definition(shape, window, winstyle):
     x, y, sig = generate_sig2D(shape)
 
     ft_g2l = ft.ft2d(sig, x=x, y=y, remove_mean=False, window=window, winstyle=winstyle)
-    psd_g2l_alter = np.abs(ft_g2l)**2 * ft.window_factor2d(window, winstyle=winstyle, NxNy=shape) \
+    psd_g2l_alter = np.abs(ft_g2l)**2 * ft.window_factor2d(window, winstyle=winstyle, shape=shape) \
                     / (len(x)*ft.step(x) * len(y)*ft.step(y))
 
     psd_g2l = ft.psd2d(sig, x=x, y=y, remove_mean=False, window=window, winstyle=winstyle)

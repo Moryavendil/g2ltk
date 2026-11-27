@@ -28,7 +28,7 @@ vr.set_default_root_path(os.path.dirname(examples_dir))
 
 # A *dataset* is the name of a directory containing videos (*acquisitions*) of interest
 dataset = 'test_data'
-vr.describe_dataset(dataset=dataset, makeitshort=True)
+vr.describe_dataset(dataset=dataset, short=True)
 
 # An *acquisition* is the name of a video file (without extension)
 acquisition = 'test_gcv'  # 'test_gcv', 'test_mp4' or 'test_mkv'

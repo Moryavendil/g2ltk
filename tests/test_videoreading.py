@@ -752,7 +752,7 @@ def test_datasheets_with_root_path(tmp_path, other_root_path):
 
     root_path = str(tmp_path)
     assert vr.generate_dataworkbook_path('dataset', root_path=root_path) == str(dataset_path / 'dataworkbook.xlsx')
-    assert list(vr.obtain_acquisition_titles('dataset', root_path=root_path)) == ['acq1', 'acq2']
+    assert list(vr.get_acquisition_titles('dataset', root_path=root_path)) == ['acq1', 'acq2']
 
     worksheet = vr.load_or_create_worksheet('dataset', 'results', columns=['height'], root_path=root_path)
     assert list(worksheet['acquisition']) == ['acq1', 'acq2']
@@ -901,12 +901,25 @@ def test_t16_frames(tmp_path):
     acquisition_path = write_tiff_video(tmp_path / 'acq16', frames16)
     assert vr.is_this_a_t16(acquisition_path)
     assert not vr.is_this_a_t8(acquisition_path)
-    np.testing.assert_array_equal(vr.get_frames_t16_conservequality(acquisition_path, np.arange(3)), frames16)
-    # get_frames degrades t16 videos to 8 bits
+    np.testing.assert_array_equal(vr.get_frames_t16(acquisition_path, np.arange(3)), frames16)
+    # get_frames keeps the 16 bits of t16 videos
     frames = vr.get_frames(acquisition_path)
-    assert frames.dtype == np.uint8
-    np.testing.assert_array_equal(frames, frames16 // 2**8)
-    np.testing.assert_array_equal(vr.get_frames(acquisition_path, framenumbers=[0, 2]), frames16[[0, 2]] // 2**8)
+    assert frames.dtype == np.uint16
+    np.testing.assert_array_equal(frames, frames16)
+    np.testing.assert_array_equal(vr.get_frames(acquisition_path, framenumbers=[0, 2]), frames16[[0, 2]])
+
+
+def test_t16_saved_as_8_bit_video_and_gcv(tmp_path):
+    frames16 = (np.arange(3 * 12 * 10).reshape(3, 12, 10) * 180).astype(np.uint16)
+    acquisition_path = write_tiff_video(tmp_path / 'acq16', frames16)
+    vr.convert_tiff_to_gcv(acquisition_path, acquisition_frequency=50., exposure_time=100)
+    np.testing.assert_array_equal(vr.get_frames(str(tmp_path / 'acq16_gcv')), frames16 // 2**8)
+    vr.set_acquisition_frequency(acquisition_path, 50.)
+    try:
+        vr.save_acquisition_to_video(acquisition_path, do_timestamp=True)
+    finally:
+        vr.set_acquisition_frequency(acquisition_path, None)
+    assert vr.is_this_a_mkv(str(tmp_path / 'acq16'))
 
 
 def test_t8_frames(tmp_path):

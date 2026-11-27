@@ -8,7 +8,7 @@ from . import split_acquisition_path
 # The names g2ltk.videoreading imports from this module: add new public functions here and to that import
 __all__ = ['find_available_tiffs', 'find_available_t16', 'find_available_t8', 'is_this_a_tiff',
            'is_this_a_t16', 'is_this_a_t8', 'get_number_of_available_frames_t16',
-           'get_number_of_available_frames_t8', 'get_frames_t16', 'get_frames_t16_conservequality',
+           'get_number_of_available_frames_t8', 'get_frames_t16',
            'get_frames_t8', 'set_acquisition_frequency', 'get_acquisition_frequency_t16',
            'get_acquisition_frequency_t8']
 
@@ -158,16 +158,7 @@ def _read_tiff_frames(acquisition_path: str, framenumbers: np.ndarray, dtype) ->
     return frames
 
 def get_frames_t16(acquisition_path:str, framenumbers:np.ndarray) -> np.ndarray:
-    """Reads frames of a t16 video, degraded to 8 bits."""
-    frames = _read_tiff_frames(acquisition_path, framenumbers, np.uint16)
-
-    frames = (frames // 2**8).astype(np.uint8, copy=False)
-    customlog.log_info('Quality was degraded from 16-bits to 8-bits depth')
-
-    return frames
-
-def get_frames_t16_conservequality(acquisition_path:str, framenumbers:np.ndarray) -> np.ndarray:
-    """Reads frames of a t16 video, in 16 bits."""
+    """Reads frames of a t16 video, in 16 bits (uint16)."""
     return _read_tiff_frames(acquisition_path, framenumbers, np.uint16)
 
 def get_frames_t8(acquisition_path:str, framenumbers:np.ndarray) -> np.ndarray:

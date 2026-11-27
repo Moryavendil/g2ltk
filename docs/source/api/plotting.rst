@@ -12,14 +12,14 @@ Saving figures
 .. autofunction:: activate_saveplot
 .. autofunction:: deactivate_saveplot
 .. autofunction:: is_saveplot_activated
-.. autofunction:: save_graphe
+.. autofunction:: save_figure
 .. autofunction:: saveif
 
 Styles and figure sizes
 -----------------------
 
 These functions are in ``g2ltk.plotting.styling``; ``configure_mpl``, ``figsize``, ``set_figw``,
-``latex_preamble``, ``register_style`` and ``set_screen_DPI`` are also available directly in ``g2ltk.plotting``.
+``latex_preamble``, ``register_style`` and ``set_screen_dpi`` are also available directly in ``g2ltk.plotting``.
 
 .. currentmodule:: g2ltk.plotting.styling
 
@@ -27,8 +27,8 @@ These functions are in ``g2ltk.plotting.styling``; ``configure_mpl``, ``figsize`
 .. autofunction:: figsize
 .. autofunction:: set_figw
 .. autofunction:: register_style
-.. autofunction:: set_screen_DPI
-.. autofunction:: get_screen_DPI
+.. autofunction:: set_screen_dpi
+.. autofunction:: get_screen_dpi
 .. autofunction:: fetch_styledict
 .. autofunction:: styled
 .. autofunction:: latex_preamble
