@@ -1,0 +1,112 @@
+# Changelog
+
+All notable changes to g2ltk are written here, starting with version 2.0.0. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
+
+## [2.0.0] - Unreleased
+
+2.0.0 breaks the API of 1.x: errors raise exceptions instead of returning placeholder values, names are standardized,
+and the deprecated pieces and the code specific to one lab are removed. Each change of name is listed below, so that
+updating code is a search and replace.
+
+### Changed (breaking)
+
+- **Errors raise exceptions** instead of being logged with a placeholder value returned (`None`, `-1.`, `1.`, `[]`),
+  which hid them since g2ltk shows no log by default. Among others:
+  - `FileNotFoundError`: no video at an acquisition path, no dataset or acquisition to auto-select, missing file of
+    a gcv video, no workbook in a dataset.
+  - `NotADirectoryError`: a dataset or default root path that is not a folder.
+  - `IndexError`: frame numbers that are negative or beyond the last frame.
+  - `TypeError`: frame numbers that are not integers, `nfft` or `zpf` of the wrong type, `get_frame` without
+    `framenumber`, a `data_generating_fn` returning `None`.
+  - `ValueError`: unknown units, video types, styles, peak categories or windowing styles; `step` of an array of less
+    than 2 points; `x` and `y` not matching the 2-D array; a peak depth that is not positive; an unknown frame rate;
+    wrong arguments of `fourier.ft` and `fourier.psd` (instead of `RuntimeError`); an unknown verbosity.
+  - `OSError`: a video file that cannot be opened, a frame that cannot be read (it was left as uninitialized memory).
+  - `NotImplementedError`: the video mode of `datasaving`, 2-D transforms of `ft` and `psd` along other axes than
+    those of a 2-D array (they were ignored).
+- **t16 videos are read in 16 bits**: `get_frames` and `get_frames_t16` return `uint16` frames, instead of frames
+  divided by 256. Convert them to save them as videos (`save_acquisition_to_video` and `convert_tiff_to_gcv` do it).
+- **The frame rate of tiff videos** (t16, t8), which tiff images do not store, is given with
+  `videoreading.set_acquisition_frequency`. It was hard-coded for some acquisitions, and 1 Hz otherwise.
+- `datasaving` fetches data, and replaces it when saving, only under exactly the same parameters.
+- `find_available_videos` and `describe_dataset` take the dataset as their first argument.
+- `resize_frames` keeps the dtype of the frames (16-bit frames stay 16-bit); `save_frames_to_video` raises
+  `ValueError` for values outside [0, 255] instead of wrapping them around.
+- `plotting.fetch_styledict` raises `ValueError` for an unknown style, instead of using the default one.
+- The screen resolution used by `plotting.configure_mpl` is the default of matplotlib, unless set with
+  `plotting.set_screen_dpi`.
+
+### Renamed
+
+| 1.x | 2.0 |
+|---|---|
+| `fourier.estimatesignalfrequency(..., zero_pad_factor=)` | `fourier.estimate_signal_frequency(..., zpf=)` (alias `zero_pad_factor`) |
+| `fourier.synchronous_enveloppe_detection` | `fourier.synchronous_envelope_detection` |
+| `fourier.contour_containspoint` | `fourier.contour_contains_point` |
+| `fourier.contour_containspoints` | `fourier.contour_contains_points` |
+| `fourier.contours_containsanyofthepoints` | `fourier.contours_contain_any_point` |
+| `fourier.window_factor2d(..., NxNy=)` | `fourier.window_factor2d(..., shape=)` |
+| `arrtools.interp_unexplicit_roots` | `arrtools.interp_implicit_roots` |
+| `g2ltk.log_criticalFailure` | `g2ltk.log_critical` |
+| `g2ltk.throw_G2L_warning` | `g2ltk.throw_warning` |
+| `videoreading.remove_bckgnd_from_frames(..., bckgnd=)` | `videoreading.remove_background_from_frames(..., background=)` |
+| `videoreading.remove_bckgnd_from_frame(..., bckgnd=)` | `videoreading.remove_background_from_frame(..., background=)` |
+| `videoreading.obtain_metainfo` | `videoreading.get_metainfo` |
+| `videoreading.obtain_acquisition_titles` | `videoreading.get_acquisition_titles` |
+| `videoreading.alert_me_if_there_is_no_video` | `videoreading.warn_if_no_video` |
+| `videoreading.describe_dataset(..., makeitshort=)` | `videoreading.describe_dataset(..., short=)` |
+| `plotting.save_graphe` | `plotting.save_figure` |
+| `plotting.cb_magic_args` | `plotting.colorbar_kw_default` |
+| `plotting.styling.get_screen_DPI` | `plotting.styling.get_screen_dpi` |
+
+### Removed
+
+- `g2ltk.peakfinder` (deprecated): use `g2ltk.arrtools`.
+- `g2ltk.display` (deprecated): use `g2ltk.force_print`. The unused `displaytype` argument of `force_print`.
+- `datasaving.auto_data_generating_fn` (deprecated): give a `data_generating_fn`.
+- The `dataset_path` argument of `find_available_videos` and `describe_dataset` (deprecated).
+- `videoreading.get_frames_t16_conservequality`: `get_frames_t16` reads in 16 bits.
+- `videoreading.get_acquisition_duration_t16`: `get_acquisition_duration` computes the duration of t16 videos like
+  that of the other videos.
+- The plotting styles `'thesis'` and `'thezprez'`, `LATEX_STYLE_THESIS`, `thesis_latex_preamble`,
+  `paper_specific_latex_preamble` (macros added to every LaTeX preamble) and `get_latex_preamble`: register a style
+  of your own with `plotting.register_style`.
+- The colors and colormaps of the rivulet experiments (`color_w`, `cmap_w`, `color_z`, `cmap_z`, `color_q`,
+  `color_smallQ`, `color_bigQ`, `cmap_zonly`, `cmap_wonly`...): see `plotting.cmap_from_white`.
+- `g2ltk.VIOLET` and `g2ltk.JAUNE`.
+- `fourier.FFTHelp.next_fast_aligned_len` and `is_fast_len`.
+
+### Added
+
+- `videoreading.set_acquisition_frequency`, to give the frame rate of a tiff video.
+- `plotting.register_style`, to add a style (font sizes, figure widths, LaTeX preamble).
+- `plotting.set_screen_dpi`, to display the figures at their real size.
+- `plotting.cmap_from_white`, the colormap from white to a color.
+- `videoreading.get_frame_geometry_mkv`.
+- `.tif` images are read as tiff videos, like `.tiff` ones.
+- The docstrings document every parameter, and the exceptions raised.
+
+### Fixed
+
+- `get_computer_timestamps` gave wrong values in `'ns'` and `'us'` (divided by 10⁶ and 10³ instead of multiplied).
+- `rpsd1d` doubled the one-sided spectrum along axis 0, whatever the axis of the transform (up to 50 % off for
+  several signals transformed along their last axis).
+- `welch1d` with `nfft='auto'` used another FFT length than `dual1d`, so that the PSD did not match its frequencies.
+- `datasaving`: fetching data returned data saved with more parameters (e.g. another zero padding), and saving data
+  erased the data saved with more parameters.
+- `fetch_or_generate_data_from_parameters` modified the parameters it was given.
+- Reading frames of a gcv video read the raw file from its start (the whole file, for the last frames), and read
+  non-consecutive frames as consecutive ones as soon as the largest step between them was 1 (`[3, 2, 3]` gave the
+  frames 3, 4 and 5). Two raw files in a gcv video were not detected, and the raw file was left open.
+- `peak_contour2d` raised `AttributeError` when `x` did not match `z` and `y` was not given.
+- `hilbert` failed on integer signals.
+- `convert_tiff_to_gcv` wrote the computer time in µs instead of ms, and failed on tiff images without the camera
+  model tag.
+- `remove_bckgnd_from_frames` divided by zero for frames equal to the background.
+- `find_available_datasets` was in the order of `os.listdir`, so that the auto-selected dataset could depend on the
+  machine.
+- `find_available_tiffs` listed empty folders; the tiff images probed were not closed.
+- `load_or_create_worksheet` failed when creating a worksheet without columns.
+- The style `'thezprez'` did not get its LaTeX preamble (misspelled `'thezpresz'`).
+- `plotting.correct_extent` returned `None` for an unknown origin: it is now `arrtools.correct_extent`.

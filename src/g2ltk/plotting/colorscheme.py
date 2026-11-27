@@ -29,7 +29,7 @@ def cmap_from_white(color: str, name: Optional[str] = None) -> col.LinearSegment
     color : str or tuple
         A matplotlib color ('#3d5da9', 'tab:blue', (0.2, 0.4, 0.7)...).
     name : str, optional
-        The name of the colormap. The default is 'white_to_' followed by the color.
+        The name of the colormap. The default is ``'white_to_'`` followed by the color.
 
     Returns
     -------
