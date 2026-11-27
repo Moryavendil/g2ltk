@@ -8,7 +8,7 @@ Any other nbstripout option works too (e.g. `cleanipynb.py --dry-run a.ipynb`).
 
 Setting up the git clean filter -- to do once in each new clone of the repository:
     pip install nbstripout
-    git config filter.cleanipynb.clean "python scripts/cleanipynb.py"
+    git config filter.cleanipynb.clean "python tools/cleanipynb.py"
     git config filter.cleanipynb.smudge cat
     git config filter.cleanipynb.required true
 (a required filter also needs a smudge command, used when git writes a notebook to disk:
