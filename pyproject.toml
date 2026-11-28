@@ -26,7 +26,6 @@ dependencies = [
     "shapely >= 2.0", # from_ragged_array, for 2D fft contours
     "numpy >= 1.23.3", # np.ndarray[...] in type aliases and annotations, evaluated when g2ltk.fourier is imported
     "findiff >= 0.12", # Diff with periodic boundaries, for finite differences
-    "nbformat", # the pytojupy command
 ]
 
 [project.optional-dependencies]
@@ -44,10 +43,6 @@ video = [
 
 [tool.hatch.version]
 path = "src/g2ltk/__init__.py"
-
-[project.scripts]
-pytojupy = "g2ltk.scripts.pytojupy:main"
-jupytopy = "g2ltk.scripts.jupytopy:main"
 
 [project.urls]
 Homepage = "https://github.com/Moryavendil/g2ltk"

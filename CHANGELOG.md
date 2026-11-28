@@ -113,6 +113,8 @@ updating code is a search and replace.
   looked for (`possible_acquisition_column_name`...). They assumed the layout of the workbooks of one lab (two lines of
   header in a sheet named metainfo), and `load_or_create_worksheet` rewrote the workbook it read. `pandas` and
   `openpyxl` are no longer installed by the extra `video`.
+- The commands `pytojupy` and `jupytopy`, which converted the scripts of the rivulet analyses to Jupyter notebooks and
+  back, and the dependency `nbformat` that `pytojupy` needed.
 
 ### Added
 
