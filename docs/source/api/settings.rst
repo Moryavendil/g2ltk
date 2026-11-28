@@ -80,7 +80,8 @@ value, give it to the function.
    * - ``fourier.DEFAULT_WINDOW``
      - The window of the Fourier transforms (``'boxcar'``).
    * - ``fourier.DEFAULT_PEAK_MAX_AREA``, ``fourier.DEFAULT_PEAK_MIN_CIRCULARITY``
-     - The largest area (100 px²) and the smallest circularity (0.3) of the contours of the peaks of 2-D spectra.
+     - The largest area (100 resolution cells) and the smallest circularity (0.3) of the contours of the peaks of 2-D
+       spectra.
    * - ``videoreading.VIDEOTYPES``, ``videoreading.VIDEO_EXTENSIONS``
      - The types of videos, and the extensions of their files.
    * - ``videoreading.TIME_UNITS``
