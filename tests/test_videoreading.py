@@ -577,8 +577,9 @@ def test_acquisition_by_dataset_uses_root_path(tmp_path, other_root_path):
 
 
 @pytest.mark.parametrize('extension', ['', '.mp4'])
-def test_acquisition_by_path_ignores_root_path(tmp_path, other_root_path, extension):
+def test_acquisition_by_path_ignores_root_path(tmp_path, other_root_path, monkeypatch, extension):
     dataset_path = make_dataset(tmp_path, {'acq.mp4': 'test_mp4.mp4'})
+    monkeypatch.chdir(tmp_path)  # on Windows, a relative path only exists to a folder on the same drive
     for path in [str(dataset_path / 'acq') + extension, os.path.relpath(str(dataset_path / 'acq')) + extension]:
         # the default root path (which has a dataset that could be auto-selected) does not apply
         assert vr.generate_acquisition_path(path) == path
@@ -599,11 +600,12 @@ def test_describe_acquisition_by_path(tmp_path, other_root_path, capsys):
 
 
 @pytest.mark.parametrize('relative', [False, True])
-def test_describe_acquisition_by_positional_path(tmp_path, other_root_path, capsys, relative):
+def test_describe_acquisition_by_positional_path(tmp_path, other_root_path, capsys, monkeypatch, relative):
     # like the functions reading videos, describe_acquisition takes the path as its first argument
     dataset_path = make_dataset(tmp_path, {'acq.mp4': 'test_mp4.mp4'})
     acquisition_path = str(dataset_path / 'acq')
     if relative:
+        monkeypatch.chdir(tmp_path)  # on Windows, a relative path only exists to a folder on the same drive
         acquisition_path = os.path.relpath(acquisition_path)
     with customlog.verbosity('info'):
         vr.describe_acquisition(acquisition_path)
