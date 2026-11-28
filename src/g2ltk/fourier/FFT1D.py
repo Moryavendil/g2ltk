@@ -497,7 +497,7 @@ def welch1d(sig: floatarray1D, x: Optional[np.ndarray] = None,
 @alias_argument('zpf', 'zero_pad_factor')
 def rwelch1d(sig: floatarray1D, x: Optional[np.ndarray] = None,
              welch_factor: float = 1.,
-             window: str = 'hann', remove_mean: bool = True,
+             window: str = DEFAULT_WINDOW, remove_mean: bool = True,
              nfft: dtype_nfft = None, zpf: Optional[int] = None,
              axis: int = -1):
     """
@@ -515,7 +515,8 @@ def rwelch1d(sig: floatarray1D, x: Optional[np.ndarray] = None,
         The ratio between nfft and the length of the segments that are averaged: the spectrum is welch_factor times
         less resolved in frequency, and less noisy. The default is 1 (a single segment).
     window : str, optional
-        The window to use. The default is 'hann'.
+        The window applied to each segment, as named by scipy.signal.get_window ('boxcar', 'hann'...). The default is
+        'boxcar' (no windowing).
     remove_mean : bool, optional
         Default is True
     nfft : int or 'auto', optional
@@ -555,7 +556,7 @@ def rwelch1d(sig: floatarray1D, x: Optional[np.ndarray] = None,
 
 @alias_argument('zpf', 'zero_pad_factor')
 def estimate_signal_frequency(sig: floatarray1D, x: Optional[floatarray1D] = None,
-                              window: str = 'boxcar', zpf: Optional[int] = 4,
+                              window: str = DEFAULT_WINDOW, zpf: Optional[int] = 4,
                               bounds=None) -> float:
     """
     Estimates the frequency of a signal
@@ -567,7 +568,8 @@ def estimate_signal_frequency(sig: floatarray1D, x: Optional[floatarray1D] = Non
     x : np.ndarray, optional
         The coordinates of the samples (e.g. the times), regularly spaced. The default (None) is the indices of sig.
     window : str, optional
-        By default we use a rectangular ('boxcar') window since it is the most precise for single-frequency finding. But it is very sensitive to noise.
+        The window applied to the signal, as named by scipy.signal.get_window. The default is 'boxcar' (no windowing),
+        the most precise for finding a single frequency, but the most sensitive to noise.
     zpf : int, optional
         The zero padding factor. By default we use zero-padding (a factor of 4) to have a 'more precise' frequency
         measurement. An alias is ``zero_pad_factor``.

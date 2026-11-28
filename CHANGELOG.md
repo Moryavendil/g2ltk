@@ -45,6 +45,8 @@ updating code is a search and replace.
   (`videoreading.__ROOT_PATH__`, still set by `set_default_root_path`), the folder of the saved data
   (`datasaving.save_directory`, `index_name`, `index_path`) and the screen resolution. The paths are absolute: e.g.
   `generate_acquisition_path('acq', dataset='ds')` gives `/path/of/the/current/folder/ds/acq` instead of `./ds/acq`.
+- `fourier.rwelch1d` uses the default window of every function of `fourier`, `'boxcar'` (`DEFAULT_WINDOW`), instead
+  of `'hann'`, like `welch1d` and `rpsd(..., welch_factor=...)`. Give `window='hann'` to get the former result.
 - `arrtools.span(None)` (and `fourier.span(None)`) raises `TypeError`, instead of returning 1 with a warning.
 - `fourier.peak_contour2d`, `peak_vicinity2d` and `power_near_peak2d` take `DEFAULT_PEAK_MAX_AREA` and
   `DEFAULT_PEAK_MIN_CIRCULARITY` as default values of `peak_max_area` and `peak_min_circularity`, instead of None.

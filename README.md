@@ -43,7 +43,7 @@ power = fourier.power_near_peak1d(11, psd, peak_depth_dB=30, x=f)
 np.sqrt(2 * power)                                   # 0.298 (the amplitude is 0.3)
 
 # Welch's method: a less noisy PSD, 4 times less resolved in frequency, for the frequencies of rdual1d(t)
-psd_welch = fourier.rwelch1d(sig, t, welch_factor=4)
+psd_welch = fourier.rwelch1d(sig, t, window='hann', welch_factor=4)
 ```
 
 In 2-D, the arrays are shaped `(len(y), len(x))`, like images: axis 0 is `y`, axis 1 is `x`.

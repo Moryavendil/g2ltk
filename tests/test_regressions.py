@@ -95,6 +95,29 @@ def test_ift_without_frequencies_inverts_ft_without_coordinates():
     np.testing.assert_allclose(ft.ift2d(ft.ft2d(z, remove_mean=False)).real, z, atol=1e-12)
 
 
+def test_every_window_defaults_to_boxcar():
+    # rwelch1d used hann by default, while welch1d and rpsd(welch_factor=...) used boxcar
+    import inspect
+    for name in dir(ft):
+        function = getattr(ft, name)
+        if not callable(function) or isinstance(function, type):
+            continue
+        try:
+            parameters = inspect.signature(function).parameters
+        except (TypeError, ValueError):
+            continue
+        for parameter in ('window', 'windows'):
+            if parameter in parameters and parameters[parameter].default is not inspect.Parameter.empty:
+                assert parameters[parameter].default == ft.DEFAULT_WINDOW == 'boxcar', name
+
+
+def test_the_welch_functions_agree_by_default():
+    t = np.arange(1000) * 0.01
+    sig = np.random.default_rng(5).normal(size=1000)
+    np.testing.assert_allclose(ft.rwelch1d(sig, t, welch_factor=4), ft.rpsd(sig, t, welch_factor=4))
+    np.testing.assert_allclose(ft.rwelch1d(sig, t, welch_factor=4), ft.rwelch1d(sig, t, welch_factor=4, window='boxcar'))
+
+
 def test_hilbert_of_an_integer_signal():
     # The mean of an integer signal could not be removed in place (UFuncTypeError)
     sig = np.array([0, 3, 5, 3, 0, -3, -5, -3, 1])
