@@ -184,15 +184,35 @@ def save_acquisition_to_video(acquisition_path:str, do_timestamp:bool = True, fp
     save_frames_to_video(split_acquisition_path(acquisition_path)[0], frames,
                          fps = fps, filetype=filetype, codec=codec, resize_factor=resize_factor)
 
-def save_all_gcv_videos(dataset:str, do_timestamp:bool = True, fps:float = 25., filetype:str = 'mkv', codec:Optional[str] = None, resize_factor:int = 1):
-    """Saves every gcv acquisition of a dataset as a video file."""
-    customlog.log_info(f'Saving all the gcv acquisition in the dataset: {dataset}')
+def save_all_gcv_videos(dataset: str, root_path: Optional[str] = None, do_timestamp: bool = True, fps: float = 25.,
+                        filetype: str = 'mkv', codec: Optional[str] = None, resize_factor: int = 1):
+    """
+    Saves every gcv acquisition of a dataset as a video file, next to it (see save_acquisition_to_video).
 
-    available_acquisitions =  find_available_videos(dataset=dataset, videotype='gcv')
-    customlog.log_info(f'The following acquisition will be saved: {available_acquisitions}')
+    Parameters
+    ----------
+    dataset : str
+        name of the dataset
+    root_path : str, optional
+        folder containing the dataset. The default is g2ltk.settings.root_path.
+    do_timestamp : bool, optional
+        write the time of each frame on it. Default is True.
+    fps : float, optional
+        the frame rate of the videos. Default is 25.
+    filetype : str, optional
+        the type of the video files (see save_frames_to_video). Default is 'mkv'.
+    codec : str, optional
+        the codec (see save_frames_to_video). The default depends on filetype.
+    resize_factor : int, optional
+        the factor by which the frames are resized (see resize_frames). Default is 1.
+    """
+    customlog.log_info(f'Saving all the gcv acquisitions of the dataset {dataset}')
+
+    available_acquisitions = find_available_videos(dataset=dataset, root_path=root_path, videotype='gcv')
+    customlog.log_info(f'The following acquisitions will be saved: {available_acquisitions}')
 
     for acquisition in available_acquisitions:
-        acquisition_path = generate_acquisition_path(acquisition, dataset=dataset)
+        acquisition_path = generate_acquisition_path(acquisition, dataset=dataset, root_path=root_path)
 
         if is_this_a_gcv(acquisition_path):
             save_acquisition_to_video(acquisition_path, do_timestamp=do_timestamp, fps=fps, filetype=filetype, codec=codec, resize_factor=resize_factor)

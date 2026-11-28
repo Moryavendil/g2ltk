@@ -80,6 +80,8 @@ updating code is a search and replace.
   missing frames it warns about) by the camera from the first frame recorded (0), like `missing_frames` and
   `camera_framenumbers_gcv`, instead of with the camera numbers of the stamps file, which start at 1 or at any other
   number. For a video whose camera numbers start at 1, subtract 1 from the frame numbers given.
+- `videoreading.save_all_gcv_videos` takes the root path of the dataset (`root_path`) as its second argument, like
+  `find_available_videos` and `describe_dataset`: it could only save the videos of the default root path.
 
 ### Renamed
 

@@ -1452,6 +1452,14 @@ def test_save_all_gcv_videos(tmp_path):
         assert vr.get_acquisition_frequency(mkv_path, unit='Hz') == pytest.approx(10.)
 
 
+def test_save_all_gcv_videos_of_a_dataset_of_another_root_path(tmp_path, other_root_path):
+    # the default root path has a dataset of its own: the root path given is the one used
+    make_dataset(tmp_path, {'a.gcv': 'test_gcv.gcv'})
+    vr.save_all_gcv_videos('dataset', str(tmp_path), do_timestamp=False)
+    assert sorted(os.listdir(tmp_path / 'dataset')) == ['a.gcv', 'a.mkv']
+    assert sorted(os.listdir(os.path.join(other_root_path, 'other_dataset'))) == ['other.mp4']
+
+
 def test_save_acquisition_of_another_type_raises():
     with pytest.raises(ValueError, match='Only gcv and t16'):
         vr.save_acquisition_to_video(path_of('test_mp4'))
