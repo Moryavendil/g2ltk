@@ -86,6 +86,8 @@ updating code is a search and replace.
 - `plotting.save_figure` and `plotting.saveif` take the folder of the files (`directory`, `'figures'` by default).
 - `arrtools.attenuate_power`, moved from `fourier` (where it is still available), so that `g2ltk.plotting` does not
   import `g2ltk.fourier`.
+- `arrtools.der` imports `findiff` when it needs it: importing `g2ltk.arrtools`, and so every subpackage, is 0.2 s
+  faster.
 - `g2ltk.plotting` is imported without importing IPython, which only its Voilà helpers need (they import it when they
   are used; it is still installed by the extra `plot`).
 - `videoreading.get_frame_geometry_mkv`.

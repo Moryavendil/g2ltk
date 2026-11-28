@@ -2,7 +2,6 @@ from typing import Optional, Any, Tuple, Union
 import math
 
 import numpy as np
-from findiff import Diff
 
 from g2ltk import customlog
 
@@ -174,6 +173,8 @@ def der(y: np.ndarray, x: Optional[Union[np.ndarray, float]] = None, order: int 
         x = x[1] - x[0]
     if acc is None:
         acc = 2
+    # Imported here, where it is used: importing findiff takes 0.2 s, for every module that imports arrtools
+    from findiff import Diff
     diffoperator = Diff(axis=axis, grid=x, acc=acc, periodic=periodic)
     if order > 1:
         diffoperator = diffoperator**order

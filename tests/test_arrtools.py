@@ -167,3 +167,13 @@ def test_attenuate_power():
 def test_attenuate_power_is_also_in_fourier():
     from g2ltk import fourier
     assert fourier.attenuate_power is arrtools.attenuate_power
+
+
+def test_findiff_is_imported_only_by_der():
+    # importing findiff took 0.2 s, for every module importing arrtools (fourier, plotting...)
+    import subprocess
+    import sys
+    code = ("import sys, numpy as np; from g2ltk import arrtools; assert 'findiff' not in sys.modules; "
+            "arrtools.der(np.arange(5.)); assert 'findiff' not in sys.modules; "  # np.gradient
+            "arrtools.der(np.arange(20.), acc=4); assert 'findiff' in sys.modules")
+    subprocess.run([sys.executable, '-c', code], check=True)
