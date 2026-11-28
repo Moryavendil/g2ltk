@@ -1,38 +1,92 @@
-from typing import Optional, Any, Dict, List
-import numpy as np
+"""
+A cache of computed data on disk: the result of a computation is saved with what produced it, and read back the next
+time the same computation is asked for.
+
+Each entry of a cache is two files in its folder:
+
+- ``<datatype>-<key>.npz``: the data, as named arrays in numpy's npz format, read without pickle;
+- ``<datatype>-<key>.json``: what identifies the data (datatype, parameters, function, version), and when it was saved.
+
+The key is a hash of the datatype, the parameters, the function that computed the data and its version: data is found
+only under exactly the same ones. There is no shared index: several processes can use a cache at once, a save that is
+interrupted leaves no broken entry, and reading never writes.
+
+The data can be an array, a number, a string, None, or a dict, list or tuple of them (nested as deep as needed): it is
+loaded back as it was saved. Anything else (objects, arrays of objects...) raises TypeError when saving.
+"""
+from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence, Set, Tuple, Union
+import contextlib
+import datetime
+import functools
+import hashlib
+import inspect
+import json
+import math
 import os
+import re
+import sys
+import time
+import uuid
+from dataclasses import dataclass
+
+import numpy as np
 
 from g2ltk import __version__
-from g2ltk import customlog, throw_warning
+from g2ltk import customlog
 from g2ltk import settings
 from g2ltk._acquisition_paths import split_acquisition_path
 
 # The public names of g2ltk.datasaving
-__all__ = ['cache_parameters', 'ensure_save_directory_exists', 'find_filename_without_duplicates',
-           'generate_appropriate_filename', 'set_index', 'clean_index', 'get_index', 'get_items',
-           'framenumbers_available', 'fetch_saved_data', 'erase_items', 'erase_datatype', 'erase_all', 'nuke_all',
-           'add_item_to_index', 'save_data', 'fetch_or_generate', 'fetch_or_generate_data_from_parameters']
+__all__ = ['Cache', 'Entry', 'default_cache', 'cache_parameters', 'fetch_or_generate',
+           'fetch_or_generate_data_from_parameters', 'save_data', 'fetch_saved_data', 'erase_items', 'erase_datatype',
+           'erase_all', 'nuke_all', 'migrate_from_1x']
 
-_INDEX_NAME = 'index'
+# The version of the format of the entries, written in their .json file
+_FORMAT = 'g2ltk.datasaving/2'
+
+# The fields of the .json file of an entry
+_RECORD_FIELDS = ('format', 'key', 'datatype', 'parameters', 'function', 'version', 'saved', 'g2ltk_version',
+                  'data_file')
+
+# The name, in the .npz file, of the description of the structure of the data. The names of the arrays of the data
+# never contain a lone '%' (see _array_name), so it cannot be one of them
+_STRUCTURE_KEY = '%g2ltk_structure'
+
+# The types of Python stored as a number or a string, and given back as such
+_PYTHON_SCALARS = {'bool': bool, 'int': int, 'float': float, 'complex': complex, 'str': str}
+
+# The folders already warned about holding a cache of g2ltk 1.x (once per folder)
+_warned_old_caches: Set[str] = set()
 
 
-def _save_directory() -> str:
-    """The folder of the saved data: g2ltk.settings.cache_directory"""
-    return settings.cache_directory
+class _Any:
+    """The default of the filters of Cache.find and Cache.erase: any value matches."""
+    def __repr__(self) -> str:
+        return '<any>'
 
 
-def _index_path() -> str:
-    """The path of the index of the saved data"""
-    return os.path.join(settings.cache_directory, _INDEX_NAME + '.npz')
+_ANY = _Any()
 
+
+### PARAMETERS AND KEYS
 
 def cache_parameters(parameters: Dict[str, Any]) -> Dict[str, Any]:
     """
-    Parameters under which data is saved and looked up in the index.
+    Parameters under which data is saved and looked up.
 
     The acquisition is always stored without its video extension, so that data computed with
-    acquisition='acq' and acquisition='acq.mp4' share the same file name and index entry.
+    acquisition='acq' and acquisition='acq.mp4' is the same entry.
     The parameters given are not modified.
+
+    Parameters
+    ----------
+    parameters : dict
+        The parameters of the data.
+
+    Returns
+    -------
+    dict
+        The parameters, with the acquisition without its video extension.
     """
     acquisition = parameters.get('acquisition', None)
     if not isinstance(acquisition, str):
@@ -40,547 +94,730 @@ def cache_parameters(parameters: Dict[str, Any]) -> Dict[str, Any]:
     return {**parameters, 'acquisition': split_acquisition_path(acquisition)[0]}
 
 
-def ensure_save_directory_exists():
+def _canonical(value: Any, where: str) -> Any:
     """
-    Create the save directory if it does not already exist.
+    The value of a parameter in JSON, the same for values that are equal in Python: 4 and 4.0, np.int64(4) and 4, a
+    tuple, a list and an array of the same numbers. Booleans stay apart from numbers (True is not 1).
 
-    Notes
-    -----
-    The folder is g2ltk.settings.cache_directory.
-    Does nothing if the directory already exists.
+    Raises
+    ------
+    TypeError
+        If the value cannot identify data (an object, an array of objects...).
     """
-    os.makedirs(_save_directory(), exist_ok=True)
+    if value is None or isinstance(value, str):
+        return value
+    if isinstance(value, (bool, np.bool_)):
+        return bool(value)
+    if isinstance(value, (int, np.integer)):
+        return int(value)
+    if isinstance(value, (float, np.floating)):
+        value = float(value)
+        return int(value) if math.isfinite(value) and value.is_integer() else value
+    if isinstance(value, (complex, np.complexfloating)):
+        return {'complex': [_canonical(value.real, where), _canonical(value.imag, where)]}
+    if isinstance(value, os.PathLike):
+        return _canonical(os.fspath(value), where)
+    if isinstance(value, np.ndarray) and not value.dtype.hasobject:
+        return _canonical(value.tolist(), where)
+    if isinstance(value, (list, tuple)):
+        return [_canonical(item, f'{where}[{i}]') for i, item in enumerate(value)]
+    if isinstance(value, Mapping):
+        canonical = {}
+        for key, item in value.items():
+            if not isinstance(key, str):
+                raise TypeError(f'The parameter {where} is a dict with the key {key!r}: the keys of the dicts of '
+                                f'parameters must be strings.')
+            canonical[key] = _canonical(item, f'{where}[{key!r}]')
+        return canonical
+    raise TypeError(f'The parameter {where} is a {type(value).__name__}, which cannot identify saved data: give it as '
+                    f'a number, a string, None, or a list, dict or array of them.')
 
 
-def find_filename_without_duplicates(folder: str, name: str, extension: str = 'txt') -> str:
+def _dumps(value: Any) -> str:
+    """The canonical JSON text of a value (sorted keys, no spaces): equal values give the same text."""
+    return json.dumps(value, sort_keys=True, separators=(',', ':'), ensure_ascii=False, allow_nan=True)
+
+
+def _function_name(function: Union[str, Callable, None]) -> Optional[str]:
+    """The name of a function in the key: its qualified name (not its module: a script run directly is __main__)."""
+    if function is None or isinstance(function, str):
+        return function
+    name = getattr(function, '__qualname__', None)
+    if not isinstance(name, str):
+        raise TypeError(f'{function!r} has no name (__qualname__): give the name of the function as a string.')
+    return name
+
+
+def _check_datatype(datatype: Any) -> str:
+    if not isinstance(datatype, str) or not datatype:
+        raise TypeError(f'The datatype must be a non-empty string, not {datatype!r}.')
+    return datatype
+
+
+@dataclass(frozen=True)
+class _Identity:
+    """What identifies saved data, in canonical form, and its key (the hash of all of it)."""
+    datatype: str
+    parameters: Dict[str, Any]
+    function: Optional[str]
+    version: Any
+
+    @property
+    def key(self) -> str:
+        text = _dumps({'datatype': self.datatype, 'parameters': self.parameters, 'function': self.function,
+                       'version': self.version})
+        return hashlib.sha256(text.encode('utf-8')).hexdigest()
+
+    @property
+    def stem(self) -> str:
+        """The name of the files of the entry, without extension: <datatype>-<the first 16 characters of the key>"""
+        datatype = re.sub(r'[^A-Za-z0-9._-]+', '_', self.datatype).strip('._')[:64] or 'data'
+        return f'{datatype}-{self.key[:16]}'
+
+    def describe(self) -> str:
+        text = f'datatype {self.datatype!r}, parameters {self.parameters}'
+        if self.function is not None:
+            text += f', function {self.function!r}'
+        if self.version is not None:
+            text += f', version {self.version!r}'
+        return text
+
+
+def _identity(datatype: str, parameters: Optional[Mapping[str, Any]], kwargs: Mapping[str, Any],
+              function: Union[str, Callable, None], version: Any) -> _Identity:
+    merged = cache_parameters({**(parameters if parameters is not None else {}), **kwargs})
+    return _Identity(datatype=_check_datatype(datatype),
+                     parameters={name: _canonical(value, repr(name)) for name, value in merged.items()},
+                     function=_function_name(function),
+                     version=_canonical(version, 'version'))
+
+
+### DATA <-> NAMED ARRAYS
+
+def _array_name(path: str, key: str) -> str:
+    """The name, in the .npz file, of an item of a dict or list: the path of its keys, joined by '/'.
+    '%' and '/' in the keys are escaped (as %25 and %2F), and an empty key is a lone '%', so that names are unique."""
+    part = key.replace('%', '%25').replace('/', '%2F') if key else '%'
+    return f'{path}/{part}' if path else part
+
+
+def _flatten(data: Any, path: str, arrays: Dict[str, np.ndarray]) -> Dict[str, Any]:
     """
-    Return a filename that does not collide with any existing file in `folder`.
+    Stores the arrays of the data in arrays, under names given by their place in the data, and returns the description
+    of the structure of the data (JSON).
 
-    If `name.extension` already exists, appends ` - 1`, ` - 2`, … until a
-    free name is found.
-
-    Parameters
-    ----------
-    folder : str
-        Directory in which to search for existing files.
-    name : str
-        Base filename (without extension).
-    extension : str, optional
-        File extension, with or without a leading dot (default ``'txt'``).
-
-    Returns
-    -------
-    str
-        A filename (base + extension, **no directory prefix**) guaranteed not
-        to exist in `folder` at the time of the call.
-
-    Notes
-    -----
-    There is an inherent TOCTOU race between this check and the actual file
-    creation — not a concern for single-process use.
+    Raises
+    ------
+    TypeError
+        If the data cannot be stored without pickle.
     """
-    if extension[0] == '.':
-        extension = extension[1:]
-    ID = 0
-    file_name = name
-    while os.path.exists(os.path.join(folder, file_name + '.' + extension)):
-        ID += 1
-        file_name = name + ' - ' + f'{ID:04}'
-    return file_name + '.' + extension
+    where = repr(path) if path else 'the data'
+    name = path or 'data'
+    if data is None:
+        return {'type': 'none'}
+    if isinstance(data, np.ndarray):
+        if isinstance(data, np.ma.MaskedArray):
+            raise TypeError(f'{where} is a masked array: save its values and its mask, as a dict '
+                            f'{{"data": array.data, "mask": array.mask}}.')
+        if data.dtype.hasobject:
+            raise TypeError(f'{where} is an array of Python objects (dtype object), which cannot be saved without '
+                            f'pickle: give it as an array of numbers, or as a list or dict of arrays.')
+        arrays[name] = np.asarray(data)
+        return {'type': 'array', 'name': name}
+    if isinstance(data, np.generic):
+        arrays[name] = np.asarray(data)
+        return {'type': 'numpy_scalar', 'name': name}
+    if type(data) in _PYTHON_SCALARS.values():
+        array = np.asarray(data)
+        if array.dtype.hasobject:
+            raise TypeError(f'{where} ({data!r}) is too large to be stored as a number.')
+        arrays[name] = array
+        return {'type': type(data).__name__, 'name': name}
+    if isinstance(data, dict):
+        items = []
+        for key, value in data.items():
+            if not isinstance(key, str):
+                raise TypeError(f'{where} is a dict with the key {key!r}: the keys of the dicts of data must be '
+                                f'strings.')
+            items.append([key, _flatten(value, _array_name(path, key), arrays)])
+        return {'type': 'dict', 'items': items}
+    if isinstance(data, (list, tuple)):
+        return {'type': 'tuple' if isinstance(data, tuple) else 'list',
+                'items': [_flatten(item, _array_name(path, str(i)), arrays) for i, item in enumerate(data)]}
+    raise TypeError(f'{where} is a {type(data).__name__}, which cannot be saved without pickle: save arrays, numbers, '
+                    f'strings or None, or dicts, lists and tuples of them.')
 
 
-def generate_appropriate_filename(parameters: Dict[str, Any]) -> str:
+def _unflatten(structure: Dict[str, Any], arrays: Mapping[str, np.ndarray]) -> Any:
+    """The data described by structure (see _flatten), rebuilt from its arrays."""
+    kind = structure['type']
+    if kind == 'none':
+        return None
+    if kind == 'array':
+        return arrays[structure['name']]
+    if kind == 'numpy_scalar':
+        return arrays[structure['name']][()]
+    if kind in _PYTHON_SCALARS:
+        return _PYTHON_SCALARS[kind](arrays[structure['name']][()])
+    if kind == 'dict':
+        return {key: _unflatten(item, arrays) for key, item in structure['items']}
+    if kind in ('list', 'tuple'):
+        items = [_unflatten(item, arrays) for item in structure['items']]
+        return tuple(items) if kind == 'tuple' else items
+    raise ValueError(f'Unknown type of saved data {kind!r}: was it saved by a newer version of g2ltk?')
+
+
+def _load_data_file(path: str) -> Any:
+    """The data of a .npz file of a cache, read without pickle."""
+    with np.load(path, allow_pickle=False) as npz:
+        arrays = {name: npz[name] for name in npz.files}
+    structure = json.loads(str(arrays.pop(_STRUCTURE_KEY)[()]))
+    return _unflatten(structure, arrays)
+
+
+### FILES
+
+def _replace(source: str, destination: str) -> None:
+    """os.replace (atomic). On Windows, a file cannot be replaced while another process reads it: retry for 5 s."""
+    for attempt in range(50):
+        try:
+            os.replace(source, destination)
+            return
+        except PermissionError:
+            if sys.platform != 'win32' or attempt == 49:
+                raise
+            time.sleep(0.1)
+
+
+def _write_atomically(path: str, write: Callable[[Any], None]) -> None:
     """
-    Build a versioned, human-readable filename for a data file.
-
-    The name encodes the toolkit version, datatype, dataset, and acquisition
-    so that saved files are self-describing.  A duplicate-avoiding suffix is
-    appended when needed (see `find_filename_without_duplicates`).
-
-    Parameters
-    ----------
-    parameters : dict
-        Must contain at least ``'datatype'``.  Optionally ``'dataset'`` and
-        ``'acquisition'`` are appended to the stem when present and not
-        ``None``.
-
-    Returns
-    -------
-    str
-        Filename (including ``.npz`` extension, **no directory prefix**).
-
-    Notes
-    -----
-    .. warning::
-        ``parameters.get('dataset', None)`` and ``parameters.get('acquisition', None)``
-        are fetched *before* being cast to ``str``, so the ``None`` guard
-        works correctly. Previous versions cast first, making the guard
-        always ``True``.
+    Writes a file with write(file), to a temporary file of the same folder renamed at the end: the file is either the
+    previous one or the new one, never a partly written one.
     """
-    parameters = cache_parameters(parameters)
-    toolsversion_str = 'g2ltk_v' + __version__
-    datatype = parameters.get('datatype', 'unknown-dtype')
-
-    # SANITY: fetch raw values first so the None check is meaningful
-    dataset_raw = parameters.get('dataset', None)
-    acquisition_raw = parameters.get('acquisition', None)
-
-    dataset_part = ('-' + str(dataset_raw)) if dataset_raw is not None else ''
-    acquisition_part = ('-' + str(acquisition_raw)) if acquisition_raw is not None else ''
-
-    name = toolsversion_str + '-' + datatype + dataset_part + acquisition_part
-    return find_filename_without_duplicates(_save_directory(), name, extension='npz')
-
-
-def set_index(index: Dict[str, Any]):
-    """
-    Overwrite the on-disk index with `index`.
-
-    Parameters
-    ----------
-    index : dict
-        Mapping of filename → parameters dict.  The whole dict is stored as
-        a single pickled object inside an ``.npz`` archive.
-
-    Notes
-    -----
-    Writes to the index in g2ltk.settings.cache_directory.  Any previous
-    content is silently replaced.
-    """
-    ensure_save_directory_exists()
-    np.savez(_index_path(), index=index)
-
-
-def clean_index(index: Dict[str, Any]):
-    """
-    Remove entries from `index` whose backing files no longer exist on disk.
-
-    Mutates `index` in place **and** persists the cleaned version via
-    `set_index`.
-
-    Parameters
-    ----------
-    index : dict
-        Mapping of filename → parameters dict, as returned by `get_index`.
-        Modified in place.
-
-    Notes
-    -----
-    Entries are removed from the dict; the corresponding files, if somehow
-    still present despite being flagged as missing, are also deleted.  In
-    practice that second branch should never trigger (the item was added
-    because the file was absent), but it is kept as a safety net.
-    """
-    bad_items = [
-        item for item in index.keys()
-        if not os.path.isfile(os.path.join(_save_directory(), item))
-    ]
-    customlog.log_debug(f'clean_index: {len(bad_items)} stale entry/entries found')
-
-    for item in bad_items:
-        if item not in index:
-            continue  # already removed by a previous iteration (shouldn't happen)
-        customlog.log_info(
-            f'Removing item {item} from index since it no longer exists '
-            f'(did you delete it manually?)'
-        )
-        index.pop(item)
-        customlog.log_debug(f'Removed item {item} from index')
-
-        # NOTE: this branch is effectively dead — the item was listed because
-        # the file was absent — but kept as a defensive measure.
-        file_path = os.path.join(_save_directory(), item)
-        if os.path.isfile(file_path):
-            os.remove(file_path)
-            customlog.log_debug(f'Deleted orphan file {file_path}')
-
-    set_index(index)
-
-
-def get_index() -> Dict[str, Any]:
-    """
-    Load the on-disk index, cleaning stale entries before returning it.
-
-    Creates an empty index file if none exists yet.
-
-    Returns
-    -------
-    dict
-        Mapping of filename → parameters dict for every currently valid
-        cached file.
-    """
-    ensure_save_directory_exists()
-    if not os.path.isfile(_index_path()):
-        customlog.log_debug('No index file found — creating an empty one')
-        np.savez(_index_path(), index={})
-    index = np.load(_index_path(), allow_pickle=True)['index'][()]
-    customlog.log_trace(f'get_index: loaded {len(index)} raw entry/entries before cleaning')
-    clean_index(index)
-    customlog.log_trace(f'get_index: {len(index)} entry/entries after cleaning')
-    return index
-
-
-def get_items(parameters: dict, total_match: bool = False) -> List[str]:
-    """
-    Return filenames whose stored parameters match `parameters`.
-
-    Parameters
-    ----------
-    parameters : dict
-        Query parameters.  The keys ``'framenumbers'`` and ``'verbose'`` are
-        always ignored during matching (they are considered transient).
-    total_match : bool, optional
-        If ``True``, the candidate's key set must equal `parameters`'s key
-        set exactly (after ignoring the transient keys).
-        If ``False`` (default), every key in `parameters` (except transient
-        ones) must be present and equal in the candidate.
-
-    Returns
-    -------
-    list of str
-        Filenames (no directory prefix) of matching cached files, in
-        index-iteration order.
-
-    Notes
-    -----
-    Value comparison uses ``np.prod(candidate == query)`` so that numpy
-    arrays are compared element-wise and scalars work uniformly.
-    """
-    IGNORED_KEYS = {'framenumbers', 'verbose'}
-
-    parameters = cache_parameters(parameters)
-    index = get_index()
-    items = []
-
-    dtype = parameters.get('datatype', 'data')
-    acq = parameters.get('acquisition', '???')
-    ds = parameters.get('dataset', '???')
-    customlog.log_trace(f'get_items: searching index ({len(index)} entries) for "{dtype}" of {acq} ({ds})')
-    customlog.log_subtrace(f'get_items: searching for {parameters}')
-
-    query_keys = [k for k in parameters.keys() if k not in IGNORED_KEYS]
-
-    for candidate_file_name, candidate_parameters in index.items():
-        candidate_parameters = cache_parameters(candidate_parameters)  # entries saved before cache_parameters existed
-        # --- key-set check ---
-        if total_match:
-            candidate_keys = [k for k in candidate_parameters.keys() if k not in IGNORED_KEYS]
-            query_keys_set = set(query_keys)
-            if set(candidate_keys) != query_keys_set:
-                continue
-        else:
-            if not all(k in candidate_parameters for k in query_keys):
-                continue
-
-        # --- value check ---
-        matches = []
-        for key in query_keys:
-            try:
-                result = np.prod(candidate_parameters[key] == parameters[key])
-            except ValueError:
-                customlog.log_debug(f'Failed to compare keys {key}')
-                customlog.log_trace(f'{key} [compared]: {parameters[key]}')
-                customlog.log_trace(f'{key} [candidate]: {candidate_parameters[key]}')
-                result = False
-            # Collapse any remaining array dims to a scalar bool
-            while np.asarray(result).shape != ():
-                result = np.prod(result)
-            matches.append(bool(result))
-            if not bool(result):
-                customlog.log_subtrace(
-                    f'get_items: key "{key}" mismatch in "{candidate_file_name}" '
-                    f'(stored={candidate_parameters[key]!r}, query={parameters[key]!r})'
-                )
-
-        if all(matches):
-            customlog.log_trace(f'get_items: match → "{candidate_file_name}"')
-            items.append(candidate_file_name)
-
-    customlog.log_trace(
-        f'get_items: found {len(items)} item(s) with '
-        f'{"total" if total_match else "partial"} match'
-    )
-    customlog.log_subtrace(f'get_items: matched files = {items}')
-    return items
-
-
-def framenumbers_available(parameters: dict) -> Optional[np.ndarray]:
-    """
-    Return the framenumbers already cached for the given parameters.
-
-    Parameters
-    ----------
-    parameters : dict
-        Must contain ``'acquisition'`` and ``'dataset'`` for logging.
-        Other keys are forwarded to `get_items`.
-
-    Returns
-    -------
-    numpy.ndarray or None
-        * ``None``  — a matching file exists but stores no ``'framenumbers'``
-          key (interpreted as *all* frames available).
-        * Empty array — no matching file found.
-        * Non-empty array — the framenumbers stored in the first matching
-          file.
-
-    Notes
-    -----
-    Only the first matching item is used.  If multiple matches exist the
-    extras are silently ignored.
-    """
-    acq = parameters.get('acquisition', '???')
-    ds = parameters.get('dataset', '???')
-    customlog.log_debug(f'framenumbers_available: checking cache for {acq} ({ds})')
-
-    items = get_items(parameters, total_match=True)
-    if not items:
-        customlog.log_debug('framenumbers_available: no matching item found')
-        return np.empty(0, int)
-
-    index = get_index()
-    for item in items:
-        file_path = os.path.join(_save_directory(), item)
-        if os.path.isfile(file_path):
-            framenumbers = index[item].get('framenumbers', None)
-            customlog.log_trace(
-                f'framenumbers_available: "{item}" → '
-                f'{"all frames" if framenumbers is None else f"{len(framenumbers)} frame(s)"}'
-            )
-            return framenumbers
-        else:
-            throw_warning(f'framenumbers_available: index entry "{item}" has no file ?!')
-
-    return np.empty(0, int)
-
-
-def fetch_saved_data(parameters: dict) -> Any:
-    """
-    Load and return the first cached data array saved with exactly `parameters`.
-
-    Parameters
-    ----------
-    parameters : dict
-        Query parameters forwarded to `get_items`.  ``'datatype'``,
-        ``'acquisition'``, and ``'dataset'`` are used for log messages.
-
-    Returns
-    -------
-    Any
-        The ``'data'`` payload from the ``.npz`` file, or ``None`` if no
-        match is found.
-
-    Notes
-    -----
-    Only the first matching file is loaded.
-    """
-    dtype = parameters.get('datatype', 'data')
-    acq = parameters.get('acquisition', '???')
-    ds = parameters.get('dataset', '???')
-    customlog.log_debug(f'fetch_saved_data: fetching "{dtype}" of {acq} ({ds})')
-
-    # Exact match: data saved with more parameters (e.g. another zero-padding) is other data
-    items = get_items(parameters, total_match=True)
-    for item in items:
-        file_path = os.path.join(_save_directory(), item)
-        if os.path.isfile(file_path):
-            customlog.log_trace(f'fetch_saved_data: loading "{item}"')
-            return np.load(file_path, allow_pickle=True)['data'][()]
-
-    customlog.log_subinfo('fetch_saved_data: no matching file found')
-    return None
-
-
-def erase_items(parameters: dict, total_match: bool = False) -> None:
-    """
-    Delete all cached files (and their index entries) matching `parameters`.
-
-    Parameters
-    ----------
-    parameters : dict
-        Query parameters forwarded to `get_items`.
-    total_match : bool, optional
-        Forwarded to `get_items` (default ``False``).
-
-    Returns
-    -------
-    None
-    """
-    if parameters is None:
-        raise TypeError('erase_items: the parameters of the data to erase must be a dict, not None')
-
-    customlog.log_trace('erase_items: starting')
-    index = get_index()
-    items = get_items(parameters=parameters, total_match=total_match)
-    customlog.log_debug(f'erase_items: {len(items)} item(s) to remove')
-
-    for item in items:
-        if item not in index:
-            continue
-        index.pop(item)
-        customlog.log_trace(f'erase_items: removed "{item}" from index')
-        file_path = os.path.join(_save_directory(), item)
-        if os.path.isfile(file_path):
-            os.remove(file_path)
-            customlog.log_trace(f'erase_items: deleted file "{file_path}"')
-        else:
-            throw_warning(f'erase_items: expected file "{file_path}" not found on disk')
-
-    set_index(index)
-
-
-def erase_datatype(datatype: Optional[str] = None):
-    """Erases the saved data of a datatype ('data' by default)."""
-    if datatype is None: datatype = 'data'
-    generic_parameters = {'datatype': datatype}
-    erase_items(generic_parameters, total_match=False)
-
-def erase_all() -> None:
-    """
-    Erase all the saved data: every file of the index, and their entries in the index.
-
-    The save directory and the (now empty) index are kept, as well as the files of the save directory that are not
-    in the index. To delete the whole save directory, see `nuke_all`.
-
-    Returns
-    -------
-    None
-    """
-    index = get_index()  # only the entries whose file exists (see clean_index)
-    customlog.log_info(f'erase_all: erasing the {len(index)} saved data file(s) of "{_save_directory()}"')
-    for item in index:
-        file_path = os.path.join(_save_directory(), item)
-        if os.path.isfile(file_path):
-            os.remove(file_path)
-            customlog.log_trace(f'erase_all: deleted file "{file_path}"')
-    set_index({})
-
-
-def _is_a_data_file(filename: str) -> bool:
-    """Whether a file name is one given by generate_appropriate_filename to the data saved by g2ltk."""
-    return filename.startswith('g2ltk_v') and filename.endswith('.npz')
-
-
-def nuke_all() -> None:
-    """
-    Irrevocably delete all the files of the saved data: the data files, the index, and the save directory if nothing
-    else is in it.
-
-    Only the files written by g2ltk are deleted: the data files of the index, the index, and the data files left
-    without an entry in the index (their names start with 'g2ltk_v'). If the save directory (g2ltk.settings.
-    cache_directory) also contains other files or folders, they are kept, and so is the directory, with a warning.
-
-    .. danger::
-        This cannot be undone.  All cached data and the index are permanently
-        removed.
-
-    Returns
-    -------
-    None
-    """
-    save_directory = _save_directory()
-    if not os.path.isdir(save_directory):
-        customlog.log_info(f'nuke_all: there is no save directory "{save_directory}": nothing to delete')
+    directory, filename = os.path.split(path)
+    temporary_path = os.path.join(directory, f'.tmp-{filename}-{uuid.uuid4().hex[:12]}')
+    try:
+        # os.open (unlike tempfile) gives the file the usual permissions (those of the umask)
+        flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, 'O_BINARY', 0)
+        with os.fdopen(os.open(temporary_path, flags, 0o666), 'wb') as file:
+            write(file)
+            file.flush()
+            os.fsync(file.fileno())
+        _replace(temporary_path, path)
+    except BaseException:
+        with contextlib.suppress(FileNotFoundError):
+            os.remove(temporary_path)
+        raise
+
+
+def _read_record(path: str) -> Optional[Dict[str, Any]]:
+    """The content of the .json file of an entry, or None if there is none, or it is not one of an entry."""
+    try:
+        with open(path, encoding='utf-8') as file:
+            record = json.load(file)
+    except FileNotFoundError:  # erased meanwhile
+        return None
+    except (ValueError, UnicodeDecodeError):  # not written by datasaving (its writings are atomic)
+        customlog.log_debug(f'datasaving: {path} is not the description of saved data: ignored')
+        return None
+    if (not isinstance(record, dict) or record.get('format') != _FORMAT
+            or any(field not in record for field in _RECORD_FIELDS)):
+        return None
+    return record
+
+
+def _warn_if_old_cache(directory: str) -> None:
+    if directory in _warned_old_caches or not os.path.isfile(os.path.join(directory, 'index.npz')):
         return
-    customlog.log_info(f'nuke_all: deleting the saved data in "{save_directory}"')
-    erase_all()
-    # the data files left without an entry in the index (e.g. by an index written by another process)
-    for file in os.listdir(save_directory):
-        full_path = os.path.join(save_directory, file)
-        if _is_a_data_file(file) and os.path.isfile(full_path):
-            os.remove(full_path)
-            customlog.log_trace(f'nuke_all: deleted "{full_path}"')
-    if os.path.isfile(_index_path()):
-        os.remove(_index_path())
-    other_files = sorted(os.listdir(save_directory))
-    if other_files:
-        customlog.log_info(f'nuke_all: the save directory "{save_directory}" is kept, since it contains files that '
-                           f'are not saved data of g2ltk: {other_files}')
-    else:
-        os.rmdir(save_directory)
-    customlog.log_info('nuke_all: done')
+    _warned_old_caches.add(directory)
+    customlog.log_warning(f'The folder {directory} holds data saved by g2ltk 1.x, which g2ltk 2 does not read: '
+                          f'convert it with datasaving.migrate_from_1x({directory!r}).')
 
 
-def add_item_to_index(item: str, parameters: dict,
-                      remove_similar_older_entries: bool = False) -> None:
+### ENTRIES AND CACHES
+
+@dataclass(frozen=True)
+class Entry:
     """
-    Register a file in the index under its generating parameters.
+    An entry of a cache: data saved, and what identifies it. Given by Cache.find and Cache.save.
+
+    Attributes
+    ----------
+    datatype : str
+        The type of the data.
+    parameters : dict
+        The parameters of the data, as stored (see Cache.save).
+    function : str or None
+        The name of the function that computed the data, if given.
+    version : any
+        The version of the computation, if given.
+    saved : str
+        When the data was saved (ISO 8601, UTC).
+    g2ltk_version : str
+        The version of g2ltk that saved the data.
+    path : str
+        The path of the .npz file of the data.
+    key : str
+        The hash identifying the data.
+    """
+    datatype: str
+    parameters: Dict[str, Any]
+    function: Optional[str]
+    version: Any
+    saved: str
+    g2ltk_version: str
+    path: str
+    key: str
+
+    def load(self) -> Any:
+        """
+        The data of the entry.
+
+        Returns
+        -------
+        any
+            The data, as it was saved.
+
+        Raises
+        ------
+        FileNotFoundError
+            If the entry was erased.
+        """
+        return _load_data_file(self.path)
+
+
+class Cache:
+    """
+    A cache of computed data in a folder.
 
     Parameters
     ----------
-    item : str
-        Filename (no directory prefix) of the file to register.
-    parameters : dict
-        Parameters that generated the file.
-    remove_similar_older_entries : bool, optional
-        If ``True``, erases the entries saved with exactly the same parameters
-        (`erase_items` with ``total_match=True``) before adding the new entry,
-        preventing accumulation of stale files (default ``False``).
+    directory : str or path-like, optional
+        The folder of the cache, created at the first save. It is made absolute when the cache is created, so that
+        changing the current folder afterwards does not change it. By default, g2ltk.settings.cache_directory
+        (.datacache in the current folder, by default).
+
+    Notes
+    -----
+    The methods take the parameters of the data either as a dict (``parameters``), or as keywords, or both::
+
+        cache.save(psd, 'psd', acquisition='acq', window='hann')
+        cache.save(psd, 'psd', {'acquisition': 'acq', 'window': 'hann'})
+
+    A parameter named like an argument of the method (``function``, ``version``...) is given in the dict.
+
+    Parameters that are equal in Python are the same parameter: 4 and 4.0, a list, a tuple and an array of the same
+    numbers. The acquisition is stored without its video extension (see cache_parameters).
+
+    Examples
+    --------
+    >>> cache = Cache('.datacache')
+    >>> cache.save({'psd': psd, 'f': f}, 'psd', acquisition='acq', zpf=4)
+    >>> cache.load('psd', acquisition='acq', zpf=4)
+    {'psd': array([...]), 'f': array([...])}
+    """
+
+    def __init__(self, directory: Union[str, 'os.PathLike[str]', None] = None):
+        self.directory: str = os.path.abspath(os.fspath(directory if directory is not None
+                                                        else settings.cache_directory))
+
+    def __repr__(self) -> str:
+        return f'Cache({self.directory!r})'
+
+    def _paths(self, identity: _Identity) -> Tuple[str, str]:
+        """The paths of the .npz and .json files of the entry of identity"""
+        base = os.path.join(self.directory, identity.stem)
+        return base + '.npz', base + '.json'
+
+    @staticmethod
+    def _entry(record: Dict[str, Any], record_path: str) -> Entry:
+        return Entry(datatype=record['datatype'], parameters=record['parameters'], function=record['function'],
+                     version=record['version'], saved=record['saved'], g2ltk_version=record['g2ltk_version'],
+                     path=os.path.join(os.path.dirname(record_path), record['data_file']), key=record['key'])
+
+    def save(self, data: Any, datatype: str, parameters: Optional[Mapping[str, Any]] = None, *,
+             function: Union[str, Callable, None] = None, version: Any = None, compress: bool = False,
+             **kwargs: Any) -> Entry:
+        """
+        Saves data, replacing the data saved under exactly the same datatype, parameters, function and version.
+
+        Parameters
+        ----------
+        data : any
+            The data: an array, a number, a string, None, or a dict (with string keys), list or tuple of them, nested
+            as deep as needed. It is loaded back as it was saved.
+        datatype : str
+            The type of the data (e.g. 'psd'), also the beginning of the names of its files.
+        parameters : dict, optional
+            The parameters of the data: numbers, strings, None, or lists, dicts or arrays of them.
+        function : str or callable, optional
+            The function that computed the data (or its name), part of what identifies the data.
+        version : int or str, optional
+            The version of the computation, part of what identifies the data: change it when the computation changes,
+            so that the data saved before is not used any more.
+        compress : bool, optional
+            Whether to compress the arrays (slower; worth it for data with many repeated values, like images).
+            Default is False.
+        **kwargs
+            More parameters of the data.
+
+        Returns
+        -------
+        Entry
+            The saved entry.
+
+        Raises
+        ------
+        TypeError
+            If the data or the parameters cannot be stored (see above). Nothing is written then.
+        """
+        identity = _identity(datatype, parameters, kwargs, function, version)
+        arrays: Dict[str, np.ndarray] = {}
+        structure = _flatten(data, '', arrays)
+        arrays[_STRUCTURE_KEY] = np.array(json.dumps(structure, ensure_ascii=False))
+
+        data_path, record_path = self._paths(identity)
+        record = {'format': _FORMAT, 'key': identity.key, 'datatype': identity.datatype,
+                  'parameters': identity.parameters, 'function': identity.function, 'version': identity.version,
+                  'saved': datetime.datetime.now(datetime.timezone.utc).isoformat(timespec='seconds'),
+                  'g2ltk_version': __version__, 'data_file': os.path.basename(data_path)}
+        record_text = json.dumps(record, indent=1, ensure_ascii=False, allow_nan=True)
+
+        os.makedirs(self.directory, exist_ok=True)
+        savez = np.savez_compressed if compress else np.savez
+        # The data first, then its description: an entry exists once its .json file does, and its .npz is then
+        # complete (each file is replaced atomically)
+        _write_atomically(data_path, lambda file: savez(file, **arrays))
+        _write_atomically(record_path, lambda file: file.write(record_text.encode('utf-8')))
+        customlog.log_debug(f'datasaving: saved {os.path.basename(data_path)} ({identity.describe()})')
+        return self._entry(record, record_path)
+
+    def _load(self, identity: _Identity) -> Tuple[bool, Any]:
+        """(True, the data) if data is saved under identity, else (False, None)"""
+        data_path, record_path = self._paths(identity)
+        record = _read_record(record_path)
+        if record is None or record['key'] != identity.key:
+            return False, None
+        try:
+            data = _load_data_file(data_path)
+        except FileNotFoundError:  # erased meanwhile
+            return False, None
+        customlog.log_debug(f'datasaving: loaded {identity.stem} ({identity.describe()})')
+        return True, data
+
+    def load(self, datatype: str, parameters: Optional[Mapping[str, Any]] = None, *,
+             function: Union[str, Callable, None] = None, version: Any = None, **kwargs: Any) -> Any:
+        """
+        The data saved under exactly this datatype, parameters, function and version.
+
+        Parameters
+        ----------
+        datatype : str
+            The type of the data.
+        parameters : dict, optional
+            The parameters of the data.
+        function : str or callable, optional
+            The function that computed the data (or its name), if it was saved with one.
+        version : int or str, optional
+            The version of the computation, if it was saved with one.
+        **kwargs
+            More parameters of the data.
+
+        Returns
+        -------
+        any
+            The data, as it was saved.
+
+        Raises
+        ------
+        KeyError
+            If there is no data saved under them.
+        TypeError
+            If the parameters cannot identify data.
+        """
+        identity = _identity(datatype, parameters, kwargs, function, version)
+        found, data = self._load(identity)
+        if not found:
+            _warn_if_old_cache(self.directory)
+            raise KeyError(f'No data saved in {self.directory} with {identity.describe()}')
+        return data
+
+    def contains(self, datatype: str, parameters: Optional[Mapping[str, Any]] = None, *,
+                 function: Union[str, Callable, None] = None, version: Any = None, **kwargs: Any) -> bool:
+        """
+        Whether data is saved under exactly this datatype, parameters, function and version.
+
+        Parameters
+        ----------
+        datatype : str
+            The type of the data.
+        parameters : dict, optional
+            The parameters of the data.
+        function : str or callable, optional
+            The function that computed the data (or its name).
+        version : int or str, optional
+            The version of the computation.
+        **kwargs
+            More parameters of the data.
+
+        Returns
+        -------
+        bool
+        """
+        identity = _identity(datatype, parameters, kwargs, function, version)
+        data_path, record_path = self._paths(identity)
+        record = _read_record(record_path)
+        return record is not None and record['key'] == identity.key and os.path.isfile(data_path)
+
+    def find(self, datatype: Optional[str] = None, parameters: Optional[Mapping[str, Any]] = None, *,
+             function: Any = _ANY, version: Any = _ANY, **kwargs: Any) -> List[Entry]:
+        """
+        The entries matching what is given: the parameters given must be among their parameters, with the same value
+        (they can have more).
+
+        Parameters
+        ----------
+        datatype : str, optional
+            The type of the data. By default, any.
+        parameters : dict, optional
+            Parameters the entries must have, with these values.
+        function : str or callable, optional
+            The function that computed the data (None for the data saved without one). By default, any.
+        version : int or str, optional
+            The version of the computation (None for the data saved without one). By default, any.
+        **kwargs
+            More parameters the entries must have.
+
+        Returns
+        -------
+        list of Entry
+            The entries, sorted by the names of their files.
+        """
+        wanted = cache_parameters({**(parameters if parameters is not None else {}), **kwargs})
+        wanted = {name: _dumps(_canonical(value, repr(name))) for name, value in wanted.items()}
+        function_name = _function_name(function) if function is not _ANY else _ANY
+        version_text = _dumps(_canonical(version, 'version')) if version is not _ANY else _ANY
+        try:
+            filenames = sorted(name for name in os.listdir(self.directory)
+                               if name.endswith('.json') and not name.startswith('.tmp-'))
+        except FileNotFoundError:
+            return []
+
+        entries = []
+        for filename in filenames:
+            record_path = os.path.join(self.directory, filename)
+            record = _read_record(record_path)
+            if record is None:
+                continue
+            if datatype is not None and record['datatype'] != datatype:
+                continue
+            if function_name is not _ANY and record['function'] != function_name:
+                continue
+            if version_text is not _ANY and _dumps(record['version']) != version_text:
+                continue
+            stored = record['parameters']
+            if any(name not in stored or _dumps(stored[name]) != text for name, text in wanted.items()):
+                continue
+            entries.append(self._entry(record, record_path))
+        return entries
+
+    def erase(self, datatype: Optional[str] = None, parameters: Optional[Mapping[str, Any]] = None, *,
+              function: Any = _ANY, version: Any = _ANY, **kwargs: Any) -> int:
+        """
+        Erases the entries matching what is given, as found by find (they can have more parameters).
+
+        Parameters
+        ----------
+        datatype : str, optional
+            The type of the data. By default, any.
+        parameters : dict, optional
+            Parameters the entries must have, with these values.
+        function : str or callable, optional
+            The function that computed the data. By default, any.
+        version : int or str, optional
+            The version of the computation. By default, any.
+        **kwargs
+            More parameters the entries must have.
+
+        Returns
+        -------
+        int
+            The number of entries erased.
+
+        Raises
+        ------
+        ValueError
+            If nothing is given (to erase every entry, use clear).
+        """
+        if datatype is None and not parameters and not kwargs and function is _ANY and version is _ANY:
+            raise ValueError('Cache.erase without anything to match would erase every entry: use Cache.clear for it.')
+        entries = self.find(datatype, parameters, function=function, version=version, **kwargs)
+        for entry in entries:
+            _erase_entry(entry)
+        customlog.log_debug(f'datasaving: erased {len(entries)} entries of {self.directory}')
+        return len(entries)
+
+    def clear(self) -> int:
+        """
+        Erases every entry of the cache. The other files of its folder are kept.
+
+        Returns
+        -------
+        int
+            The number of entries erased.
+        """
+        entries = self.find()
+        for entry in entries:
+            _erase_entry(entry)
+        customlog.log_info(f'datasaving: erased the {len(entries)} entries of {self.directory}')
+        return len(entries)
+
+    def memoize(self, datatype: Optional[str] = None, *, version: Any = None,
+                ignore: Sequence[str] = ()) -> Callable[[Callable], Callable]:
+        """
+        Decorator saving the results of a function in the cache: calling it again with the same arguments loads its
+        result instead of computing it.
+
+        The data is identified by the datatype, the arguments of the call (with the default values of those not
+        given: ``f(1)`` and ``f(1, b=2)`` are the same call if b is 2 by default), the name of the function and the
+        version.
+
+        Parameters
+        ----------
+        datatype : str, optional
+            The type of the data. By default, the name of the function.
+        version : int or str, optional
+            The version of the computation: change it when the function changes, so that the results saved before are
+            not used any more.
+        ignore : sequence of str, optional
+            Arguments that do not change the result (e.g. 'verbose'), left out of what identifies it.
+
+        Returns
+        -------
+        callable
+            The decorator. The decorated function computes without the cache as ``function.__wrapped__``.
+
+        Raises
+        ------
+        ValueError
+            If ignore names arguments that the function does not have.
+        TypeError
+            When the function is called, if an argument cannot identify data (an object...): add it to ignore if it
+            does not change the result, or give a value that identifies it instead.
+
+        Examples
+        --------
+        >>> @cache.memoize('psd', version=2)
+        ... def compute_psd(acquisition, window='hann', zpf=4):
+        ...     ...
+        ...     return {'psd': psd, 'f': f}
+        """
+        def decorator(function: Callable) -> Callable:
+            signature = inspect.signature(function)
+            function_datatype = datatype if datatype is not None else function.__name__
+            unknown = sorted(set(ignore) - set(signature.parameters))
+            if unknown:
+                raise ValueError(f'{function.__qualname__} has no arguments {unknown} to ignore.')
+
+            @functools.wraps(function)
+            def memoized(*args, **kwargs):
+                arguments = signature.bind(*args, **kwargs)
+                arguments.apply_defaults()
+                parameters = {name: value for name, value in arguments.arguments.items() if name not in ignore}
+                found, data = self._load(_identity(function_datatype, parameters, {}, function, version))
+                if found:
+                    return data
+                data = function(*args, **kwargs)
+                self.save(data, function_datatype, parameters, function=function, version=version)
+                return data
+
+            return memoized
+        return decorator
+
+
+def _erase_entry(entry: Entry) -> None:
+    # The description first: without it, the entry no longer exists, even if the data file cannot be removed
+    for path in (os.path.splitext(entry.path)[0] + '.json', entry.path):
+        with contextlib.suppress(FileNotFoundError):
+            os.remove(path)
+
+
+def default_cache() -> Cache:
+    """
+    The cache used by the module functions (fetch_or_generate, save_data...): in the folder
+    g2ltk.settings.cache_directory (when the function is called).
 
     Returns
     -------
-    None
+    Cache
     """
-    if parameters is None:
-        raise TypeError('add_item_to_index: the parameters of the item must be a dict, not None')
-
-    # SANITY: item should be a bare filename, not a full path
-    if os.sep in item:
-        throw_warning(f'add_item_to_index: "item" contains a path separator — expected a bare filename, got "{item}"')
-
-    if remove_similar_older_entries:
-        customlog.log_trace(f'add_item_to_index: erasing similar older entries before adding "{item}"')
-        # Exact match: only the data saved with the same parameters is replaced, not the data saved with more
-        erase_items(parameters=parameters, total_match=True)
-
-    index = get_index()
-    index[item] = cache_parameters(parameters)
-    set_index(index)
-    customlog.log_trace(f'add_item_to_index: registered "{item}"')
+    return Cache(settings.cache_directory)
 
 
-def save_data(data: Any, parameters: dict) -> None:
+### THE FUNCTIONS OF G2LTK 1.X, ON THE DEFAULT CACHE
+
+def _datatype_and_parameters(parameters: Mapping[str, Any]) -> Tuple[str, Dict[str, Any]]:
+    """The datatype ('data' by default) and the other parameters, of parameters including the datatype"""
+    parameters = dict(parameters)
+    return parameters.pop('datatype', 'data'), parameters
+
+
+def save_data(data: Any, parameters: dict) -> Entry:
     """
-    Persist `data` to disk and register it in the index.
-
-    Any previously cached file with exactly the same parameters is replaced
-    (via `add_item_to_index` with ``remove_similar_older_entries=True``).
+    Saves data in the default cache, replacing the data saved with exactly the same parameters.
 
     Parameters
     ----------
-    data : Any
-        Data to save.  Must be serialisable by ``numpy.savez``, and not ``None``.
+    data : any
+        The data to save (see Cache.save), not None.
     parameters : dict
-        Parameters that produced `data`.
+        The parameters of the data, including its datatype (``'datatype'``, 'data' by default).
 
     Returns
     -------
-    None
+    Entry
+        The saved entry.
+
+    Raises
+    ------
+    TypeError
+        If parameters is None, or if the data or the parameters cannot be stored.
+    ValueError
+        If data is None.
     """
     if parameters is None:
         raise TypeError('save_data: the parameters of the data must be a dict, not None')
     if data is None:
         raise ValueError('save_data: there is no data to save (None)')
+    datatype, parameters = _datatype_and_parameters(parameters)
+    return default_cache().save(data, datatype, parameters)
 
-    customlog.log_trace('save_data: saving item')
-    filename = generate_appropriate_filename(parameters)
-    file_path = os.path.join(_save_directory(), filename)
-    # The file is written before being added to the index (which also removes the older data saved
-    # under these parameters), so that a failed writing neither leaves the index referring to a broken
-    # file nor loses the older data
-    ensure_save_directory_exists()
+
+def fetch_saved_data(parameters: dict) -> Any:
+    """
+    The data saved in the default cache with exactly these parameters.
+
+    Parameters
+    ----------
+    parameters : dict
+        The parameters of the data, including its datatype (``'datatype'``, 'data' by default).
+
+    Returns
+    -------
+    any
+        The data, or None if there is no data saved with these parameters.
+    """
+    datatype, parameters = _datatype_and_parameters(parameters)
     try:
-        np.savez(file_path, data=data)
-    except Exception:
-        # np.savez may have created the file before failing: it is not in the index, so remove it
-        if os.path.isfile(file_path):
-            os.remove(file_path)
-        raise
-    add_item_to_index(filename, parameters, remove_similar_older_entries=True)
-    customlog.log_trace(f'save_data: saved "{filename}"')
+        return default_cache().load(datatype, parameters)
+    except KeyError:
+        customlog.log_subinfo(f'fetch_saved_data: no data saved with the datatype {datatype!r} and the parameters '
+                              f'{parameters}')
+        return None
 
 
 def fetch_or_generate(datatype: Optional[str] = None, dataset: Optional[str] = None, acquisition: Optional[str] = None,
-                      parameters: dict = None, data_generating_fn=None) -> Any:
+                      parameters: dict = None, data_generating_fn=None, version: Any = None) -> Any:
     """
     Convenience wrapper around `fetch_or_generate_data_from_parameters`.
 
@@ -602,53 +839,45 @@ def fetch_or_generate(datatype: Optional[str] = None, dataset: Optional[str] = N
         dict are overridden by the explicit arguments.
     data_generating_fn : callable, optional
         Custom generation function; forwarded verbatim.
+    version : int or str, optional
+        The version of the computation; forwarded verbatim.
 
     Returns
     -------
     Any
         Cached or freshly generated data.
     """
-    # SANITY: parameters=None would crash on **parameters
-    extra = {** parameters} if parameters is not None else {}
+    extra = {**parameters} if parameters is not None else {}
     if acquisition is not None:
         extra['acquisition'] = acquisition
     if dataset is not None:
         extra['dataset'] = dataset
-    return fetch_or_generate_data_from_parameters(datatype, extra,
-                                                  data_generating_fn=data_generating_fn)
+    return fetch_or_generate_data_from_parameters(datatype, extra, data_generating_fn=data_generating_fn,
+                                                  version=version)
 
 
-def fetch_or_generate_data_from_parameters(datatype: str, parameters: dict,
-                                            data_generating_fn=None) -> Any:
+def fetch_or_generate_data_from_parameters(datatype: str, parameters: dict, data_generating_fn=None,
+                                           version: Any = None) -> Any:
     """
-    Return data for `datatype`, using the cache when possible.
+    Return data for `datatype`, using the default cache when possible.
 
-    The function operates in one of two modes depending on whether
-    ``'framenumbers'`` is present as a key in `parameters`:
-
-    **Generic mode** (``'framenumbers'`` key absent)
-        A simple fetch-or-generate cycle: if a matching entry exists in the
-        cache it is returned immediately; otherwise `data_generating_fn` is
-        called once, the result is saved, and returned.  No chunking is
-        performed.
-
-    **Video mode** (``'framenumbers'`` key present)
-        *Not available for now*: raises NotImplementedError. It is meant to
-        cache data computed frame by frame, and to compute only the frames
-        that are not cached yet.
+    If data is saved with exactly this datatype, these parameters and this version, it is returned. Otherwise,
+    `data_generating_fn` is called, its result is saved, and returned.
 
     Parameters
     ----------
     datatype : str
-        Type of data (e.g. ``'psd'``), part of the parameters under which it
-        is saved.
+        Type of data (e.g. ``'psd'``).
     parameters : dict
         Generation / retrieval parameters.  ``'datatype'`` is added
         automatically, to a copy: the dict given is not modified.
     data_generating_fn : callable, optional
         Function with signature ``fn(parameters: dict) -> Any`` used to
-        produce data when the cache misses. It can be omitted only to fetch
-        data that is already cached.
+        produce data when the cache misses (it receives the parameters with the datatype). It can be omitted only to
+        fetch data that is already cached.
+    version : int or str, optional
+        The version of the computation: change it when data_generating_fn changes, so that the data saved before is
+        not used any more.
 
     Returns
     -------
@@ -660,41 +889,213 @@ def fetch_or_generate_data_from_parameters(datatype: str, parameters: dict,
     ValueError
         If the data is not cached, and there is no data_generating_fn to generate it.
     TypeError
-        If data_generating_fn returns None.
+        If data_generating_fn returns None, or if the data or the parameters cannot be stored.
     NotImplementedError
-        In video mode (``'framenumbers'`` in the parameters), not available for now.
+        If ``'framenumbers'`` is in the parameters: the video mode (caching data computed frame by frame, and
+        computing only the frames that are not cached) is not available for now.
     """
     customlog.log_subinfo(f'fetch_or_generate_data_from_parameters: "{datatype}"')
     customlog.log_subtrace(f'Parameters: {parameters}')
-
     parameters = {**parameters, 'datatype': datatype}  # a copy: the dict of the caller is not modified
 
-    # ------------------------------------------------------------------ #
-    # GENERIC MODE — no framenumbers key in parameters                    #
-    # ------------------------------------------------------------------ #
-    if 'framenumbers' not in parameters:
-        customlog.log_debug('fetch_or_generate_data_from_parameters: generic mode (no framenumbers)')
-
-        cached = fetch_saved_data(parameters)
-        if cached is not None:
-            customlog.log_subinfo('fetch_or_generate_data_from_parameters: cache hit — returning cached data')
-            return cached
-
-        customlog.log_debug('fetch_or_generate_data_from_parameters: cache miss — generating data')
-        if data_generating_fn is None:
-            raise ValueError(f'No data saved with the parameters {parameters}, and no data_generating_fn to '
-                             f'generate it.')
-        data = data_generating_fn(parameters)
-        if data is None:
-            raise TypeError(f'fetch_or_generate_data_from_parameters: the data_generating_fn {data_generating_fn} '
-                            f'returned None instead of the data')
-        save_data(data, parameters)
-        return data
-
-    # ------------------------------------------------------------------ #
-    # VIDEO MODE — framenumbers key is present                            #
-    # ------------------------------------------------------------------ #
     # TODO: the video mode (caching data computed frame by frame, and computing only the frames that are not cached)
     #  is not available: its former implementation depended on the rivulet analyses, which are no longer in g2ltk.
-    raise NotImplementedError('fetch_or_generate_data_from_parameters: the video mode (framenumbers in the '
-                              'parameters) is not available for now')
+    if 'framenumbers' in parameters:
+        raise NotImplementedError('fetch_or_generate_data_from_parameters: the video mode (framenumbers in the '
+                                  'parameters) is not available for now')
+
+    cache = default_cache()
+    _, other_parameters = _datatype_and_parameters(parameters)
+    found, data = cache._load(_identity(datatype, other_parameters, {}, None, version))
+    if found:
+        customlog.log_subinfo('fetch_or_generate_data_from_parameters: cache hit — returning cached data')
+        return data
+
+    customlog.log_debug('fetch_or_generate_data_from_parameters: cache miss — generating data')
+    if data_generating_fn is None:
+        _warn_if_old_cache(cache.directory)
+        raise ValueError(f'No data saved with the parameters {parameters}, and no data_generating_fn to generate it.')
+    data = data_generating_fn(parameters)
+    if data is None:
+        raise TypeError(f'fetch_or_generate_data_from_parameters: the data_generating_fn {data_generating_fn} '
+                        f'returned None instead of the data')
+    cache.save(data, datatype, other_parameters, version=version)
+    return data
+
+
+def erase_items(parameters: dict, total_match: bool = False) -> int:
+    """
+    Erases the data of the default cache saved with these parameters.
+
+    Parameters
+    ----------
+    parameters : dict
+        The parameters of the data to erase, including its datatype (``'datatype'``) if it is to match.
+    total_match : bool, optional
+        If True, only the data saved with exactly these parameters is erased. If False (default), the data saved with
+        these parameters and more is erased too.
+
+    Returns
+    -------
+    int
+        The number of entries erased.
+
+    Raises
+    ------
+    TypeError
+        If parameters is None.
+    """
+    if parameters is None:
+        raise TypeError('erase_items: the parameters of the data to erase must be a dict, not None')
+    parameters = dict(parameters)
+    datatype = parameters.pop('datatype', None)
+    entries = default_cache().find(datatype, parameters)
+    if total_match:
+        exact = _dumps(_identity(datatype or 'data', parameters, {}, None, None).parameters)
+        entries = [entry for entry in entries if _dumps(entry.parameters) == exact]
+    for entry in entries:
+        _erase_entry(entry)
+    customlog.log_debug(f'erase_items: {len(entries)} entries erased')
+    return len(entries)
+
+
+def erase_datatype(datatype: Optional[str] = None) -> int:
+    """
+    Erases the data of the default cache of a datatype.
+
+    Parameters
+    ----------
+    datatype : str, optional
+        The datatype. Default is 'data'.
+
+    Returns
+    -------
+    int
+        The number of entries erased.
+    """
+    return default_cache().erase(datatype if datatype is not None else 'data')
+
+
+def erase_all() -> int:
+    """
+    Erases all the data of the default cache. The other files of its folder are kept; to delete also the files of the
+    entries left incomplete and of a cache of g2ltk 1.x, and the folder if nothing else is in it, see `nuke_all`.
+
+    Returns
+    -------
+    int
+        The number of entries erased.
+    """
+    return default_cache().clear()
+
+
+# The files of the entries of a cache (<datatype>-<16 characters of the key>.npz and .json, see _Identity.stem)
+_ENTRY_FILE = re.compile(r'^.+-[0-9a-f]{16}\.(npz|json)$')
+
+
+def _is_a_cache_file(filename: str) -> bool:
+    """
+    Whether a file name is one of the files a cache writes in its folder: those of its entries, the temporary files of
+    the saves that were interrupted, and those of a cache of g2ltk 1.x (index.npz and g2ltk_v*.npz).
+    """
+    return (_ENTRY_FILE.match(filename) is not None or filename.startswith('.tmp-') or filename == 'index.npz'
+            or (filename.startswith('g2ltk_v') and filename.endswith('.npz')))
+
+
+def nuke_all() -> None:
+    """
+    Irrevocably delete all the files of the default cache, and its folder if nothing else is in it.
+
+    Only the files written by g2ltk are deleted: the entries (see Cache.clear), the files of entries left incomplete,
+    the temporary files of the saves that were interrupted, and the files of a cache of g2ltk 1.x (index.npz and
+    g2ltk_v*.npz: see migrate_from_1x to keep their data). If the folder (g2ltk.settings.cache_directory) also contains
+    other files or folders, they are kept, and so is the folder, with a warning.
+
+    .. danger::
+        This cannot be undone. All the saved data of the folder is removed.
+    """
+    save_directory = settings.cache_directory
+    if not os.path.isdir(save_directory):
+        customlog.log_info(f'nuke_all: there is no cache folder "{save_directory}": nothing to delete')
+        return
+    customlog.log_info(f'nuke_all: deleting the saved data in "{save_directory}"')
+    default_cache().clear()
+    for file in os.listdir(save_directory):
+        full_path = os.path.join(save_directory, file)
+        if _is_a_cache_file(file) and os.path.isfile(full_path):
+            os.remove(full_path)
+            customlog.log_trace(f'nuke_all: deleted "{full_path}"')
+    other_files = sorted(os.listdir(save_directory))
+    if other_files:
+        customlog.log_warning(f'nuke_all: the cache folder "{save_directory}" is kept, since it contains files that '
+                              f'are not saved data of g2ltk: {other_files}')
+    else:
+        os.rmdir(save_directory)
+    customlog.log_info('nuke_all: done')
+
+
+### CONVERSION OF THE CACHES OF G2LTK 1.X
+
+def migrate_from_1x(old_directory: Union[str, 'os.PathLike[str]'] = '.datacache', cache: Optional[Cache] = None,
+                    erase_old: bool = False) -> Tuple[List[Entry], Dict[str, str]]:
+    """
+    Converts the data saved by g2ltk 1.x (an index.npz file and data files) to entries of a cache of g2ltk 2.
+
+    g2ltk 1.x stored its index and some of its data with pickle, which can run code when it is read: convert only
+    the caches that you made.
+
+    Parameters
+    ----------
+    old_directory : str or path-like, optional
+        The folder of the cache of g2ltk 1.x. Default is '.datacache'.
+    cache : Cache, optional
+        The cache to save the data in. By default, a cache in old_directory (the old and new files can share a folder).
+    erase_old : bool, optional
+        Whether to remove the old files of the data converted (and the old index, if all the data was converted).
+        Default is False.
+
+    Returns
+    -------
+    converted : list of Entry
+        The entries saved.
+    skipped : dict
+        The old files that could not be converted, with the reason.
+
+    Raises
+    ------
+    FileNotFoundError
+        If there is no index of g2ltk 1.x (index.npz) in old_directory.
+    """
+    old_directory = os.fspath(old_directory)
+    cache = cache if cache is not None else Cache(old_directory)
+    index_path = os.path.join(old_directory, 'index.npz')
+    if not os.path.isfile(index_path):
+        raise FileNotFoundError(f'There is no cache of g2ltk 1.x (no index.npz) in {old_directory}')
+    with np.load(index_path, allow_pickle=True) as npz:
+        index = npz['index'][()]
+
+    converted: List[Entry] = []
+    skipped: Dict[str, str] = {}
+    for filename, old_parameters in index.items():
+        path = os.path.join(old_directory, filename)
+        if not os.path.isfile(path):
+            skipped[filename] = 'the file is missing'
+            continue
+        try:
+            with np.load(path, allow_pickle=True) as npz:
+                data = npz['data'][()]
+            if isinstance(data, np.ndarray) and data.dtype.hasobject:  # a list of arrays of different shapes
+                data = data.tolist()
+            datatype, parameters = _datatype_and_parameters(old_parameters)
+            parameters.pop('verbose', None)  # g2ltk 1.x ignored it when looking data up
+            converted.append(cache.save(data, datatype, parameters))
+        except Exception as error:  # reported, for the user to see what could not be converted
+            skipped[filename] = f'{type(error).__name__}: {error}'
+            continue
+        if erase_old:
+            os.remove(path)
+
+    if erase_old and not skipped:
+        os.remove(index_path)
+    customlog.log_info(f'migrate_from_1x: {len(converted)} entries converted, {len(skipped)} skipped')
+    return converted, skipped

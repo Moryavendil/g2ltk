@@ -38,7 +38,16 @@ stay under it): programs and packages using g2ltk can have any license.
   get the former result.
 - **The frame rate of tiff videos** (t16, t8), which tiff images do not store, is given with
   `videoreading.set_acquisition_frequency`. It was hard-coded for some acquisitions, and 1 Hz otherwise.
-- `datasaving` fetches data, and replaces it when saving, only under exactly the same parameters.
+- **A new format for `datasaving`**: each entry is a `.npz` file, read without pickle, and a `.json` file of what
+  identifies the data, named after a hash of it; there is no shared index any more. The index of 1.x was pickled
+  (reading a cache could run code), rewritten at every reading, and could be corrupted by two processes saving at once.
+  Convert the caches of 1.x with `datasaving.migrate_from_1x`. Also:
+  - the data saved must be arrays, numbers, strings, None, or dicts, lists and tuples of them (`TypeError`
+    otherwise, when saving); it is loaded back as it was saved;
+  - data is fetched, and replaced when saving, only under exactly the same parameters; numbers equal in Python
+    (`4` and `4.0`) are the same parameter, and `'verbose'` is no longer left out of the parameters;
+  - `save_data` returns the saved entry, and `erase_items`, `erase_datatype` and `erase_all` the number of entries
+    erased.
 - `find_available_videos` and `describe_dataset` take the dataset as their first argument.
 - **The warnings of g2ltk are Python warnings** (`G2LWarning`), instead of messages logged at the warning level. They
   point to the line of the code calling g2ltk (instead of a line of g2ltk), and are shown once for each of these
@@ -122,6 +131,9 @@ stay under it): programs and packages using g2ltk can have any license.
 - `g2ltk.peakfinder` (deprecated): use `g2ltk.arrtools`.
 - `g2ltk.display` (deprecated): use `g2ltk.force_print`. The unused `displaytype` argument of `force_print`.
 - `datasaving.auto_data_generating_fn` (deprecated): give a `data_generating_fn`.
+- The index of `datasaving` and its functions: `get_index`, `set_index`, `clean_index`, `get_items` (use
+  `Cache.find`), `add_item_to_index`, `framenumbers_available`, `ensure_save_directory_exists`,
+  `find_filename_without_duplicates`, `generate_appropriate_filename`, `index_name`, `index_path`.
 - The `dataset_path` argument of `find_available_videos` and `describe_dataset` (deprecated).
 - `videoreading.get_frames_t16_conservequality`: `get_frames_t16` reads in 16 bits.
 - `videoreading.get_acquisition_duration_t16`: `get_acquisition_duration` computes the duration of t16 videos like
@@ -143,6 +155,12 @@ stay under it): programs and packages using g2ltk can have any license.
 
 ### Added
 
+- `datasaving.Cache`, a cache of computed data in a folder: `save`, `load`, `contains`, `find`, `erase`, `clear`, and
+  `memoize` (a decorator saving the results of a function). The data is identified by its datatype, its parameters,
+  and optionally the function that computed it and a `version` (also an argument of `fetch_or_generate`), to change
+  when the computation changes.
+- `datasaving.default_cache`, the cache of the module functions, in `g2ltk.settings.cache_directory`.
+- `datasaving.migrate_from_1x`, converting the caches of g2ltk 1.x.
 - `videoreading.set_acquisition_frequency`, to give the frame rate of a tiff video.
 - avi videos, with any codec that OpenCV reads (MJPG for those written by `save_frames_to_video`): the video type
   `'avi'`, read by the functions reading videos, and `videoreading.find_available_avi`, `is_this_a_avi`,

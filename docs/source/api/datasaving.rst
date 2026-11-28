@@ -3,11 +3,24 @@ Saving data (``g2ltk.datasaving``)
 
 .. currentmodule:: g2ltk.datasaving
 
-The functions of ``g2ltk.datasaving``, used as ``from g2ltk import datasaving`` (see the :doc:`tutorial
+The cache of computed data of ``g2ltk.datasaving``, used as ``from g2ltk import datasaving`` (see the :doc:`tutorial
 <../tutorials/datasaving>`).
 
-The data is saved in the folder ``g2ltk.settings.cache_directory`` (``.datacache`` in the current folder), with an index
-of the parameters of each file.
+Each entry of a cache is a ``.npz`` file (the data, read without pickle) and a ``.json`` file (what identifies the
+data), named ``<datatype>-<key>``. The module functions use the default cache, in the folder
+``g2ltk.settings.cache_directory``: by default ``.datacache`` in the current folder (see :doc:`settings`).
+
+Caches
+------
+
+.. autoclass:: Cache
+   :members: save, load, contains, find, erase, clear, memoize
+
+.. autoclass:: Entry
+   :members: load
+
+.. autofunction:: default_cache
+.. autofunction:: cache_parameters
 
 Fetching or generating data
 ---------------------------
@@ -20,24 +33,6 @@ Saving and reading data
 
 .. autofunction:: save_data
 .. autofunction:: fetch_saved_data
-.. autofunction:: framenumbers_available
-.. autofunction:: cache_parameters
-
-Index
------
-
-.. autofunction:: get_index
-.. autofunction:: set_index
-.. autofunction:: clean_index
-.. autofunction:: get_items
-.. autofunction:: add_item_to_index
-
-Files
------
-
-.. autofunction:: ensure_save_directory_exists
-.. autofunction:: find_filename_without_duplicates
-.. autofunction:: generate_appropriate_filename
 
 Erasing data
 ------------
@@ -46,3 +41,8 @@ Erasing data
 .. autofunction:: erase_datatype
 .. autofunction:: erase_all
 .. autofunction:: nuke_all
+
+Caches of g2ltk 1.x
+-------------------
+
+.. autofunction:: migrate_from_1x

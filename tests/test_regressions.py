@@ -214,7 +214,7 @@ def test_save_does_not_erase_data_saved_with_more_parameters(ds):
     # saving again under the same parameters still replaces the data
     ds.save_data(np.arange(2), {'datatype': 'psd', 'window': 'hann'})
     np.testing.assert_array_equal(ds.fetch_saved_data({'datatype': 'psd', 'window': 'hann'}), np.arange(2))
-    assert len(ds.get_index()) == 2
+    assert len(ds.default_cache().find()) == 2
 
 
 def test_datasaving_does_not_need_videoreading():
