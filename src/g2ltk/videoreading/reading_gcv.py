@@ -210,6 +210,20 @@ def get_frame_geometry_gcv(acquisition_path: str) -> Tuple[int, int]:
 
     return height, width
 
+# The pixel formats of the gcv videos that can be read (one byte per pixel, grayscale). A gcv video without pixelFormat
+# in its meta file (written by older versions of the acquisition programs) is Mono8.
+_READABLE_PIXEL_FORMATS = ('Mono8',)
+
+
+def _check_pixel_format(acquisition_path: str) -> None:
+    """Raises NotImplementedError if the frames of the gcv video are not in a pixel format that can be read (Mono8)."""
+    pixel_format = retrieve_meta(acquisition_path).get('pixelFormat', 'Mono8').strip().strip('"')
+    if pixel_format not in _READABLE_PIXEL_FORMATS:
+        raise NotImplementedError(f'The gcv video {acquisition_path} has the pixel format {pixel_format!r}: only the '
+                                  f'gcv videos in {" or ".join(_READABLE_PIXEL_FORMATS)} (8-bit grayscale, one byte '
+                                  f'per pixel) can be read for now.')
+
+
 ### STAMPS READING
 
 def retrieve_stamps(acquisition_path:str) -> Stamps:
@@ -479,6 +493,7 @@ def get_number_of_available_frames_rawvideo(acquisition_path: str) -> int:
     elif len(rawvideofiles) > 1:
         raise ValueError(f'The gcv video {acquisition_path} has several raw video files: {rawvideofiles}')
 
+    _check_pixel_format(acquisition_path)  # the number of frames depends on the number of bytes per pixel
     rawvideo_filename = rawvideofiles[0]
     rawvideo_path = os.path.join(gcv_path, rawvideo_filename)
     if not(os.path.isfile(rawvideo_path)):
@@ -510,7 +525,13 @@ def get_frames_rawvideo(acquisition_path:str, framenumbers:np.ndarray) -> np.nda
     -------
     np.ndarray
         the frames (uint8), shaped (len(framenumbers), height, width)
+
+    Raises
+    ------
+    NotImplementedError
+        If the pixel format of the video is not Mono8 (e.g. Mono12, Mono16 or a color format).
     """
+    _check_pixel_format(acquisition_path)
     height, width = get_frame_geometry_gcv(acquisition_path)
     framenumbers = np.asarray(framenumbers, dtype=np.int64)
     length:int = len(framenumbers)

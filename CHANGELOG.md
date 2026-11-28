@@ -23,7 +23,8 @@ updating code is a search and replace.
     than 2 points; `x` and `y` not matching the 2-D array; a peak depth that is not positive; an unknown frame rate;
     wrong arguments of `fourier.ft` and `fourier.psd` (instead of `RuntimeError`); an unknown verbosity.
   - `OSError`: a video file that cannot be opened, a frame that cannot be read (it was left as uninitialized memory).
-  - `NotImplementedError`: the video mode of `datasaving`, 2-D transforms of `ft` and `psd` along other axes than
+  - `NotImplementedError`: gcv videos in another pixel format than Mono8 (e.g. Mono12, Mono16), which were read as
+    if they had one byte per pixel (wrong frames, and a wrong number of them); the video mode of `datasaving`, 2-D transforms of `ft` and `psd` along other axes than
     those of a 2-D array (they were ignored).
 - **t16 videos are read in 16 bits**: `get_frames` and `get_frames_t16` return `uint16` frames, instead of frames
   divided by 256. Convert them to save them as videos (`save_acquisition_to_video` and `convert_tiff_to_gcv` do it).

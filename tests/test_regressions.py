@@ -315,6 +315,30 @@ def test_gcv_lines_that_cannot_be_parsed_are_warned_about(tmp_path):
 
 
 @pytest.mark.skipif(not os.path.isdir(DATA_DIR), reason='No test data')
+@pytest.mark.parametrize('pixel_format', ['Mono12', '"Mono16"', '"RGB8"'])
+def test_gcv_in_another_pixel_format_than_mono8_raises(tmp_path, pixel_format):
+    # The raw video was always read with one byte per pixel: a Mono16 video gave twice its frames, all wrong
+    acquisition_path = write_gcv_with_missing_frames(tmp_path / 'acq', [0, 1])
+    meta_path = os.path.join(acquisition_path + '.gcv', 'metainfo.meta')
+    meta = open(meta_path).read().replace('pixelFormat="Mono8"', f'pixelFormat={pixel_format}')
+    open(meta_path, 'w').write(meta)
+    assert vr.get_video_type(acquisition_path) == 'gcv'
+    with pytest.raises(NotImplementedError, match=pixel_format.strip('"')):
+        vr.get_frames(acquisition_path)
+    with pytest.raises(NotImplementedError):
+        vr.get_frames_rawvideo(acquisition_path, np.arange(2))
+
+
+@pytest.mark.skipif(not os.path.isdir(DATA_DIR), reason='No test data')
+def test_gcv_without_pixel_format_is_mono8(tmp_path):
+    acquisition_path = write_gcv_with_missing_frames(tmp_path / 'acq', [0, 1])
+    meta_path = os.path.join(acquisition_path + '.gcv', 'metainfo.meta')
+    meta = [line for line in open(meta_path).read().splitlines() if not line.startswith('pixelFormat')]
+    open(meta_path, 'w').write('\n'.join(meta) + '\n')
+    assert vr.get_frames(acquisition_path).shape == (2, 256, 256)
+
+
+@pytest.mark.skipif(not os.path.isdir(DATA_DIR), reason='No test data')
 def test_gcv_number_of_frames_with_two_rawvideo_files(tmp_path):
     # Two raw video files were not detected (the check was > 2)
     shutil.copytree(os.path.join(DATA_DIR, 'test_gcv.gcv'), tmp_path / 'acq.gcv')
