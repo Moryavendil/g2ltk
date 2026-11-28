@@ -4,9 +4,9 @@ import os, sys, json
 import argparse
 import pathlib
 
-prefix = 'ipynb-'
-maindir = '.'
-rootscriptsdir = os.path.join(maindir, 'scripts/ipynb')
+PREFIX = 'ipynb-'
+MAINDIR = '.'
+ROOTSCRIPTSDIR = os.path.join(MAINDIR, 'scripts/ipynb')
 def generate_parser():
     program_name = 'jupytopy'
     parser = argparse.ArgumentParser(
@@ -48,25 +48,25 @@ def main():
             else:
                 print(f'Skipping {notebook_path}: it is not a .ipynb file of the current directory', file=sys.stderr)
     else:
-        ipynbs = [f[:-6] for f in os.listdir(maindir) if os.path.isfile(os.path.join(maindir, f)) and f.endswith('.ipynb')]
+        ipynbs = [f[:-6] for f in os.listdir(MAINDIR) if os.path.isfile(os.path.join(MAINDIR, f)) and f.endswith('.ipynb')]
     ipynbs.sort()
     print(f'Notebook converted: {ipynbs}')
 
     ### SELECTING WHERE WE WILL SAVE THE SCRIPTS
-    if not os.path.isdir(rootscriptsdir):
-        os.mkdir(rootscriptsdir)
+    if not os.path.isdir(ROOTSCRIPTSDIR):
+        os.mkdir(ROOTSCRIPTSDIR)
 
-    scriptsdir = rootscriptsdir
+    scriptsdir = ROOTSCRIPTSDIR
     if targetdirname is not None:
-        scriptsdir = os.path.join(rootscriptsdir, targetdirname)
+        scriptsdir = os.path.join(ROOTSCRIPTSDIR, targetdirname)
 
         if not os.path.isdir(scriptsdir):
             os.mkdir(scriptsdir)
     print(f'Writing directory: {scriptsdir}')
 
     for ipynb in ipynbs:
-        infilename = os.path.join(maindir, ipynb + '.ipynb')
-        outfilename = os.path.join(scriptsdir, prefix + ipynb + '.py')
+        infilename = os.path.join(MAINDIR, ipynb + '.ipynb')
+        outfilename = os.path.join(scriptsdir, PREFIX + ipynb + '.py')
 
         fin = open(infilename, 'r') #input.ipynb
         j = json.load(fin)

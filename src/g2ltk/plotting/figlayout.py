@@ -1,6 +1,6 @@
 import matplotlib.pyplot as plt
 
-from g2ltk.plotting import in_per_mm
+from g2ltk.plotting import IN_PER_MM
 from g2ltk import log_trace, log_subtrace
 
 # The names g2ltk.plotting imports from this module: add new public functions here and to that import
@@ -26,8 +26,8 @@ def subplots_adjust(fig: plt.Figure, left=None, bottom=None, right=None, top=Non
 
     factor_w, factor_h = 1, 1
     if unit == 'mm': # millimeters
-        factor_w = in_per_mm
-        factor_h = in_per_mm
+        factor_w = IN_PER_MM
+        factor_h = IN_PER_MM
     elif unit == 'in': # inches
         factor_w = 1
         factor_h = 1

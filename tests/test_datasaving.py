@@ -7,6 +7,7 @@ import os
 import numpy as np
 import pytest
 
+import g2ltk
 from g2ltk import customlog
 from g2ltk import datasaving
 
@@ -19,14 +20,17 @@ def quiet_logs():
         yield
 
 
+@pytest.fixture(autouse=True)
+def cache_directory(tmp_path):
+    """The data is saved in a temporary folder"""
+    with g2ltk.using(cache_directory=tmp_path / 'cache'):
+        yield str(tmp_path / 'cache')
+
+
 @pytest.fixture(params=MODULES, ids=['datasaving'])
-def ds(request, tmp_path, monkeypatch):
-    """The datasaving module, saving into a temporary directory"""
-    module = request.param
-    save_directory = str(tmp_path / 'cache')
-    monkeypatch.setattr(module, 'save_directory', save_directory)
-    monkeypatch.setattr(module, 'index_path', os.path.join(save_directory, module.index_name + '.npz'))
-    return module
+def ds(request):
+    """The datasaving module"""
+    return request.param
 
 
 @pytest.mark.parametrize('acquisition, expected', [
@@ -87,7 +91,7 @@ def test_entries_saved_with_an_extension_before_are_found(ds):
     # An index entry written before acquisitions were stored without extension
     ds.ensure_save_directory_exists()
     filename = 'old-bos-ds-acq.mp4.npz'
-    np.savez(os.path.join(ds.save_directory, filename), data=np.arange(3))
+    np.savez(os.path.join(g2ltk.settings.cache_directory, filename), data=np.arange(3))
     ds.set_index({filename: {'datatype': 'bos', 'dataset': 'ds', 'acquisition': 'acq.mp4'}})
 
     for acquisition in ['acq', 'acq.mp4']:
@@ -108,7 +112,7 @@ def test_erase_all(ds):
     for i, parameters in enumerate(all_parameters):
         ds.save_data(np.arange(i + 2), parameters)
     # a file of the save directory that is not saved data
-    not_indexed = os.path.join(ds.save_directory, 'notes.txt')
+    not_indexed = os.path.join(g2ltk.settings.cache_directory, 'notes.txt')
     with open(not_indexed, 'w') as file:
         file.write('not saved data')
     assert len(ds.get_index()) == 3
@@ -119,7 +123,7 @@ def test_erase_all(ds):
     for parameters in all_parameters:
         assert ds.fetch_saved_data(parameters) is None
     # only the index and the file that is not saved data are left
-    assert sorted(os.listdir(ds.save_directory)) == sorted([os.path.basename(ds.index_path), 'notes.txt'])
+    assert sorted(os.listdir(g2ltk.settings.cache_directory)) == sorted([os.path.basename(ds._index_path()), 'notes.txt'])
 
     # data can be saved again, and erasing nothing works
     ds.save_data(np.arange(4), all_parameters[0])
@@ -138,7 +142,7 @@ class Unsaveable:
 def test_failed_save_keeps_the_previous_data(ds):
     parameters = {'datatype': 'bos', 'dataset': 'ds', 'acquisition': 'acq'}
     ds.save_data(np.arange(5), parameters)
-    files_before = sorted(os.listdir(ds.save_directory))
+    files_before = sorted(os.listdir(g2ltk.settings.cache_directory))
 
     with pytest.raises(ValueError):
         ds.save_data(Unsaveable(), parameters)
@@ -147,14 +151,11 @@ def test_failed_save_keeps_the_previous_data(ds):
     # there, and no partially written file is left
     assert len(ds.get_index()) == 1
     np.testing.assert_array_equal(ds.fetch_saved_data(parameters), np.arange(5))
-    assert sorted(os.listdir(ds.save_directory)) == files_before
+    assert sorted(os.listdir(g2ltk.settings.cache_directory)) == files_before
 
 
 def test_fetch_or_generate_with_extension(tmp_path, monkeypatch):
     # Generic mode (no framenumbers) of g2ltk.datasaving: 'acq.mp4' reuses what was generated for 'acq'
-    save_directory = str(tmp_path / 'cache')
-    monkeypatch.setattr(datasaving, 'save_directory', save_directory)
-    monkeypatch.setattr(datasaving, 'index_path', os.path.join(save_directory, 'index.npz'))
     calls = []
 
     def generate(parameters):
@@ -169,9 +170,6 @@ def test_fetch_or_generate_with_extension(tmp_path, monkeypatch):
 
 def test_video_mode_is_disabled(tmp_path, monkeypatch):
     # With 'framenumbers' in the parameters, fetch_or_generate_data_from_parameters raises without generating
-    save_directory = str(tmp_path / 'cache')
-    monkeypatch.setattr(datasaving, 'save_directory', save_directory)
-    monkeypatch.setattr(datasaving, 'index_path', os.path.join(save_directory, 'index.npz'))
     calls = []
 
     def generate(parameters):
@@ -185,25 +183,16 @@ def test_video_mode_is_disabled(tmp_path, monkeypatch):
 
 
 def test_generating_none_raises(tmp_path, monkeypatch):
-    save_directory = str(tmp_path / 'cache')
-    monkeypatch.setattr(datasaving, 'save_directory', save_directory)
-    monkeypatch.setattr(datasaving, 'index_path', os.path.join(save_directory, 'index.npz'))
     with pytest.raises(TypeError, match='returned None'):
         datasaving.fetch_or_generate('bos', dataset='ds', acquisition='acq', data_generating_fn=lambda p: None)
 
 
 @pytest.mark.parametrize('data, parameters, error', [(None, {'datatype': 'x'}, ValueError), (np.arange(2), None, TypeError)])
 def test_save_data_without_data_or_parameters_raises(tmp_path, monkeypatch, data, parameters, error):
-    save_directory = str(tmp_path / 'cache')
-    monkeypatch.setattr(datasaving, 'save_directory', save_directory)
-    monkeypatch.setattr(datasaving, 'index_path', os.path.join(save_directory, 'index.npz'))
     with pytest.raises(error):
         datasaving.save_data(data, parameters)
 
 def test_fetch_without_data_generating_fn(tmp_path, monkeypatch):
-    save_directory = str(tmp_path / 'cache')
-    monkeypatch.setattr(datasaving, 'save_directory', save_directory)
-    monkeypatch.setattr(datasaving, 'index_path', os.path.join(save_directory, 'index.npz'))
     # cached data can be fetched without a data_generating_fn, but not generated
     with pytest.raises(ValueError, match='no data_generating_fn'):
         datasaving.fetch_or_generate('psd', dataset='ds', acquisition='acq')

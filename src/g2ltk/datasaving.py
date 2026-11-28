@@ -4,11 +4,20 @@ import os
 
 from g2ltk import __version__
 from g2ltk import customlog
+from g2ltk import settings
 from g2ltk._acquisition_paths import split_acquisition_path
 
-save_directory: str = '.datacache'
-index_name: str = 'index'
-index_path = os.path.join(save_directory, index_name + '.npz')
+_INDEX_NAME = 'index'
+
+
+def _save_directory() -> str:
+    """The folder of the saved data: g2ltk.settings.cache_directory"""
+    return settings.cache_directory
+
+
+def _index_path() -> str:
+    """The path of the index of the saved data"""
+    return os.path.join(settings.cache_directory, _INDEX_NAME + '.npz')
 
 
 def cache_parameters(parameters: Dict[str, Any]) -> Dict[str, Any]:
@@ -31,11 +40,10 @@ def ensure_save_directory_exists():
 
     Notes
     -----
-    Uses the module-level `save_directory` variable.
+    The folder is g2ltk.settings.cache_directory.
     Does nothing if the directory already exists.
     """
-    if not os.path.isdir(save_directory):
-        os.mkdir(save_directory)
+    os.makedirs(_save_directory(), exist_ok=True)
 
 
 def find_filename_without_duplicates(folder: str, name: str, extension: str = 'txt') -> str:
@@ -115,7 +123,7 @@ def generate_appropriate_filename(parameters: Dict[str, Any]) -> str:
     acquisition_part = ('-' + str(acquisition_raw)) if acquisition_raw is not None else ''
 
     name = toolsversion_str + '-' + datatype + dataset_part + acquisition_part
-    return find_filename_without_duplicates(save_directory, name, extension='npz')
+    return find_filename_without_duplicates(_save_directory(), name, extension='npz')
 
 
 def set_index(index: Dict[str, Any]):
@@ -130,11 +138,11 @@ def set_index(index: Dict[str, Any]):
 
     Notes
     -----
-    Writes to the module-level `index_path`.  Any previous content is
-    silently replaced.
+    Writes to the index in g2ltk.settings.cache_directory.  Any previous
+    content is silently replaced.
     """
     ensure_save_directory_exists()
-    np.savez(index_path, index=index)
+    np.savez(_index_path(), index=index)
 
 
 def clean_index(index: Dict[str, Any]):
@@ -159,7 +167,7 @@ def clean_index(index: Dict[str, Any]):
     """
     bad_items = [
         item for item in index.keys()
-        if not os.path.isfile(os.path.join(save_directory, item))
+        if not os.path.isfile(os.path.join(_save_directory(), item))
     ]
     customlog.log_debug(f'clean_index: {len(bad_items)} stale entry/entries found')
 
@@ -175,7 +183,7 @@ def clean_index(index: Dict[str, Any]):
 
         # NOTE: this branch is effectively dead — the item was listed because
         # the file was absent — but kept as a defensive measure.
-        file_path = os.path.join(save_directory, item)
+        file_path = os.path.join(_save_directory(), item)
         if os.path.isfile(file_path):
             os.remove(file_path)
             customlog.log_debug(f'Deleted orphan file {file_path}')
@@ -196,10 +204,10 @@ def get_index() -> Dict[str, Any]:
         cached file.
     """
     ensure_save_directory_exists()
-    if not os.path.isfile(index_path):
+    if not os.path.isfile(_index_path()):
         customlog.log_debug('No index file found — creating an empty one')
-        np.savez(index_path, index={})
-    index = np.load(index_path, allow_pickle=True)['index'][()]
+        np.savez(_index_path(), index={})
+    index = np.load(_index_path(), allow_pickle=True)['index'][()]
     customlog.log_trace(f'get_index: loaded {len(index)} raw entry/entries before cleaning')
     clean_index(index)
     customlog.log_trace(f'get_index: {len(index)} entry/entries after cleaning')
@@ -325,7 +333,7 @@ def framenumbers_available(parameters: dict) -> Optional[np.ndarray]:
 
     index = get_index()
     for item in items:
-        file_path = os.path.join(save_directory, item)
+        file_path = os.path.join(_save_directory(), item)
         if os.path.isfile(file_path):
             framenumbers = index[item].get('framenumbers', None)
             customlog.log_trace(
@@ -367,7 +375,7 @@ def fetch_saved_data(parameters: dict) -> Any:
     # Exact match: data saved with more parameters (e.g. another zero-padding) is other data
     items = get_items(parameters, total_match=True)
     for item in items:
-        file_path = os.path.join(save_directory, item)
+        file_path = os.path.join(_save_directory(), item)
         if os.path.isfile(file_path):
             customlog.log_trace(f'fetch_saved_data: loading "{item}"')
             return np.load(file_path, allow_pickle=True)['data'][()]
@@ -404,7 +412,7 @@ def erase_items(parameters: dict, total_match: bool = False) -> None:
             continue
         index.pop(item)
         customlog.log_trace(f'erase_items: removed "{item}" from index')
-        file_path = os.path.join(save_directory, item)
+        file_path = os.path.join(_save_directory(), item)
         if os.path.isfile(file_path):
             os.remove(file_path)
             customlog.log_trace(f'erase_items: deleted file "{file_path}"')
@@ -432,9 +440,9 @@ def erase_all() -> None:
     None
     """
     index = get_index()  # only the entries whose file exists (see clean_index)
-    customlog.log_info(f'erase_all: erasing the {len(index)} saved data file(s) of "{save_directory}"')
+    customlog.log_info(f'erase_all: erasing the {len(index)} saved data file(s) of "{_save_directory()}"')
     for item in index:
-        file_path = os.path.join(save_directory, item)
+        file_path = os.path.join(_save_directory(), item)
         if os.path.isfile(file_path):
             os.remove(file_path)
             customlog.log_trace(f'erase_all: deleted file "{file_path}"')
@@ -453,13 +461,13 @@ def nuke_all() -> None:
     -------
     None
     """
-    customlog.log_info(f'nuke_all: deleting everything in "{save_directory}"')
-    for file in os.listdir(save_directory):
-        full_path = os.path.join(save_directory, file)
+    customlog.log_info(f'nuke_all: deleting everything in "{_save_directory()}"')
+    for file in os.listdir(_save_directory()):
+        full_path = os.path.join(_save_directory(), file)
         if os.path.isfile(full_path):
             os.remove(full_path)
             customlog.log_trace(f'nuke_all: deleted "{full_path}"')
-    os.rmdir(save_directory)
+    os.rmdir(_save_directory())
     customlog.log_info('nuke_all: done')
 
 
@@ -529,7 +537,7 @@ def save_data(data: Any, parameters: dict) -> None:
 
     customlog.log_trace('save_data: saving item')
     filename = generate_appropriate_filename(parameters)
-    file_path = os.path.join(save_directory, filename)
+    file_path = os.path.join(_save_directory(), filename)
     # The file is written before being added to the index (which also removes the older data saved
     # under these parameters), so that a failed writing neither leaves the index referring to a broken
     # file nor loses the older data

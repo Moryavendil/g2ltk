@@ -19,7 +19,8 @@ Styles and figure sizes
 -----------------------
 
 These functions are in ``g2ltk.plotting.styling``; ``configure_mpl``, ``figsize``, ``set_figw``,
-``latex_preamble``, ``register_style`` and ``set_screen_dpi`` are also available directly in ``g2ltk.plotting``.
+``latex_preamble`` and ``register_style`` are also available directly in ``g2ltk.plotting``. The resolution of the
+screen is the setting ``g2ltk.settings.screen_dpi`` (see :doc:`settings`).
 
 .. currentmodule:: g2ltk.plotting.styling
 
@@ -27,7 +28,6 @@ These functions are in ``g2ltk.plotting.styling``; ``configure_mpl``, ``figsize`
 .. autofunction:: figsize
 .. autofunction:: set_figw
 .. autofunction:: register_style
-.. autofunction:: set_screen_dpi
 .. autofunction:: get_screen_dpi
 .. autofunction:: fetch_styledict
 .. autofunction:: styled

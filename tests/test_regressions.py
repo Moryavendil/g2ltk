@@ -9,6 +9,7 @@ import sys
 import numpy as np
 import pytest
 
+import g2ltk
 from g2ltk import customlog
 from g2ltk import datasaving
 import g2ltk.fourier as ft
@@ -69,12 +70,10 @@ def test_ft_dispatcher_names_the_nffts_given(function):
 ### DATASAVING
 
 @pytest.fixture
-def ds(tmp_path, monkeypatch):
+def ds(tmp_path):
     """The datasaving module, saving into a temporary directory"""
-    save_directory = str(tmp_path / 'cache')
-    monkeypatch.setattr(datasaving, 'save_directory', save_directory)
-    monkeypatch.setattr(datasaving, 'index_path', os.path.join(save_directory, datasaving.index_name + '.npz'))
-    return datasaving
+    with g2ltk.using(cache_directory=tmp_path / 'cache'):
+        yield datasaving
 
 
 def test_fetch_does_not_return_data_saved_with_more_parameters(ds):

@@ -5,16 +5,16 @@ from nbformat import v3, v4
 import argparse
 import pathlib
 
-prefix = 'ipynb-'
-maindir = '.'
-rootscriptsdir = os.path.join(maindir, 'scripts')
+PREFIX = 'ipynb-'
+MAINDIR = '.'
+ROOTSCRIPTSDIR = os.path.join(MAINDIR, 'scripts')
 def generate_parser():
     program_name = 'pytojupy'
     parser = argparse.ArgumentParser(
         prog='pytojupy',
         description=f'{program_name} - python scriptsa to jupyter notebooks',
         epilog='', add_help=True)
-    parser.add_argument('n', metavar='PYNAMES', help=f'Scripts (.py) to convert (ex: `scripts/{prefix}foo.py`)', nargs='*', type=pathlib.Path, action='extend')
+    parser.add_argument('n', metavar='PYNAMES', help=f'Scripts (.py) to convert (ex: `scripts/{PREFIX}foo.py`)', nargs='*', type=pathlib.Path, action='extend')
     # parser.add_argument('-o', metavar='OUTPUTFILE', help='Generate graphs [optional:file prefix]', type=str, nargs='?', const='drop', default = None)
     # parser.add_argument('-v', help='Verbosity (-v: info, -vv: logger.debug, -vvv: trace)', action="count", default=0)
     return parser
@@ -34,7 +34,7 @@ def main():
     targets = {}
     for script_path in scripts_paths:
         if os.path.isfile(script_path) and script_path.name.endswith('.py'):
-            targets[str(script_path.name)[len(prefix):-3]] = script_path
+            targets[str(script_path.name)[len(PREFIX):-3]] = script_path
         else:
             print(f'Skipping {script_path}: it is not a .py file', file=sys.stderr)
 
@@ -44,7 +44,7 @@ def main():
     for target in targets:
         infilename = targets[target]
 
-        outfilename = os.path.join(maindir, target + '.ipynb')
+        outfilename = os.path.join(MAINDIR, target + '.ipynb')
 
         try:
             with open(infilename) as fin:

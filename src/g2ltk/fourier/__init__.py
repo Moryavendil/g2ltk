@@ -24,7 +24,7 @@ complexarray2D = np.ndarray[tuple[int, ...], np.dtype[np.inexact]]
 
 ### Defaults
 # The window used by default by every fourier function, in 1D and in 2D
-default_window: str = 'boxcar'
+DEFAULT_WINDOW: str = 'boxcar'
 
 
 ### log
@@ -79,7 +79,7 @@ from .FFT1D import (detrend_dtype, dual1d, rdual1d, prepare_signal_for_ft1d, rft
 from .FFT2D import (dual2d, rdual2d, prepare_signal_for_ft2d, ft2d, rft2d, ift2d, riesz2d, monogenic2d,
                     local_frequency2d, window_factor2d, psd2d, rpsd2d, find_shapely_contours, contour_contains_point,
                     contour_contains_points, contours_contain_any_point, contours_areas, contours_perimeters,
-                    draw_multipolygon_edge, peak_max_area_default, peak_min_circularity_default, peak_contour2d,
+                    draw_multipolygon_edge, DEFAULT_PEAK_MAX_AREA, DEFAULT_PEAK_MIN_CIRCULARITY, peak_contour2d,
                     grid_points_in_contour, peak_vicinity2d, power_near_peak2d)
 
 
@@ -113,7 +113,7 @@ def dual(x: floatarray1D, y: floatarray1D = None, zpf: int = None):
 @alias_argument('zpfs', 'zpf')
 @alias_argument('axes', 'axis')
 def ft(sig, x: Optional[np.ndarray] = None, y: Optional[np.ndarray] = None,
-       windows: str = default_window, winstyle: Optional[str] = None, remove_mean: bool = True,
+       windows: str = DEFAULT_WINDOW, winstyle: Optional[str] = None, remove_mean: bool = True,
        nffts: Optional[Union[dtype_nfft, tuple[dtype_nfft]]] = None, zpfs: Optional[Union[int, tuple[int]]] = None, axes: Optional[Union[int, tuple[int]]] = None):
     """
     Complex-valued Fourier transform, along one axis (ft1d) or two axes (ft2d).
@@ -249,7 +249,7 @@ def ift(sig_hat: complexarray1D, xdual: Optional[np.ndarray] = None, ydual: Opti
 @alias_argument('zpfs', 'zpf')
 @alias_argument('axes', 'axis')
 def psd(sig, x: Optional[np.ndarray] = None, y: Optional[np.ndarray] = None, welch_factor: Optional[int] = None,
-        windows: str = default_window, winstyle: Optional[str] = None, remove_mean: bool = True,
+        windows: str = DEFAULT_WINDOW, winstyle: Optional[str] = None, remove_mean: bool = True,
         nffts: Optional[Union[dtype_nfft, tuple[dtype_nfft]]] = None, zpfs: Optional[Union[int, tuple[int]]] = None, axes: Optional[Union[int, tuple[int]]] = None):
     """
     Power spectral density (roughly, the square of the Fourier transform), along one axis (psd1d, or welch1d with
@@ -354,7 +354,7 @@ def rdual(x: floatarray1D, nfft: dtype_nfft = None, zpf: int = None):
 
 @alias_argument('zpf', 'zero_pad_factor')
 def rft(sig, x: Optional[np.ndarray] = None,
-        window: str = default_window, remove_mean: bool = True,
+        window: str = DEFAULT_WINDOW, remove_mean: bool = True,
         nfft: dtype_nfft = None, zpf=None, shift=None, axis: int = -1):
     """Fourier transform of a 1-D real signal (see rft1d)."""
     return rft1d(sig, x=x, window=window, remove_mean=remove_mean,
@@ -362,7 +362,7 @@ def rft(sig, x: Optional[np.ndarray] = None,
 
 @alias_argument('zpf', 'zero_pad_factor')
 def rpsd(sig, x: Optional[np.ndarray] = None, welch_factor=None,
-         window: str = default_window, remove_mean: bool = True,
+         window: str = DEFAULT_WINDOW, remove_mean: bool = True,
          nfft: dtype_nfft = None, zpf=None, axis: int = -1):
     """Power spectral density of a 1-D real signal (see rpsd1d), with Welch's method if welch_factor is given."""
     if welch_factor is not None:

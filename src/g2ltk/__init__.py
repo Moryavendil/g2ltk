@@ -1,7 +1,8 @@
 import os
 import sys
 
-__DISPLAYSIZE__:int = 80
+# The width of the text printed by force_print, in characters
+DISPLAY_WIDTH: int = 80
 
 def force_print(text:str, flush:bool=True, end:str='\n', padding:bool=True):
     """
@@ -16,10 +17,11 @@ def force_print(text:str, flush:bool=True, end:str='\n', padding:bool=True):
     end : str, optional
         What is printed after the text. Default is a new line; use '\\r' to print the next text over this one.
     padding : bool, optional
-        Whether to pad the text with spaces up to 80 characters, to erase a longer text printed before. Default is True.
+        Whether to pad the text with spaces up to DISPLAY_WIDTH (80) characters, to erase a longer text printed before.
+        Default is True.
     """
     text = str(text)
-    text = '\r' + text + max(__DISPLAYSIZE__ - len(text), 0) * ' ' * padding
+    text = '\r' + text + max(DISPLAY_WIDTH - len(text), 0) * ' ' * padding
     print(text, flush=flush, end=end)
 
 
@@ -42,3 +44,5 @@ def throw_warning(text:str):
 from .customlog import (SUBINFO, TRACE, SUBTRACE, LEVELS, logger, set_verbose, verbosity, log_critical,
                         log_error, log_warning, log_info, log_subinfo, log_debug, log_trace, log_subtrace)
 
+# The settings of g2ltk (folders, screen resolution): g2ltk.settings, and g2ltk.using to change them for a block
+from ._settings import Settings, settings, using

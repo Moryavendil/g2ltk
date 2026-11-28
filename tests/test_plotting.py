@@ -3,6 +3,8 @@ Tests for g2ltk.plotting: styles, figure sizes and layout (without rendering wit
 """
 import pytest
 
+import g2ltk
+
 plotting = pytest.importorskip('g2ltk.plotting')
 from g2ltk.plotting import styling
 
@@ -16,7 +18,6 @@ def restore_styles():
     styling.styledicts.clear()
     styling.styledicts.update(styledicts)
     styling.set_figw(figw)
-    styling.set_screen_dpi(None)
 
 
 def test_styles_have_a_preamble():
@@ -46,13 +47,15 @@ def test_register_style_with_unknown_setting():
 
 
 def test_screen_dpi():
+    import matplotlib
     import matplotlib.pyplot as plt
+    assert g2ltk.settings.screen_dpi is None
     assert styling.get_screen_dpi() == plt.rcParamsDefault['figure.dpi']
-    plotting.set_screen_dpi(92.6)
-    plotting.configure_mpl()
-    assert plt.rcParams['figure.dpi'] == pytest.approx(92.6)
-    with pytest.raises(ValueError):
-        plotting.set_screen_dpi(0)
+    with matplotlib.rc_context(), g2ltk.using(screen_dpi=92.6):
+        assert styling.get_screen_dpi() == pytest.approx(92.6)
+        plotting.configure_mpl()
+        assert plt.rcParams['figure.dpi'] == pytest.approx(92.6)
+    assert styling.get_screen_dpi() == plt.rcParamsDefault['figure.dpi']
 
 
 def test_figsize():
@@ -105,6 +108,14 @@ def test_save_figure_in_figures_by_default(figure, tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     plotting.save_figure('line', imageonly=True)
     assert (tmp_path / 'figures' / 'line.jpg').is_file()
+
+
+def test_save_figure_in_the_figures_directory_setting(figure, tmp_path):
+    import matplotlib
+    with matplotlib.rc_context({'text.usetex': False}), g2ltk.using(figures_directory=tmp_path / 'from_settings'):
+        plotting.save_figure('line', imageonly=True)
+        plotting.saveif('not_saved', imageonly=True)  # LaTeX is not active
+    assert sorted(path.name for path in (tmp_path / 'from_settings').iterdir()) == ['line.jpg']
 
 
 def test_saveif_in_a_directory(figure, tmp_path):

@@ -9,6 +9,7 @@ import cv2
 import numpy as np
 
 from g2ltk import customlog
+from g2ltk import settings
 
 # The verbosity of g2ltk can also be set from here (videoreading.set_verbose('debug')): it applies to all of g2ltk
 from g2ltk.customlog import set_verbose, verbosity
@@ -156,7 +157,7 @@ def find_available_videos(dataset: Optional[str] = None, root_path: Optional[str
     dataset : str, optional
         name of the dataset. The default is the only dataset of the root path (see find_default_dataset).
     root_path : str, optional
-        folder containing the dataset. The default is the one set with set_default_root_path.
+        folder containing the dataset. The default is g2ltk.settings.root_path.
     videotype : str, optional
         the type of videos to list: one of VIDEOTYPES ('gcv', 't16', 't8', 'mkv', 'mp4', 'mov'), 'tiff' (t16 and t8)
         or 'all'. The default (None) is all the types.
@@ -174,8 +175,7 @@ def find_available_videos(dataset: Optional[str] = None, root_path: Optional[str
         If videotype is not one of the types above.
     """
     if root_path is None:
-        global __ROOT_PATH__
-        root_path = __ROOT_PATH__
+        root_path = settings.root_path
     if dataset is None:
         dataset = find_default_dataset(root_path)
     dataset_path = generate_dataset_path(dataset, root_path=root_path)
@@ -211,11 +211,11 @@ def find_available_videos(dataset: Optional[str] = None, root_path: Optional[str
 
 
 ### ROOT PATH MANAGEMENT
-__ROOT_PATH__ = '.'
+# The default root path is g2ltk.settings.root_path
 
 def set_default_root_path(root_path: Optional[str] = None) -> None:
     """
-    Sets the root path that is used by default to find datasets.
+    Sets the root path that is used by default to find datasets: the same as ``g2ltk.settings.root_path = root_path``.
 
     Parameters
     ----------
@@ -227,12 +227,9 @@ def set_default_root_path(root_path: Optional[str] = None) -> None:
     NotADirectoryError
         If root_path is not a directory.
     """
-    global __ROOT_PATH__
     if root_path is None:
         return
-    if not os.path.isdir(root_path):
-        raise NotADirectoryError(f'Cannot set the default root path to {root_path}: it is not a directory.')
-    __ROOT_PATH__ = root_path
+    settings.root_path = root_path
 
 def describe_root_path(root_path: Optional[str] = None) -> None:
     """
@@ -241,11 +238,10 @@ def describe_root_path(root_path: Optional[str] = None) -> None:
     Parameters
     ----------
     root_path : str, optional
-        the folder containing the datasets. The default is the one set with set_default_root_path.
+        the folder containing the datasets. The default is g2ltk.settings.root_path.
     """
     if root_path is None:
-        global __ROOT_PATH__
-        root_path = __ROOT_PATH__
+        root_path = settings.root_path
     available_datasets = find_available_datasets(root_path=root_path)
     customlog.log_info(f'Available datasets: {available_datasets}')
     pass
@@ -261,7 +257,7 @@ def is_this_a_dataset(dataset=None, root_path: Optional[str] = None) -> bool:
     dataset : str, optional
         name of the dataset (a folder of the root path)
     root_path : str, optional
-        folder containing the dataset. The default is the one set with set_default_root_path.
+        folder containing the dataset. The default is g2ltk.settings.root_path.
 
     Returns
     -------
@@ -269,8 +265,7 @@ def is_this_a_dataset(dataset=None, root_path: Optional[str] = None) -> bool:
         whether the dataset is a folder of the root path containing at least one video
     """
     if root_path is None:
-        global __ROOT_PATH__
-        root_path = __ROOT_PATH__
+        root_path = settings.root_path
     if dataset is None:
         return False
     if not os.path.isdir(os.path.join(root_path, dataset)):
@@ -290,7 +285,7 @@ def find_available_datasets(root_path: Optional[str] = None) -> List[str]:
     Parameters
     ----------
     root_path : str, optional
-        the folder containing the datasets. The default is the one set with set_default_root_path.
+        the folder containing the datasets. The default is g2ltk.settings.root_path.
 
     Returns
     -------
@@ -298,8 +293,7 @@ def find_available_datasets(root_path: Optional[str] = None) -> List[str]:
         the names of the datasets (the folders of the root path containing videos), sorted
     """
     if root_path is None:
-        global __ROOT_PATH__
-        root_path = __ROOT_PATH__
+        root_path = settings.root_path
     customlog.log_trace(f'find_available_datasets: Possible datasets in {root_path}: {os.listdir(root_path)}')
     available_datasets = sorted(d for d in os.listdir(root_path) if is_this_a_dataset(d, root_path=root_path))
     customlog.log_debug(f'Found {len(available_datasets)} dataset(s) in {root_path}')
@@ -313,7 +307,7 @@ def find_default_dataset(root_path: Optional[str]):
     Parameters
     ----------
     root_path : str, optional
-        the folder containing the datasets. The default is the one set with set_default_root_path.
+        the folder containing the datasets. The default is g2ltk.settings.root_path.
 
     Returns
     -------
@@ -326,8 +320,7 @@ def find_default_dataset(root_path: Optional[str]):
         If the root path contains no dataset.
     """
     if root_path is None:
-        global __ROOT_PATH__
-        root_path = __ROOT_PATH__
+        root_path = settings.root_path
     dataset = None
     available_datasets = find_available_datasets(root_path)
     if len(available_datasets) == 1:
@@ -350,7 +343,7 @@ def find_dataset(dataset: Optional[str] = None, root_path: Optional[str] = None)
     dataset : str, optional
         name of the dataset. The default is the only dataset of the root path (see find_default_dataset).
     root_path : str, optional
-        folder containing the dataset. The default is the one set with set_default_root_path.
+        folder containing the dataset. The default is g2ltk.settings.root_path.
 
     Returns
     -------
@@ -366,14 +359,13 @@ def find_dataset(dataset: Optional[str] = None, root_path: Optional[str] = None)
         dataset = find_default_dataset(root_path)
     if not is_this_a_dataset(dataset, root_path=root_path):
         raise FileNotFoundError(f'{dataset} is not a dataset (a folder containing videos) of the root path '
-                                f'{root_path if root_path is not None else __ROOT_PATH__}')
+                                f'{root_path if root_path is not None else settings.root_path}')
     return dataset
 
 def generate_dataset_path(dataset: Optional[str] = None, root_path: Optional[str] = None):
     """Returns the path of a dataset (the default one if None) in the root path."""
     if root_path is None:
-        global __ROOT_PATH__
-        root_path = __ROOT_PATH__
+        root_path = settings.root_path
     if dataset is None:
         dataset = find_default_dataset(root_path)
     dataset_path = os.path.join(root_path, dataset)
@@ -389,15 +381,14 @@ def describe_dataset(dataset: Optional[str] = None, root_path: Optional[str] = N
     dataset : str, optional
         name of the dataset. The default is the only dataset of the root path (see find_default_dataset).
     root_path : str, optional
-        folder containing the dataset. The default is the one set with set_default_root_path.
+        folder containing the dataset. The default is g2ltk.settings.root_path.
     videotype : str, optional
         the type of videos to list (see find_available_videos). The default (None) is all the types.
     short : bool, optional
         list the acquisitions on one line, without their video types. Default is False.
     """
     if root_path is None:
-        global __ROOT_PATH__
-        root_path = __ROOT_PATH__
+        root_path = settings.root_path
     customlog.log_trace(f'describe_dataset: dataset {dataset} from root path {root_path}')
     if dataset is None:
         dataset = find_default_dataset(root_path)
@@ -426,7 +417,8 @@ def describe_dataset(dataset: Optional[str] = None, root_path: Optional[str] = N
 
 ### DATASHEET MANAGEMENT
 
-from .reading_datasheets import (possible_acquisition_column_name, generate_dataworkbook_path, get_metainfo,
+from .reading_datasheets import (DATAWORKBOOK_NAME, METASHEET_NAME, ACQUISITION_COLUMN_NAME,
+                                 OTHER_ACQUISITION_COLUMN_NAMES, generate_dataworkbook_path, get_metainfo,
                                  get_acquisition_titles, load_or_create_worksheet, overwrite_datasheet)
 
 ### ACQUISITIONS DATA GATHERING
@@ -453,7 +445,7 @@ def generate_acquisition_path(acquisition: str, dataset: Optional[str] = None, r
     There are two ways of designating an acquisition:
 
     - by dataset: acquisition is the name of a video in the dataset, and the path is
-      root_path/dataset/acquisition (root_path defaults to the one set with set_default_root_path);
+      root_path/dataset/acquisition (root_path defaults to g2ltk.settings.root_path);
     - by path: dataset is None, and acquisition is the path to the video itself (absolute, or relative to the
       current directory). The root path does not apply, and is ignored if given.
 
@@ -682,7 +674,7 @@ def get_number_of_available_frames(acquisition_path: Optional[str] = None,
     acquisition : str, optional
         name of the acquisition in the dataset, or path to the acquisition if dataset is None
     root_path : str, optional
-        folder containing the dataset (only used with dataset). The default is the one set with set_default_root_path.
+        folder containing the dataset (only used with dataset). The default is g2ltk.settings.root_path.
 
     Returns
     -------
@@ -716,7 +708,7 @@ def get_acquisition_frequency(acquisition_path: Optional[str] = None, unit=None,
     acquisition : str, optional
         name of the acquisition in the dataset, or path to the acquisition if dataset is None
     root_path : str, optional
-        folder containing the dataset (only used with dataset). The default is the one set with set_default_root_path.
+        folder containing the dataset (only used with dataset). The default is g2ltk.settings.root_path.
 
     Returns
     -------
@@ -771,7 +763,7 @@ def get_acquisition_duration(acquisition_path: Optional[str] = None, framenumber
     acquisition : str, optional
         name of the acquisition in the dataset, or path to the acquisition if dataset is None
     root_path : str, optional
-        folder containing the dataset (only used with dataset). The default is the one set with set_default_root_path.
+        folder containing the dataset (only used with dataset). The default is g2ltk.settings.root_path.
 
     Returns
     -------
@@ -882,7 +874,7 @@ def get_t_s(acquisition_path: Optional[str] = None, framenumbers: Framenumbers =
     acquisition : str, optional
         name of the acquisition in the dataset, or path to the acquisition if dataset is None
     root_path : str, optional
-        folder containing the dataset (only used with dataset). The default is the one set with set_default_root_path.
+        folder containing the dataset (only used with dataset). The default is g2ltk.settings.root_path.
 
     Returns
     -------
@@ -917,7 +909,7 @@ def get_t_ms(acquisition_path: Optional[str] = None, framenumbers: Framenumbers 
     acquisition : str, optional
         name of the acquisition in the dataset, or path to the acquisition if dataset is None
     root_path : str, optional
-        folder containing the dataset (only used with dataset). The default is the one set with set_default_root_path.
+        folder containing the dataset (only used with dataset). The default is g2ltk.settings.root_path.
 
     Returns
     -------
@@ -1073,7 +1065,7 @@ def get_geometry(acquisition_path: Optional[str] = None, framenumbers: Framenumb
     acquisition : str, optional
         name of the acquisition in the dataset, or path to the acquisition if dataset is None
     root_path : str, optional
-        folder containing the dataset (only used with dataset). The default is the one set with set_default_root_path.
+        folder containing the dataset (only used with dataset). The default is g2ltk.settings.root_path.
 
     Returns
     -------
@@ -1130,7 +1122,7 @@ def get_z_px(acquisition_path: Optional[str] = None, framenumbers: Framenumbers 
     acquisition : str, optional
         name of the acquisition in the dataset, or path to the acquisition if dataset is None
     root_path : str, optional
-        folder containing the dataset (only used with dataset). The default is the one set with set_default_root_path.
+        folder containing the dataset (only used with dataset). The default is g2ltk.settings.root_path.
 
     Returns
     -------
@@ -1171,7 +1163,7 @@ def get_x_px(acquisition_path: Optional[str] = None, framenumbers: Framenumbers 
     acquisition : str, optional
         name of the acquisition in the dataset, or path to the acquisition if dataset is None
     root_path : str, optional
-        folder containing the dataset (only used with dataset). The default is the one set with set_default_root_path.
+        folder containing the dataset (only used with dataset). The default is g2ltk.settings.root_path.
 
     Returns
     -------
@@ -1214,7 +1206,7 @@ def get_x_mm(acquisition_path: Optional[str] = None, framenumbers: Framenumbers 
     acquisition : str, optional
         name of the acquisition in the dataset, or path to the acquisition if dataset is None
     root_path : str, optional
-        folder containing the dataset (only used with dataset). The default is the one set with set_default_root_path.
+        folder containing the dataset (only used with dataset). The default is g2ltk.settings.root_path.
 
     Returns
     -------
@@ -1267,7 +1259,7 @@ def get_frames(acquisition_path: Optional[str] = None, framenumbers: Framenumber
     acquisition : str, optional
         name of the acquisition in the dataset, or path to the acquisition if dataset is None
     root_path : str, optional
-        folder containing the dataset (only used with dataset). The default is the one set with set_default_root_path.
+        folder containing the dataset (only used with dataset). The default is g2ltk.settings.root_path.
 
     Returns
     -------
@@ -1321,7 +1313,7 @@ def get_frame(acquisition_path: Optional[str] = None, framenumber: Optional[int]
     acquisition : str, optional
         name of the acquisition in the dataset, or path to the acquisition if dataset is None
     root_path : str, optional
-        folder containing the dataset (only used with dataset). The default is the one set with set_default_root_path.
+        folder containing the dataset (only used with dataset). The default is g2ltk.settings.root_path.
 
     Returns
     -------

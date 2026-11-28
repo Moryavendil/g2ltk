@@ -38,7 +38,8 @@ LEVELS = {'critical': logging.CRITICAL,
           'trace': TRACE,
           'subtrace': SUBTRACE}
 
-default_verbose = 'info'
+# The verbosity set by set_verbose without argument
+DEFAULT_VERBOSITY = 'info'
 
 logger = logging.getLogger('g2ltk')
 
@@ -103,7 +104,7 @@ def _to_level(verbose: Union[int, str]) -> int:
     return level
 
 
-def set_verbose(verbose: Union[int, str] = default_verbose) -> None:
+def set_verbose(verbose: Union[int, str] = DEFAULT_VERBOSITY) -> None:
     """
     Set the g2ltk verbosity and display the logs in the g2ltk style.
 

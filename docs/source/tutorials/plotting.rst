@@ -26,11 +26,12 @@ matplotlib, for working.
 .. code-block:: python
 
     plotting.register_style('thesis', {'fontsize': 10, 'fontsize_inset': 9,
-                                       'figw': {'simple': 70 * plotting.in_per_mm, 'double': 155 * plotting.in_per_mm},
+                                       'figw': {'simple': 70 * plotting.IN_PER_MM, 'double': 155 * plotting.IN_PER_MM},
                                        'latex_preamble': r'\usepackage{erewhon}'})
     plotting.activate_saveplot(style='thesis')
 
-``set_screen_dpi`` sets the resolution of your screen, so that the figures are displayed at their real size.
+``g2ltk.settings.screen_dpi = 92.6`` sets the resolution of your screen, so that the figures are displayed at their
+real size (see :doc:`../api/settings`).
 
 Figure sizes
 ------------
@@ -47,7 +48,8 @@ Figure sizes
 Saving figures
 --------------
 
-``save_figure`` saves the current figure in the ``figures`` folder, as png, pdf and svg. ``saveif`` only saves it
+``save_figure`` saves the current figure in the ``figures`` folder (the setting ``g2ltk.settings.figures_directory``,
+or its argument ``directory``), as png, pdf and svg. ``saveif`` only saves it
 when ``activate_saveplot`` is active, so that the same script displays the figures quickly while working, and saves
 them when they are final.
 

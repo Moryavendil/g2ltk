@@ -6,17 +6,18 @@ require_extra('g2ltk.plotting', 'plot', {'matplotlib': 'matplotlib'})
 
 import matplotlib.pyplot as plt
 
+from g2ltk import settings
 from g2ltk.customlog import log_debug
 
 # The verbosity of g2ltk can also be set from here (plotting.set_verbose('debug')): it applies to all of g2ltk
 from g2ltk.customlog import set_verbose, verbosity
 
-# conversion to in
-in_per_mm = 1 / 25.4
-in_per_pt = 0.01384
-in_per_pc = 0.16605
+# Conversions of lengths to inches: millimeters, points and picas (of TeX)
+IN_PER_MM = 1 / 25.4
+IN_PER_PT = 0.01384
+IN_PER_PC = 0.16605
 
-from .styling import configure_mpl, set_figw, latex_preamble, figsize, register_style, set_screen_dpi
+from .styling import configure_mpl, set_figw, latex_preamble, figsize, register_style
 
 def activate_saveplot(activate=True, font_size=None, style=None):
     """
@@ -57,7 +58,7 @@ def is_saveplot_activated():
     return plt.rcParams['text.usetex']
 
 
-def save_figure(graph_name, imageonly=False, directory='figures', **kwargs):
+def save_figure(graph_name, imageonly=False, directory=None, **kwargs):
     """
     Saves the current figure as png, pdf and svg (or jpg with imageonly), in a folder.
 
@@ -68,11 +69,14 @@ def save_figure(graph_name, imageonly=False, directory='figures', **kwargs):
     imageonly : bool, optional
         Whether to save only a jpg image, instead of png, pdf and svg. Default is False.
     directory : str or path-like, optional
-        The folder of the files, created if needed. Default is 'figures' (in the current folder).
+        The folder of the files, created if needed. Default is g2ltk.settings.figures_directory (figures in the
+        current folder, by default).
     **kwargs
         Passed to matplotlib's savefig. By default, bbox_inches='tight', pad_inches=0, and dpi=600 for png, pdf and
         svg.
     """
+    if directory is None:
+        directory = settings.figures_directory
     os.makedirs(directory, exist_ok=True)
     raw_path = os.path.join(directory, graph_name)
     if 'bbox_inches' not in kwargs:
@@ -88,7 +92,7 @@ def save_figure(graph_name, imageonly=False, directory='figures', **kwargs):
         plt.savefig(raw_path + '.pdf', **kwargs)
         plt.savefig(raw_path + '.svg', **kwargs)
 
-def saveif(graph_name, imageonly=False, directory='figures', **kwargs):
+def saveif(graph_name, imageonly=False, directory=None, **kwargs):
     """Saves the current figure with save_figure (same arguments), if activate_saveplot is active."""
     if is_saveplot_activated():
         save_figure(graph_name, imageonly=imageonly, directory=directory, **kwargs)

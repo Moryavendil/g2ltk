@@ -6,7 +6,7 @@ Saving data (``g2ltk.datasaving``)
 The functions of ``g2ltk.datasaving``, used as ``from g2ltk import datasaving`` (see the :doc:`tutorial
 <../tutorials/datasaving>`).
 
-The data is saved in the folder ``datasaving.save_directory`` (``.datacache`` in the current folder), with an index
+The data is saved in the folder ``g2ltk.settings.cache_directory`` (``.datacache`` in the current folder), with an index
 of the parameters of each file.
 
 Fetching or generating data

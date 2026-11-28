@@ -31,8 +31,8 @@ The function receives the parameters, and also the datatype (``'mydata'``), the 
 Where the data is
 -----------------
 
-The data is saved in the ``.datacache`` folder of the current folder (``datasaving.save_directory``), as ``.npz``
-files, with an index of their parameters. ``erase_items`` erases the saved data matching some parameters, and
+The data is saved in the ``.datacache`` folder of the current folder (the setting
+``g2ltk.settings.cache_directory``), as ``.npz`` files, with an index of their parameters. ``erase_items`` erases the saved data matching some parameters, and
 ``erase_all`` all the saved data:
 
 .. code-block:: python

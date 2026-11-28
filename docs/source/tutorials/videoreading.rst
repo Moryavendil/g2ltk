@@ -7,6 +7,7 @@ videos, losslessly compressed mkv videos, and folders of 8-bit or 16-bit tiff im
 .. code-block:: python
 
     import numpy as np
+    import g2ltk
     from g2ltk import videoreading as vr
 
     vr.set_verbose('info')  # to see what is read
@@ -28,7 +29,7 @@ The videos can also be organised in *datasets*: a dataset is a folder of videos,
 
 .. code-block:: python
 
-    vr.set_default_root_path('.')             # the folder containing the datasets
+    g2ltk.settings.root_path = '.'           # the folder containing the datasets (see the settings)
     vr.describe_dataset(dataset='test_data')  # lists its acquisitions: test_gcv, test_mkv, test_mp4
 
     acquisition_path = vr.generate_acquisition_path('test_gcv', dataset='test_data')

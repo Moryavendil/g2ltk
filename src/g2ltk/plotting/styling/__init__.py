@@ -1,6 +1,7 @@
 from typing import Any, Dict, Optional, Tuple, Union
 import matplotlib.pyplot as plt
-from g2ltk.plotting import in_per_mm, in_per_pc
+from g2ltk.plotting import IN_PER_MM, IN_PER_PC
+import g2ltk
 from g2ltk import customlog
 from .latexstyles import general_latex_preamble, jfm_latex_preamble
 
@@ -51,17 +52,17 @@ PRESENTATION - PowerPoint standard presentation
 
 
 # for APS & AIP (latex revtex4 2024)
-figw_aps:Dict[str, float] = {'simple': 86 * in_per_mm, 'wide': 140 * in_per_mm, 'double': 180 * in_per_mm,
-                             'inset': 40 * in_per_mm}
+figw_aps:Dict[str, float] = {'simple': 86 * IN_PER_MM, 'wide': 140 * IN_PER_MM, 'double': 180 * IN_PER_MM,
+                             'inset': 40 * IN_PER_MM}
 # for JFM (2025)
-figw_jfm:Dict[str, float] = {'simple': 15*in_per_pc, 'wide': 21*in_per_pc, 'double': 32*in_per_pc,
-                             'inset': 7*in_per_pc}
+figw_jfm:Dict[str, float] = {'simple': 15*IN_PER_PC, 'wide': 21*IN_PER_PC, 'double': 32*IN_PER_PC,
+                             'inset': 7*IN_PER_PC}
 # for presentations (slides)
-figw_presentation:Dict[str, float] = {'simple': 160 * in_per_mm, 'wide': 200 * in_per_mm, 'double': 300 * in_per_mm,
-                                      'inset': 70*in_per_mm, 'small': 100*in_per_mm}
+figw_presentation:Dict[str, float] = {'simple': 160 * IN_PER_MM, 'wide': 200 * IN_PER_MM, 'double': 300 * IN_PER_MM,
+                                      'inset': 70*IN_PER_MM, 'small': 100*IN_PER_MM}
 # for viewing confort, on a screen
-figw_confort:Dict[str, float] = {'simple': 120*in_per_mm, 'wide': 190*in_per_mm, 'double': 250*in_per_mm,
-                                 'inset': 60*in_per_mm}
+figw_confort:Dict[str, float] = {'simple': 120*IN_PER_MM, 'wide': 190*IN_PER_MM, 'double': 250*IN_PER_MM,
+                                 'inset': 60*IN_PER_MM}
 
 figw = {}
 def set_figw(new_figw:Dict[str, float]):
@@ -93,7 +94,7 @@ def register_style(name: str, settings: Dict[str, Any]) -> None:
     For example, a style for a thesis, with its own fonts and LaTeX macros::
 
         register_style('thesis', {'textfontsize': 11, 'fontsize': 10, 'fontsize_inset': 9,
-                                  'figw': {'simple': 70 * in_per_mm, 'double': 155 * in_per_mm},
+                                  'figw': {'simple': 70 * IN_PER_MM, 'double': 155 * IN_PER_MM},
                                   'latex_preamble': r'\usepackage{erewhon}\newcommand{\Rey}{\textit{Re}}'})
 
     Parameters
@@ -117,30 +118,14 @@ def register_style(name: str, settings: Dict[str, Any]) -> None:
     figw_style = {**styledict_default['figw'], **settings.get('figw', {})}
     styledicts[name] = {**styledict_default, **settings, 'figw': figw_style, 'name': name}
 
-# The resolution of the screen, in dots per inch, so that the figures are displayed at their real size
-# (see set_screen_dpi). None: the default of matplotlib.
-_screen_dpi: Optional[float] = None
-
-def set_screen_dpi(dpi: Optional[float]) -> None:
-    """
-    Sets the resolution of the screen, used by configure_mpl to display the figures at their real size.
-
-    Parameters
-    ----------
-    dpi : float or None
-        The resolution of the screen, in dots per inch (e.g. 92.6 for a 23.8 inch screen of 1920 x 1080 pixels).
-        None goes back to the default of matplotlib (100).
-    """
-    global _screen_dpi
-    if dpi is not None and not dpi > 0:
-        raise ValueError(f'The resolution of the screen must be positive, not {dpi}')
-    _screen_dpi = dpi
-
 def get_screen_dpi() -> float:
-    """Returns the resolution of the screen, in dots per inch (see set_screen_dpi), used to display the figures."""
-    if _screen_dpi is None:
+    """
+    Returns the resolution of the screen, in dots per inch, used to display the figures: g2ltk.settings.screen_dpi,
+    or the default resolution of matplotlib if it is not set.
+    """
+    if g2ltk.settings.screen_dpi is None:
         return plt.rcParamsDefault['figure.dpi']
-    return _screen_dpi
+    return g2ltk.settings.screen_dpi
 
 
 def figsize(w:Optional[Union[float, int, str]], h:Optional[Union[float, int, str]]=None,
@@ -155,7 +140,7 @@ def figsize(w:Optional[Union[float, int, str]], h:Optional[Union[float, int, str
         if width_in is None:
             raise ValueError(f'Unrecognized figure width {w!r}: use a number, or one of {list(figw)}.')
     elif unit == 'mm' and w is not None:
-        width_in = float(w)*in_per_mm
+        width_in = float(w)*IN_PER_MM
     elif unit == 'in' and w is not None:
         width_in = float(w)
 
@@ -172,7 +157,7 @@ def figsize(w:Optional[Union[float, int, str]], h:Optional[Union[float, int, str
             if height_in is None:
                 raise ValueError(f'Unrecognized figure height {h!r}: use a number, or one of {list(figw)}.')
         elif unit == 'mm':
-            height_in = float(h)*in_per_mm
+            height_in = float(h)*IN_PER_MM
         else:
             height_in = float(h)
 

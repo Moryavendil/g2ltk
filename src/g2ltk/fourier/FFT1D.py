@@ -6,7 +6,7 @@ from scipy import fft
 
 from g2ltk import customlog
 from g2ltk.arrtools import step, span, interp_roots, find_global_max
-from . import floatarray1D, complexarray1D, attenuate_power, alias_argument, default_window
+from . import floatarray1D, complexarray1D, attenuate_power, alias_argument, DEFAULT_WINDOW
 from .FFTHelp import sanitize_nfft_1d, dtype_nfft, sanitize_zpf_1d, recommended_welch_overlap
 
 # The names g2ltk.fourier imports from this module: add new public functions here and to that import
@@ -96,7 +96,7 @@ def rdual1d(arr: floatarray1D,
 # FT: computing the Fourier Transform
 @alias_argument('zpf', 'zero_pad_factor')
 def prepare_signal_for_ft1d(sig: complexarray1D,
-                            window: str = default_window, remove_mean: bool = True,
+                            window: str = DEFAULT_WINDOW, remove_mean: bool = True,
                             nfft: dtype_nfft = None, zpf: Optional[int] = None,
                             shift: Optional[int] = None,
                             axis=-1) -> complexarray1D:
@@ -172,7 +172,7 @@ def prepare_signal_for_ft1d(sig: complexarray1D,
 
 @alias_argument('zpf', 'zero_pad_factor')
 def rft1d(sig: floatarray1D, x: Optional[floatarray1D] = None,
-          window: str = default_window, remove_mean: bool = True,
+          window: str = DEFAULT_WINDOW, remove_mean: bool = True,
           nfft: dtype_nfft = None, zpf: Optional[int] = None,
           shift: Optional[int] = None, axis: int=-1) -> complexarray1D:
     """
@@ -221,7 +221,7 @@ def rft1d(sig: floatarray1D, x: Optional[floatarray1D] = None,
 
 @alias_argument('zpf', 'zero_pad_factor')
 def ft1d(sig: complexarray1D, x: Optional[floatarray1D] = None,
-         window: str = default_window, remove_mean: bool = True,
+         window: str = DEFAULT_WINDOW, remove_mean: bool = True,
          nfft: dtype_nfft = None, zpf: Optional[int] = None,
          shift: Optional[int] = None, axis: int = -1) -> complexarray1D:
     """
@@ -303,7 +303,7 @@ def window_factor1d(window: str, nwin: int = 16384):
 
 @alias_argument('zpf', 'zero_pad_factor')
 def psd1d(sig: np.ndarray, x: Optional[np.ndarray] = None,
-          window: str = default_window, remove_mean: bool = True,
+          window: str = DEFAULT_WINDOW, remove_mean: bool = True,
           nfft: dtype_nfft = None, zpf: Optional[int] = None,
           axis: int = -1) -> floatarray1D:
     """
@@ -352,7 +352,7 @@ def psd1d(sig: np.ndarray, x: Optional[np.ndarray] = None,
 
 @alias_argument('zpf', 'zero_pad_factor')
 def rpsd1d(sig: floatarray1D, x: Optional[np.ndarray] = None,
-           window: str = default_window, remove_mean: bool = True,
+           window: str = DEFAULT_WINDOW, remove_mean: bool = True,
            nfft: dtype_nfft = None, zpf: Optional[int] = None,
            axis: int = -1) -> floatarray1D:
     """
@@ -410,7 +410,7 @@ def rpsd1d(sig: floatarray1D, x: Optional[np.ndarray] = None,
 @alias_argument('zpf', 'zero_pad_factor')
 def welch1d(sig: floatarray1D, x: Optional[np.ndarray] = None,
             welch_factor: Union[float, int] = 1,
-            window: str = default_window, remove_mean: bool = True,
+            window: str = DEFAULT_WINDOW, remove_mean: bool = True,
             nfft: dtype_nfft = None, zpf: Optional[int] = None,
             axis: int = -1):
     """

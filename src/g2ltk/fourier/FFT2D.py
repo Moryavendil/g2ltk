@@ -6,7 +6,7 @@ from scipy import fft
 
 from g2ltk import customlog
 from g2ltk.arrtools import step, span
-from . import floatarray1D, floatarray2D, complexarray2D, attenuate_power, alias_argument, default_window
+from . import floatarray1D, floatarray2D, complexarray2D, attenuate_power, alias_argument, DEFAULT_WINDOW
 from .FFTHelp import sanitize_nfft_2d, sanitize_zpf_2d, dtype_nfft_2d, dtype_zpf_2d, dtype_shift_2d, split_2d_argument
 from .FFT1D import dual1d, rdual1d
 
@@ -15,7 +15,7 @@ __all__ = ['dual2d', 'rdual2d', 'prepare_signal_for_ft2d', 'ft2d', 'rft2d', 'ift
            'monogenic2d', 'local_frequency2d', 'window_factor2d', 'psd2d', 'rpsd2d',
            'find_shapely_contours', 'contour_contains_point', 'contour_contains_points',
            'contours_contain_any_point', 'contours_areas', 'contours_perimeters',
-           'draw_multipolygon_edge', 'peak_max_area_default', 'peak_min_circularity_default',
+           'draw_multipolygon_edge', 'DEFAULT_PEAK_MAX_AREA', 'DEFAULT_PEAK_MIN_CIRCULARITY',
            'peak_contour2d', 'grid_points_in_contour', 'peak_vicinity2d', 'power_near_peak2d']
 
 ### Convention of the axes
@@ -101,7 +101,7 @@ def rdual2d(x: floatarray1D, y: floatarray1D,
 
 @alias_argument('zpf', 'zero_pad_factor')
 def prepare_signal_for_ft2d(arr: complexarray2D,
-                            window: str = default_window, winstyle: Optional[str] = None, remove_mean: bool = True,
+                            window: str = DEFAULT_WINDOW, winstyle: Optional[str] = None, remove_mean: bool = True,
                             nfft: dtype_nfft_2d = None, zpf: dtype_zpf_2d = None,
                             shift: dtype_shift_2d = None) -> complexarray2D:
     """
@@ -193,7 +193,7 @@ def _check_shapes_2d(fname: str, arr: np.ndarray, x: Optional[np.ndarray], y: Op
 
 @alias_argument('zpf', 'zero_pad_factor')
 def ft2d(arr: complexarray2D, x: Optional[floatarray1D] = None, y: Optional[floatarray1D] = None,
-         window: str = default_window, winstyle: Optional[str] = None, remove_mean: bool = True,
+         window: str = DEFAULT_WINDOW, winstyle: Optional[str] = None, remove_mean: bool = True,
          nfft: dtype_nfft_2d = None, zpf: dtype_zpf_2d = None,
          shift: dtype_shift_2d = None, norm: Optional[str] = 'backward') -> complexarray2D:
     """
@@ -247,7 +247,7 @@ def ft2d(arr: complexarray2D, x: Optional[floatarray1D] = None, y: Optional[floa
 
 @alias_argument('zpf', 'zero_pad_factor')
 def rft2d(arr: floatarray2D, x: Optional[floatarray1D] = None, y: Optional[floatarray1D] = None,
-          window: str = default_window, winstyle: Optional[str] = None, remove_mean: bool = True,
+          window: str = DEFAULT_WINDOW, winstyle: Optional[str] = None, remove_mean: bool = True,
           nfft: dtype_nfft_2d = None, zpf: dtype_zpf_2d = None,
           shift: dtype_shift_2d = None, norm: Optional[str] = 'backward') -> complexarray2D:
     """
@@ -618,7 +618,7 @@ def window_factor2d(window: str, winstyle: Optional[str] = None, shape: Tuple[in
 
 @alias_argument('zpf', 'zero_pad_factor')
 def psd2d(z: np.ndarray, x: Optional[np.ndarray] = None, y: Optional[np.ndarray] = None,
-          window: str = default_window, winstyle: Optional[str] = None, remove_mean: bool = True,
+          window: str = DEFAULT_WINDOW, winstyle: Optional[str] = None, remove_mean: bool = True,
           nfft: dtype_nfft_2d = None, zpf: dtype_zpf_2d = None) -> np.ndarray:
     """
     Returns the 2-D Fourier PSD of an input array using the given windowing.
@@ -671,7 +671,7 @@ def psd2d(z: np.ndarray, x: Optional[np.ndarray] = None, y: Optional[np.ndarray]
 
 @alias_argument('zpf', 'zero_pad_factor')
 def rpsd2d(z: np.ndarray, x: Optional[np.ndarray] = None, y: Optional[np.ndarray] = None,
-           window: str = default_window, winstyle: Optional[str] = None, remove_mean: bool = True,
+           window: str = DEFAULT_WINDOW, winstyle: Optional[str] = None, remove_mean: bool = True,
            nfft: dtype_nfft_2d = None, zpf: dtype_zpf_2d = None) -> np.ndarray:
     """
     Returns the 2-D Fourier PSD of a real input array using the given windowing.
@@ -829,14 +829,15 @@ def draw_multipolygon_edge(ax, multipolygon, xmin=None, **kwargs):
 
 
 ### CONTOUR FINDING 2D AND PEAK MEASUREMENT
-peak_max_area_default = 100
-peak_min_circularity_default = .3
+# The defaults of the maximum area (in px²) and the minimum circularity of the contours of the peaks
+DEFAULT_PEAK_MAX_AREA = 100
+DEFAULT_PEAK_MIN_CIRCULARITY = .3
 
 
 def peak_contour2d(peak_x: float, peak_y: float, z: np.ndarray, peak_depth_dB: float,
                    x: Optional[np.ndarray[float]] = None, y: Optional[np.ndarray[float]] = None,
-                   fastmode: bool = True, peak_max_area: Optional[float] = None,
-                   peak_min_circularity: Optional[float] = None,
+                   fastmode: bool = True, peak_max_area: float = DEFAULT_PEAK_MAX_AREA,
+                   peak_min_circularity: float = DEFAULT_PEAK_MIN_CIRCULARITY,
                    truncated_spectrum: bool = False, real_signal: bool = True):
     """
     Finds a contour around a peak at a certain threshold level
@@ -859,9 +860,9 @@ def peak_contour2d(peak_x: float, peak_y: float, z: np.ndarray, peak_depth_dB: f
     fastmode : bool, optional
         Do not compute the areas and perimeters of the contours that do not contain the peak. Default is True.
     peak_max_area : float, optional
-        Maximum area, in px²
+        Maximum area, in px². Default is DEFAULT_PEAK_MAX_AREA (100).
     peak_min_circularity : float, optional
-        Minimum circularity ([0-1]), for reasonable contours
+        Minimum circularity ([0-1]), for reasonable contours. Default is DEFAULT_PEAK_MIN_CIRCULARITY (0.3).
     truncated_spectrum : bool, optional
         Whether z is truncated along axis 1 (x), as the spectra given by rft2d and rpsd2d. Default is False.
     real_signal : bool, optional
@@ -884,10 +885,6 @@ def peak_contour2d(peak_x: float, peak_y: float, z: np.ndarray, peak_depth_dB: f
     if len(x) != z.shape[1] or len(y) != z.shape[0]:
         raise ValueError(f'peak_contour2d: z is shaped {z.shape}, but x and y have {len(x)} and {len(y)} points: '
                          f'z must be shaped (len(y), len(x)).')
-    if peak_max_area is None:
-        peak_max_area = peak_max_area_default
-    if peak_min_circularity is None:
-        peak_min_circularity = peak_min_circularity_default
 
     customlog.log_debug(
         f'Searching for a contour around ({round(peak_x, 3)}, {round(peak_y, 3)}) with attenuation -{peak_depth_dB} dB')
@@ -965,7 +962,8 @@ def grid_points_in_contour(contour, x: np.ndarray[float], y: np.ndarray[float]) 
 def peak_vicinity2d(peak_x, peak_y, z: np.ndarray[np.ndarray[float]], peak_depth_dB,
                     x: Optional[np.ndarray[float]] = None, y: Optional[np.ndarray[float]] = None,
                     peak_contours: Optional[List] = None,
-                    peak_max_area: Optional[float] = None, peak_min_circularity: Optional[float] = None):
+                    peak_max_area: float = DEFAULT_PEAK_MAX_AREA,
+                    peak_min_circularity: float = DEFAULT_PEAK_MIN_CIRCULARITY):
     """Returns the mask of the points of z around a peak (see peak_contour2d)."""
     if x is None:
         x = np.arange(z.shape[1])
@@ -993,7 +991,8 @@ def peak_vicinity2d(peak_x, peak_y, z: np.ndarray[np.ndarray[float]], peak_depth
 
 def power_near_peak2d(peak_x, peak_y, z, peak_depth_dB, x=None, y=None,
                       peak_contours: Optional[List] = None, peak_vicinity: Optional[np.ndarray] = None,
-                      peak_max_area: Optional[float] = None, peak_min_circularity: Optional[float] = None):
+                      peak_max_area: float = DEFAULT_PEAK_MAX_AREA,
+                    peak_min_circularity: float = DEFAULT_PEAK_MIN_CIRCULARITY):
     """Integrates the PSD z around a peak (see peak_vicinity2d)."""
     customlog.log_debug(f'Measuring the power around     ({round(peak_x, 3)}, {round(peak_y, 3)})')
     if peak_vicinity is None:

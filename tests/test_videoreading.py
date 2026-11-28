@@ -13,6 +13,7 @@ from functools import lru_cache
 import numpy as np
 import pytest
 
+import g2ltk
 from g2ltk import customlog
 
 vr = pytest.importorskip('g2ltk.videoreading')  # skipped without the optional dependencies (g2ltk[video])
@@ -207,18 +208,22 @@ def test_out_of_range_framenumbers(acquisition):
 ### ROOT PATH
 
 def test_set_default_root_path(tmp_path):
-    previous_root_path = getattr(vr, '__ROOT_PATH__')
-    try:
-        vr.set_default_root_path(str(tmp_path))
-        assert getattr(vr, '__ROOT_PATH__') == str(tmp_path)
+    vr.set_default_root_path(str(tmp_path))
+    assert g2ltk.settings.root_path == str(tmp_path)  # set_default_root_path sets the setting
 
-        # None is ignored, and paths that are not directories raise
-        vr.set_default_root_path(None)
-        with pytest.raises(NotADirectoryError):
-            vr.set_default_root_path(str(tmp_path / 'not_a_directory'))
-        assert getattr(vr, '__ROOT_PATH__') == str(tmp_path)
-    finally:
-        vr.set_default_root_path(previous_root_path)
+    # None is ignored, and paths that are not directories raise
+    vr.set_default_root_path(None)
+    with pytest.raises(NotADirectoryError):
+        vr.set_default_root_path(str(tmp_path / 'not_a_directory'))
+    assert g2ltk.settings.root_path == str(tmp_path)
+
+
+def test_root_path_setting_is_the_default_root_path(tmp_path):
+    make_dataset(tmp_path, {'acq.mp4': 'test_mp4.mp4'})
+    with g2ltk.using(root_path=tmp_path):
+        assert vr.find_available_datasets() == ['dataset']
+        assert vr.generate_acquisition_path('acq', dataset='dataset') == str(tmp_path / 'dataset' / 'acq')
+        assert vr.get_number_of_available_frames(dataset='dataset', acquisition='acq') == EXPECTED['test_mp4']['n_frames']
 
 
 ### DATASET DESCRIPTION
@@ -552,16 +557,12 @@ def test_save_acquisition_with_extension_to_video(tmp_path):
 
 @pytest.fixture
 def other_root_path(tmp_path):
-    """A default root path containing an unrelated dataset, restored afterwards"""
-    previous_root_path = getattr(vr, '__ROOT_PATH__')
+    """A default root path containing an unrelated dataset, for the test only"""
     other_root = tmp_path / 'other_root'
     (other_root / 'other_dataset').mkdir(parents=True)
     (other_root / 'other_dataset' / 'other.mp4').symlink_to(os.path.abspath(os.path.join(DATA_DIR, 'test_mp4.mp4')))
-    vr.set_default_root_path(str(other_root))
-    try:
+    with g2ltk.using(root_path=other_root):
         yield str(other_root)
-    finally:
-        vr.set_default_root_path(previous_root_path)
 
 
 def test_acquisition_by_dataset_uses_root_path(tmp_path, other_root_path):

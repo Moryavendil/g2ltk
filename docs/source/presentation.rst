@@ -63,3 +63,6 @@ Common to all parts
 
 All the parts log their messages through the same logger, whose verbosity is set by ``set_verbose``, available from
 g2ltk and from each part (see :doc:`api/logging`).
+
+The folders that g2ltk uses by default (of the datasets, of the saved data, of the figures) and the resolution of the
+screen are the settings ``g2ltk.settings``, also given by environment variables (see :doc:`api/settings`).

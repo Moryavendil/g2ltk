@@ -35,7 +35,13 @@ updating code is a search and replace.
   `ValueError` for values outside [0, 255] instead of wrapping them around.
 - `plotting.fetch_styledict` raises `ValueError` for an unknown style, instead of using the default one.
 - The screen resolution used by `plotting.configure_mpl` is the default of matplotlib, unless set with
-  `plotting.set_screen_dpi`.
+  `g2ltk.settings.screen_dpi`.
+- **The settings are in `g2ltk.settings`** (see Added), instead of variables of the modules: the default root path
+  (`videoreading.__ROOT_PATH__`, still set by `set_default_root_path`), the folder of the saved data
+  (`datasaving.save_directory`, `index_name`, `index_path`) and the screen resolution. The paths are absolute: e.g.
+  `generate_acquisition_path('acq', dataset='ds')` gives `/path/of/the/current/folder/ds/acq` instead of `./ds/acq`.
+- `fourier.peak_contour2d`, `peak_vicinity2d` and `power_near_peak2d` take `DEFAULT_PEAK_MAX_AREA` and
+  `DEFAULT_PEAK_MIN_CIRCULARITY` as default values of `peak_max_area` and `peak_min_circularity`, instead of None.
 
 ### Renamed
 
@@ -59,6 +65,16 @@ updating code is a search and replace.
 | `plotting.save_graphe` | `plotting.save_figure` |
 | `plotting.cb_magic_args` | `plotting.colorbar_kw_default` |
 | `plotting.styling.get_screen_DPI` | `plotting.styling.get_screen_dpi` |
+| `g2ltk.__DISPLAYSIZE__` | `g2ltk.DISPLAY_WIDTH` |
+| `customlog.default_verbose` | `customlog.DEFAULT_VERBOSITY` |
+| `fourier.default_window` | `fourier.DEFAULT_WINDOW` |
+| `fourier.peak_max_area_default` | `fourier.DEFAULT_PEAK_MAX_AREA` |
+| `fourier.peak_min_circularity_default` | `fourier.DEFAULT_PEAK_MIN_CIRCULARITY` |
+| `plotting.in_per_mm`, `in_per_pt`, `in_per_pc` | `plotting.IN_PER_MM`, `IN_PER_PT`, `IN_PER_PC` |
+| `videoreading.possible_acquisition_column_name` (a list) | `videoreading.OTHER_ACQUISITION_COLUMN_NAMES` (a tuple) |
+| `reading_datasheets.__dataworkbook_name_default__` | `videoreading.DATAWORKBOOK_NAME` |
+| `reading_datasheets.__dataworkbook_metasheet_name_default__` | `videoreading.METASHEET_NAME` |
+| `reading_datasheets.__dataworkbook_acquisition_column_name_default__` | `videoreading.ACQUISITION_COLUMN_NAME` |
 
 ### Removed
 
@@ -81,9 +97,15 @@ updating code is a search and replace.
 
 - `videoreading.set_acquisition_frequency`, to give the frame rate of a tiff video.
 - `plotting.register_style`, to add a style (font sizes, figure widths, LaTeX preamble).
-- `plotting.set_screen_dpi`, to display the figures at their real size.
+- **`g2ltk.settings`**, the settings of g2ltk in one object: `root_path` (the folder of the datasets),
+  `cache_directory` (of the saved data), `figures_directory` (of the figures saved by `save_figure`) and `screen_dpi`
+  (to display the figures at their real size). The paths are made absolute when they are set. Their defaults can be
+  given by the environment variables `G2LTK_ROOT_PATH`, `G2LTK_CACHE_DIR`, `G2LTK_FIGURES_DIR` and
+  `G2LTK_SCREEN_DPI`. **`g2ltk.using(root_path=...)`** changes them for a block of code, in the current thread only.
+- The values that never change are constants in capitals, used as the default values of the arguments (see Renamed).
 - `plotting.cmap_from_white`, the colormap from white to a color.
-- `plotting.save_figure` and `plotting.saveif` take the folder of the files (`directory`, `'figures'` by default).
+- `plotting.save_figure` and `plotting.saveif` take the folder of the files (`directory`, by default
+  `g2ltk.settings.figures_directory`).
 - `arrtools.attenuate_power`, moved from `fourier` (where it is still available), so that `g2ltk.plotting` does not
   import `g2ltk.fourier`.
 - `arrtools.der` imports `findiff` when it needs it: importing `g2ltk.arrtools`, and so every subpackage, is 0.2 s

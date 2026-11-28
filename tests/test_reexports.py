@@ -21,7 +21,7 @@ PACKAGE_DIR = Path(importlib.util.find_spec('g2ltk').origin).parent
 # The modules that import all the public names of other modules: {importing module: [imported modules]}.
 # Add a module here when a package re-exports it.
 REEXPORTS = {
-    'g2ltk': ['g2ltk.customlog'],
+    'g2ltk': ['g2ltk.customlog', 'g2ltk._settings'],
     'g2ltk.fourier': ['g2ltk.fourier.FFT1D', 'g2ltk.fourier.FFT2D'],
     'g2ltk.plotting': ['g2ltk.plotting.colorscheme', 'g2ltk.plotting.figlayout', 'g2ltk.plotting.axessetup',
                        'g2ltk.plotting.voila'],
@@ -37,7 +37,7 @@ REEXPORT_PAIRS = [(importer, imported) for importer, modules in REEXPORTS.items(
 # Public names deliberately left out of the __all__ of their module
 NOT_EXPORTED = {
     # usable as g2ltk.customlog.<name>, but kept out of the top-level g2ltk namespace
-    'g2ltk.customlog': {'G2LFormatter', 'default_verbose'},
+    'g2ltk.customlog': {'G2LFormatter', 'DEFAULT_VERBOSITY'},
 }
 
 

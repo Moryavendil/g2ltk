@@ -34,3 +34,4 @@ plotting, and saving data between computations.
    api/plotting
    api/datasaving
    api/logging
+   api/settings

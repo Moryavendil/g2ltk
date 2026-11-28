@@ -8,15 +8,17 @@ from .. import customlog
 from . import generate_dataset_path, find_available_videos
 
 # The names g2ltk.videoreading imports from this module: add new public functions here and to that import
-__all__ = ['possible_acquisition_column_name', 'generate_dataworkbook_path', 'get_metainfo',
-           'get_acquisition_titles', 'load_or_create_worksheet', 'overwrite_datasheet']
+__all__ = ['DATAWORKBOOK_NAME', 'METASHEET_NAME', 'ACQUISITION_COLUMN_NAME', 'OTHER_ACQUISITION_COLUMN_NAMES',
+           'generate_dataworkbook_path', 'get_metainfo', 'get_acquisition_titles', 'load_or_create_worksheet',
+           'overwrite_datasheet']
 
-# a worksheet is part of an excel workbook
-__dataworkbook_name_default__ = 'dataworkbook'
-__dataworkbook_metasheet_name_default__ = 'metainfo'
-__dataworkbook_acquisition_column_name_default__ = 'acquisition'
-
-possible_acquisition_column_name = ['title', 'acquisition_title']
+# The workbook (xlsx file) of a dataset describes its acquisitions: its name (without extension), the name of the
+# sheet describing the acquisitions, the name of the column of their names in this sheet, and the other names of this
+# column that are also accepted
+DATAWORKBOOK_NAME = 'dataworkbook'
+METASHEET_NAME = 'metainfo'
+ACQUISITION_COLUMN_NAME = 'acquisition'
+OTHER_ACQUISITION_COLUMN_NAMES = ('title', 'acquisition_title')
 
 def generate_dataworkbook_path(dataset:str, root_path:Optional[str] = None) -> str:
     """
@@ -29,7 +31,7 @@ def generate_dataworkbook_path(dataset:str, root_path:Optional[str] = None) -> s
     dataset : str
         name of the dataset
     root_path : str, optional
-        folder containing the dataset. The default is the one set with set_default_root_path.
+        folder containing the dataset. The default is g2ltk.settings.root_path.
 
     Returns
     -------
@@ -55,23 +57,22 @@ def generate_dataworkbook_path(dataset:str, root_path:Optional[str] = None) -> s
     datasheet_name = None
 
     # First, we try the default name
-    global __dataworkbook_name_default__
-    if os.path.isfile(os.path.join(dataset_path, __dataworkbook_name_default__ + '.xlsx')):
-        datasheet_name = __dataworkbook_name_default__ + '.xlsx'
-    elif os.path.isfile(os.path.join(dataset_path, __dataworkbook_name_default__ + '.ods')):
+    if os.path.isfile(os.path.join(dataset_path, DATAWORKBOOK_NAME + '.xlsx')):
+        datasheet_name = DATAWORKBOOK_NAME + '.xlsx'
+    elif os.path.isfile(os.path.join(dataset_path, DATAWORKBOOK_NAME + '.ods')):
         customlog.log_warning('Old format .ods used, consider upgrading to .xlsx')
-        datasheet_name = __dataworkbook_name_default__ + '.ods'
+        datasheet_name = DATAWORKBOOK_NAME + '.ods'
     elif len(xlsx_spreadsheets) == 1 and len(ods_spreadsheets) == 0:
         datasheet_name = xlsx_spreadsheets[0] + '.xlsx'
-        customlog.log_warning(f'Name of datasheet is "{datasheet_name}", consider changing to "{__dataworkbook_name_default__ + ".xlsx"}" for consistency')
+        customlog.log_warning(f'Name of datasheet is "{datasheet_name}", consider changing to "{DATAWORKBOOK_NAME + ".xlsx"}" for consistency')
     elif len(xlsx_spreadsheets) == 0 and len(ods_spreadsheets) == 1:
         datasheet_name = ods_spreadsheets[0] + '.ods'
-        customlog.log_warning(f'Name of datasheet is "{datasheet_name}", consider changing to "{__dataworkbook_name_default__ + ".xlsx"}" for consistency')
+        customlog.log_warning(f'Name of datasheet is "{datasheet_name}", consider changing to "{DATAWORKBOOK_NAME + ".xlsx"}" for consistency')
     elif len(xlsx_spreadsheets) == 0 and len(ods_spreadsheets) == 0:
         raise FileNotFoundError(f'No workbook (xlsx or ods file) in the dataset {dataset} ({dataset_path}).')
     else:
         raise ValueError(f'Too many workbooks in the dataset {dataset}: {xlsx_spreadsheets + ods_spreadsheets}. '
-                         f'Name the one to use "{__dataworkbook_name_default__}.xlsx".')
+                         f'Name the one to use "{DATAWORKBOOK_NAME}.xlsx".')
     datasheet_path = os.path.join(dataset_path, datasheet_name)
     return datasheet_path
 
@@ -80,12 +81,11 @@ def get_metainfo(dataset:str, root_path:Optional[str] = None) -> pd.DataFrame:
     datasheet_path = generate_dataworkbook_path(dataset, root_path=root_path)
 
     datasheet_file = pd.ExcelFile(datasheet_path)
-    global __dataworkbook_metasheet_name_default__
-    if __dataworkbook_metasheet_name_default__ in datasheet_file.sheet_names:
-        metasheet_name = __dataworkbook_metasheet_name_default__
+    if METASHEET_NAME in datasheet_file.sheet_names:
+        metasheet_name = METASHEET_NAME
     else:
         metasheet_name = datasheet_file.sheet_names[0]
-        customlog.log_warning(f'Name of the metainfo sheet is {metasheet_name}, consider changing to "{__dataworkbook_metasheet_name_default__}" for consistency.')
+        customlog.log_warning(f'Name of the metainfo sheet is {metasheet_name}, consider changing to "{METASHEET_NAME}" for consistency.')
 
     metainfo = pd.read_excel(datasheet_file, sheet_name=metasheet_name, skiprows=2)
     return metainfo
@@ -96,16 +96,16 @@ def get_acquisition_titles(dataset:str, root_path:Optional[str] = None) -> np.nd
 
     meaningful_keys = [key for key in metainfo.keys() if 'unnamed' not in key.lower()]
 
-    acquisition_title_key = __dataworkbook_acquisition_column_name_default__
-    if not __dataworkbook_acquisition_column_name_default__ in meaningful_keys:
-        for colname in possible_acquisition_column_name:
+    acquisition_title_key = ACQUISITION_COLUMN_NAME
+    if not ACQUISITION_COLUMN_NAME in meaningful_keys:
+        for colname in OTHER_ACQUISITION_COLUMN_NAMES:
             if colname in meaningful_keys:
                 acquisition_title_key = colname
-                customlog.log_warning(f"Name of the acquisition_title column is '{acquisition_title_key}', consider changing to '{__dataworkbook_acquisition_column_name_default__}' for consistency.")
+                customlog.log_warning(f"Name of the acquisition_title column is '{acquisition_title_key}', consider changing to '{ACQUISITION_COLUMN_NAME}' for consistency.")
                 break
-        if acquisition_title_key not in possible_acquisition_column_name:
+        if acquisition_title_key not in OTHER_ACQUISITION_COLUMN_NAMES:
             raise KeyError(f"The metainfo sheet of the dataset {dataset} has no column "
-                           f"'{__dataworkbook_acquisition_column_name_default__}' (nor {possible_acquisition_column_name})")
+                           f"'{ACQUISITION_COLUMN_NAME}' (nor {OTHER_ACQUISITION_COLUMN_NAMES})")
     valid = metainfo[acquisition_title_key].astype(str) != 'nan'
 
     acquisition_titles:np.ndarray = metainfo[acquisition_title_key][valid].to_numpy()
@@ -155,7 +155,7 @@ def load_or_create_worksheet(dataset:str, sheet_name:str, columns:Optional[List[
     else:
         # We must create the sheet ourselves
         acquisition_titles = get_acquisition_titles(dataset, root_path=root_path)
-        datadict = {__dataworkbook_acquisition_column_name_default__: acquisition_titles}
+        datadict = {ACQUISITION_COLUMN_NAME: acquisition_titles}
         for column in (columns or []):
             datadict[column] = np.full(len(acquisition_titles), np.nan)
 
