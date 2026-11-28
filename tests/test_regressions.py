@@ -201,6 +201,30 @@ def test_resize_frames_keeps_16_bits():
     assert vr.resize_frames(frames, resize_factor=1).dtype == np.uint16
 
 
+@pytest.mark.skipif(not os.path.isdir(DATA_DIR), reason='No test data')
+@pytest.mark.parametrize('resize_factor', [2, 3, 4])
+@pytest.mark.parametrize('bicubic', [False, True])
+def test_pixel_coordinates_of_resized_frames(resize_factor, bicubic):
+    # The coordinates were np.arange(n * f) / f, while cv2.resize aligns the centers of the pixels: after a resizing by
+    # 2, the pixel 1 is at 0.25 original pixel, not 0.5
+    height, width = vr.get_frame_geometry_gcv(gcv_path())
+    # frames whose values are their x (or z) coordinate, in pixels
+    x_ramp = np.broadcast_to(np.arange(width, dtype=float), (1, height, width))
+    z_ramp = np.broadcast_to(np.arange(height, dtype=float)[:, np.newaxis], (1, height, width))
+    x = vr.get_x_px(gcv_path(), resize_factor=resize_factor)
+    z = vr.get_z_px(gcv_path(), resize_factor=resize_factor)
+    inside = slice(2 * resize_factor, -2 * resize_factor)  # the edges are clamped
+    # the bicubic interpolation of OpenCV does not give a linear ramp exactly (it ripples by ~0.05 pixel)
+    atol = 0.05 if bicubic else 1e-9
+    resized = vr.resize_frames(np.ascontiguousarray(x_ramp), resize_factor=resize_factor, bicubic=bicubic)[0]
+    np.testing.assert_allclose(resized[inside, inside], np.broadcast_to(x[inside], resized[inside, inside].shape),
+                               atol=atol)
+    resized = vr.resize_frames(np.ascontiguousarray(z_ramp), resize_factor=resize_factor, bicubic=bicubic)[0]
+    np.testing.assert_allclose(resized[inside, inside],
+                               np.broadcast_to(z[inside, np.newaxis], resized[inside, inside].shape), atol=atol)
+    np.testing.assert_array_equal(vr.get_x_px(gcv_path()), np.arange(width))
+
+
 def test_resize_frames_of_a_dtype_opencv_cannot_resize():
     frames = np.full((1, 2, 2), 100_000, dtype=np.int64)
     resized = vr.resize_frames(frames, resize_factor=2)

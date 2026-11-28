@@ -32,6 +32,10 @@ updating code is a search and replace.
   `videoreading.set_acquisition_frequency`. It was hard-coded for some acquisitions, and 1 Hz otherwise.
 - `datasaving` fetches data, and replaces it when saving, only under exactly the same parameters.
 - `find_available_videos` and `describe_dataset` take the dataset as their first argument.
+- `get_x_px`, `get_z_px` (and `get_x_mm`, `get_x_m`, `get_x_um`) with a `resize_factor` give the coordinates of the
+  pixels of the frames resized by `resize_frames`, whose centers are aligned with those of the original pixels:
+  `(np.arange(n * f) + 0.5) / f - 0.5` instead of `np.arange(n * f) / f`, which was off by (f - 1) / (2 f) pixel (a
+  quarter of a pixel for f = 2). Without resizing, they are unchanged.
 - `resize_frames` keeps the dtype of the frames (16-bit frames stay 16-bit); `save_frames_to_video` raises
   `ValueError` for values outside [0, 255] instead of wrapping them around.
 - `plotting.fetch_styledict` raises `ValueError` for an unknown style, instead of using the default one.

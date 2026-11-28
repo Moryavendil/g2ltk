@@ -1125,6 +1125,14 @@ def get_geometry(acquisition_path: Optional[str] = None, framenumbers: Framenumb
     return length, height, width
 
 ## Space data
+
+def _resized_pixel_coordinates(n_pixels: int, resize_factor: int) -> np.ndarray:
+    """
+    The coordinates, in original pixels, of the pixels of a line of n_pixels resized by resize_factor with cv2.resize
+    (see resize_frames). cv2.resize aligns the centers of the pixels, not their corners: the new pixel i is at
+    (i + 0.5) / resize_factor - 0.5 (with a factor 2: -0.25, 0.25, 0.75...).
+    """
+    return (np.arange(n_pixels * resize_factor) + 0.5) / resize_factor - 0.5
 def get_z_px(acquisition_path: Optional[str] = None, framenumbers: Framenumbers = None, subregion: Subregion = None,
              resize_factor: int = 1,
              *, dataset: Optional[str] = None, acquisition: Optional[str] = None, root_path: Optional[str] = None) -> np.ndarray:
@@ -1153,7 +1161,9 @@ def get_z_px(acquisition_path: Optional[str] = None, framenumbers: Framenumbers 
     Returns
     -------
     np.ndarray
-        the vertical coordinates of the pixels (row indices), np.arange(height * resize_factor) / resize_factor
+        the vertical coordinates of the pixels, in pixels of the frames read (row indices without resizing). With a
+        resize_factor, those of the pixels of the frames resized by resize_frames, whose centers are aligned with the
+        centers of the original pixels: (np.arange(height * resize_factor) + 0.5) / resize_factor - 0.5
 
     Raises
     ------
@@ -1164,7 +1174,7 @@ def get_z_px(acquisition_path: Optional[str] = None, framenumbers: Framenumbers 
     """
     acquisition_path = resolve_acquisition_path(acquisition_path, dataset=dataset, acquisition=acquisition, root_path=root_path)
     length, height, width = get_geometry(acquisition_path, framenumbers=framenumbers, subregion=subregion)
-    return np.arange(height * resize_factor) / resize_factor
+    return _resized_pixel_coordinates(height, resize_factor)
 
 def get_x_px(acquisition_path: Optional[str] = None, framenumbers: Framenumbers = None, subregion: Subregion = None,
              resize_factor: int = 1,
@@ -1194,7 +1204,9 @@ def get_x_px(acquisition_path: Optional[str] = None, framenumbers: Framenumbers 
     Returns
     -------
     np.ndarray
-        the horizontal coordinates of the pixels (column indices), np.arange(width * resize_factor) / resize_factor
+        the horizontal coordinates of the pixels, in pixels of the frames read (column indices without resizing). With
+        a resize_factor, those of the pixels of the frames resized by resize_frames, whose centers are aligned with the
+        centers of the original pixels: (np.arange(width * resize_factor) + 0.5) / resize_factor - 0.5
 
     Raises
     ------
@@ -1205,7 +1217,7 @@ def get_x_px(acquisition_path: Optional[str] = None, framenumbers: Framenumbers 
     """
     acquisition_path = resolve_acquisition_path(acquisition_path, dataset=dataset, acquisition=acquisition, root_path=root_path)
     length, height, width = get_geometry(acquisition_path, framenumbers=framenumbers, subregion=subregion)
-    return np.arange(width * resize_factor) / resize_factor
+    return _resized_pixel_coordinates(width, resize_factor)
 
 def get_x_mm(acquisition_path: Optional[str] = None, framenumbers: Framenumbers = None, subregion: Subregion = None,
              resize_factor: int = 1, px_per_mm: float = 1.,
