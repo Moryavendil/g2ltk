@@ -848,16 +848,29 @@ def draw_multipolygon_edge(ax, multipolygon, xmin=None, **kwargs):
 
 
 ### CONTOUR FINDING 2D AND PEAK MEASUREMENT
-# The defaults of the maximum area (in px²) and the minimum circularity of the contours of the peaks
+# The defaults of the maximum area and the minimum circularity of the contours of the peaks. The area is in resolution
+# cells: the frequency resolution of the signal (1 / span of its coordinates) along each axis, which is the size of a
+# point of the spectrum without zero padding (see _resolution_cell)
 DEFAULT_PEAK_MAX_AREA = 100
 DEFAULT_PEAK_MIN_CIRCULARITY = .3
 
 
+def _resolution_cell(x: np.ndarray, y: np.ndarray, zpf: dtype_zpf_2d) -> Tuple[float, float]:
+    """
+    The resolution cell of a 2-D spectrum of frequencies (x, y) computed with the zero padding factor zpf: the
+    frequency resolution of the signal along x and y, zpf times the steps of the frequencies (zero padding interpolates
+    the spectrum, but does not resolve it more).
+    """
+    zpf_y, zpf_x = sanitize_zpf_2d(zpf)
+    return zpf_x * step(x), zpf_y * step(y)
+
+
+@alias_argument('zpf', 'zero_pad_factor')
 def peak_contour2d(peak_x: float, peak_y: float, z: np.ndarray, peak_depth_dB: float,
                    x: Optional[np.ndarray[float]] = None, y: Optional[np.ndarray[float]] = None,
                    fastmode: bool = True, peak_max_area: float = DEFAULT_PEAK_MAX_AREA,
                    peak_min_circularity: float = DEFAULT_PEAK_MIN_CIRCULARITY,
-                   truncated_spectrum: bool = False, real_signal: bool = True):
+                   truncated_spectrum: bool = False, real_signal: bool = True, zpf: dtype_zpf_2d = None):
     """
     Finds a contour around a peak at a certain threshold level
 
@@ -879,14 +892,22 @@ def peak_contour2d(peak_x: float, peak_y: float, z: np.ndarray, peak_depth_dB: f
     fastmode : bool, optional
         Do not compute the areas and perimeters of the contours that do not contain the peak. Default is True.
     peak_max_area : float, optional
-        Maximum area, in px². Default is DEFAULT_PEAK_MAX_AREA (100).
+        Maximum area of a contour, in resolution cells: the frequency resolution of the signal along x times the one
+        along y (the size of a point of the spectrum without zero padding, zpf points of it with zero padding). It does
+        not depend on the zero padding, on the units or on the length of the signal. Default is
+        DEFAULT_PEAK_MAX_AREA (100).
     peak_min_circularity : float, optional
-        Minimum circularity ([0-1]), for reasonable contours. Default is DEFAULT_PEAK_MIN_CIRCULARITY (0.3).
+        Minimum circularity ([0-1]), for reasonable contours, measured in resolution cells. Default is
+        DEFAULT_PEAK_MIN_CIRCULARITY (0.3).
     truncated_spectrum : bool, optional
         Whether z is truncated along axis 1 (x), as the spectra given by rft2d and rpsd2d. Default is False.
     real_signal : bool, optional
         Whether z is the spectrum of a real signal, so that a contour around the symmetric peak (-peak_x, -peak_y)
         is also accepted. Default is True.
+    zpf : int or (int, int), optional
+        The zero padding factor of the spectrum z, as given to psd2d: an int for both axes, or a pair (zpf_axis0,
+        zpf_axis1). It gives the size of the resolution cells. The default is 1 (no padding). An alias is
+        ``zero_pad_factor``.
 
     Returns
     -------
@@ -924,6 +945,9 @@ def peak_contour2d(peak_x: float, peak_y: float, z: np.ndarray, peak_depth_dB: f
         z_for_cg = np.zeros((z.shape[0], z.shape[1] + 1))
         z_for_cg[:, 1:] = z
         z_for_cg[:, 0] = z[:, 0]
+    # the areas (and the perimeters, for the circularity) are measured in resolution cells
+    cell_x, cell_y = _resolution_cell(x, y, zpf)
+
     # to find the contour, we use contourpy which is fast, efficient and has the log-interpolation option that is relevant for us
     cg = contour_generator(x=x_for_cg, y=y_for_cg, z=z_for_cg, z_interp=ZInterp.Log, fill_type="OuterOffset")
 
@@ -935,15 +959,15 @@ def peak_contour2d(peak_x: float, peak_y: float, z: np.ndarray, peak_depth_dB: f
         multipolygons = find_shapely_contours(cg, zintercept)
 
         containspeak = contours_contain_any_point(multipolygons, interestpoints)
-        areas = contours_areas(multipolygons, step(x), step(y), condition=containspeak if fastmode else None)
-        perimeters = contours_perimeters(multipolygons, step(x), step(y), condition=containspeak if fastmode else None)
+        areas = contours_areas(multipolygons, cell_x, cell_y, condition=containspeak if fastmode else None)
+        perimeters = contours_perimeters(multipolygons, cell_x, cell_y, condition=containspeak if fastmode else None)
         circularities = 4 * np.pi * areas / perimeters ** 2
 
         for i in range(len(multipolygons)):
             if containspeak[i] or not fastmode:
                 customlog.log_subtrace(f'multipoligon {i}: centroid: {multipolygons[i].centroid}')
-                customlog.log_subtrace(f'multipoligon {i}: area: {round(areas[i], 1)} px^2, limit is {peak_max_area}')
-                customlog.log_subtrace(f'multipoligon {i}: perimeter: {round(perimeters[i], 1)} px')
+                customlog.log_subtrace(f'multipoligon {i}: area: {round(areas[i], 1)} cells, limit is {peak_max_area}')
+                customlog.log_subtrace(f'multipoligon {i}: perimeter: {round(perimeters[i], 1)} cells')
                 customlog.log_subtrace(
                     f'multipoligon {i}: circularity: {round(circularities[i], 3)} [0-1], limit is {peak_min_circularity}')
 
@@ -978,12 +1002,17 @@ def grid_points_in_contour(contour, x: np.ndarray[float], y: np.ndarray[float]) 
     return incontour
 
 
+@alias_argument('zpf', 'zero_pad_factor')
 def peak_vicinity2d(peak_x, peak_y, z: np.ndarray[np.ndarray[float]], peak_depth_dB,
                     x: Optional[np.ndarray[float]] = None, y: Optional[np.ndarray[float]] = None,
                     peak_contours: Optional[List] = None,
                     peak_max_area: float = DEFAULT_PEAK_MAX_AREA,
-                    peak_min_circularity: float = DEFAULT_PEAK_MIN_CIRCULARITY):
-    """Returns the mask of the points of z around a peak (see peak_contour2d)."""
+                    peak_min_circularity: float = DEFAULT_PEAK_MIN_CIRCULARITY, zpf: dtype_zpf_2d = None):
+    """
+    Returns the mask of the points of z around a peak, inside its contours (see peak_contour2d).
+
+    The arguments are those of peak_contour2d; peak_contours, if given, are the contours to use instead.
+    """
     if x is None:
         x = np.arange(z.shape[1])
     if y is None:
@@ -992,7 +1021,7 @@ def peak_vicinity2d(peak_x, peak_y, z: np.ndarray[np.ndarray[float]], peak_depth
 
     if peak_contours is None:
         peak_contours = peak_contour2d(peak_x=peak_x, peak_y=peak_y, z=z, peak_depth_dB=peak_depth_dB, x=x, y=y,
-                                       peak_max_area=peak_max_area, peak_min_circularity=peak_min_circularity)
+                                       peak_max_area=peak_max_area, peak_min_circularity=peak_min_circularity, zpf=zpf)
 
     # make a mask with the points inside the contourS
     mask = np.zeros_like(z).astype(bool)
@@ -1008,16 +1037,23 @@ def peak_vicinity2d(peak_x, peak_y, z: np.ndarray[np.ndarray[float]], peak_depth
     return mask
 
 
+@alias_argument('zpf', 'zero_pad_factor')
 def power_near_peak2d(peak_x, peak_y, z, peak_depth_dB, x=None, y=None,
                       peak_contours: Optional[List] = None, peak_vicinity: Optional[np.ndarray] = None,
                       peak_max_area: float = DEFAULT_PEAK_MAX_AREA,
-                    peak_min_circularity: float = DEFAULT_PEAK_MIN_CIRCULARITY):
-    """Integrates the PSD z around a peak (see peak_vicinity2d)."""
+                      peak_min_circularity: float = DEFAULT_PEAK_MIN_CIRCULARITY, zpf: dtype_zpf_2d = None):
+    """
+    Integrates the PSD z around a peak, over its vicinity (see peak_vicinity2d).
+
+    The arguments are those of peak_vicinity2d; peak_vicinity, if given, is the mask of the points to integrate.
+    Give the zpf given to psd2d, so that the maximum area of the contours is measured in resolution cells.
+    """
     customlog.log_debug(f'Measuring the power around     ({round(peak_x, 3)}, {round(peak_y, 3)})')
     if peak_vicinity is None:
         peak_vicinity = peak_vicinity2d(peak_x=peak_x, peak_y=peak_y, z=z, peak_depth_dB=peak_depth_dB, x=x, y=y,
                                         peak_contours=peak_contours,
-                                        peak_max_area=peak_max_area, peak_min_circularity=peak_min_circularity)
+                                        peak_max_area=peak_max_area, peak_min_circularity=peak_min_circularity,
+                                        zpf=zpf)
     pw = np.sum(z[peak_vicinity]) * step(x) * step(y)
     customlog.log_debug(f'Power: {pw} (amplitude: {np.sqrt(2*pw)})')
     return pw

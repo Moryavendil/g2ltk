@@ -48,6 +48,12 @@ updating code is a search and replace.
 - `fourier.rwelch1d` uses the default window of every function of `fourier`, `'boxcar'` (`DEFAULT_WINDOW`), instead
   of `'hann'`, like `welch1d` and `rpsd(..., welch_factor=...)`. Give `window='hann'` to get the former result.
 - `arrtools.span(None)` (and `fourier.span(None)`) raises `TypeError`, instead of returning 1 with a warning.
+- The maximum area of the contours of `fourier.peak_contour2d`, `peak_vicinity2d` and `power_near_peak2d`
+  (`peak_max_area`, and the circularity) is measured in resolution cells, instead of pixels of the spectrum: a cell is
+  the frequency resolution of the signal along x times the one along y, which zero padding does not change. They take
+  the `zpf` given to `psd2d` (alias `zero_pad_factor`, 1 by default), so that the same limit applies whatever the zero
+  padding (with `zpf=4`, a peak covers 16 times more pixels, and was rejected by the default limit of 100). Without zero
+  padding, a cell is a pixel: nothing changes.
 - `fourier.peak_contour2d`, `peak_vicinity2d` and `power_near_peak2d` take `DEFAULT_PEAK_MAX_AREA` and
   `DEFAULT_PEAK_MIN_CIRCULARITY` as default values of `peak_max_area` and `peak_min_circularity`, instead of None.
 

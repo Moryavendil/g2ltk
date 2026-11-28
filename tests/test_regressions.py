@@ -131,6 +131,36 @@ def test_peak_contour2d_with_x_of_the_wrong_length():
         ft.peak_contour2d(0., 0., z, 20, x=np.arange(7))
 
 
+def plane_wave_psd2d(zpf):
+    x = np.arange(200) * 0.02
+    y = np.arange(100) * 0.02
+    z = 0.5 * np.cos(2 * np.pi * (1.5 * x[np.newaxis, :] + 2 * y[:, np.newaxis]))
+    kx, ky = ft.dual2d(x, y, zpf=zpf)
+    psd = ft.psd2d(z, x, y, window='hann', zpf=zpf)
+    iy, ix = np.unravel_index(np.argmax(psd), psd.shape)
+    return kx[ix], ky[iy], psd, kx, ky
+
+
+def test_peak_max_area_does_not_depend_on_the_zero_padding():
+    # The maximum area was in pixels of the spectrum: with zpf=4 (16 times more pixels per peak), the contour of the
+    # peak at -30 dB (115 px², 7 resolution cells) was too big for the default maximum area (100)
+    peak_x, peak_y, psd, kx, ky = plane_wave_psd2d(zpf=4)
+    contours = ft.peak_contour2d(peak_x, peak_y, psd, 30, x=kx, y=ky, zpf=4)
+    unlimited = ft.peak_contour2d(peak_x, peak_y, psd, 30, x=kx, y=ky, peak_max_area=np.inf)
+    assert len(contours) == len(unlimited) == 2
+    assert [c.area for c in contours] == pytest.approx([c.area for c in unlimited])
+    # in resolution cells, the contour of the peak (4 to 7 cells) is accepted whatever the zero padding
+    for zpf in (1, 2, 4):
+        peak_x, peak_y, psd, kx, ky = plane_wave_psd2d(zpf=zpf)
+        cell = zpf * ft.step(kx) * zpf * ft.step(ky)
+        contours = ft.peak_contour2d(peak_x, peak_y, psd, 30, x=kx, y=ky, zero_pad_factor=zpf, peak_max_area=10)
+        unlimited = ft.peak_contour2d(peak_x, peak_y, psd, 30, x=kx, y=ky, peak_max_area=np.inf)
+        assert [c.area for c in contours] == pytest.approx([c.area for c in unlimited])
+        assert all(4 < c.area / cell < 10 for c in contours)
+        power = ft.power_near_peak2d(peak_x, peak_y, psd, 30, x=kx, y=ky, zpf=zpf)
+        assert np.sqrt(2 * power) == pytest.approx(0.5, rel=0.03)
+
+
 @pytest.mark.parametrize('function', [ft.ft, ft.psd])
 def test_ft_dispatcher_names_the_nffts_given(function):
     # The message of the error named the windows instead of the nffts
