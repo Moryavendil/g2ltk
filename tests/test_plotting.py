@@ -144,3 +144,11 @@ def test_voila_helpers_without_ipython(monkeypatch):
     monkeypatch.setattr(_optional, 'find_spec', lambda name: None if name == 'IPython' else real_find_spec(name))
     with matplotlib.rc_context(), pytest.raises(ModuleNotFoundError, match=r'ipython.*g2ltk\[plot\]'):
         plotting.apply_css()
+
+
+def test_plotting_does_not_import_fourier():
+    # g2ltk.fourier (and scipy.signal) took 0.2 s to import, for attenuate_power only, now in g2ltk.arrtools
+    import subprocess
+    import sys
+    code = "import sys, g2ltk.plotting; assert 'g2ltk.fourier' not in sys.modules, 'g2ltk.fourier is imported'"
+    subprocess.run([sys.executable, '-c', code], check=True)

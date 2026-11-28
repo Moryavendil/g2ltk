@@ -95,9 +95,9 @@ Contours of the peaks of 2-D spectra, as shapely geometries.
 Logarithmic scales
 ------------------
 
-Ranges and colorbar ticks of spectra plotted in decibels.
+Ranges and colorbar ticks of spectra plotted in decibels (with :func:`g2ltk.arrtools.attenuate_power`, also available
+as ``fourier.attenuate_power``).
 
-.. autofunction:: attenuate_power
 .. autofunction:: log_amplitude_range
 .. autofunction:: log_amplitude_cbticks
 

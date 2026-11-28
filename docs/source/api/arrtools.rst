@@ -40,6 +40,11 @@ Limits and extent for showing arrays as images (``plt.imshow``).
 .. autofunction:: correct_limits
 .. autofunction:: correct_extent
 
+Decibels
+--------
+
+.. autofunction:: attenuate_power
+
 Gaussians
 ---------
 

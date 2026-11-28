@@ -153,3 +153,17 @@ def test_correct_extent_unsupported_origin():
     with pytest.raises(ValueError, match='Upper'):
         arrtools.correct_extent(np.arange(4.), np.arange(3.), origin='Upper')
 
+
+
+### DECIBELS
+
+def test_attenuate_power():
+    assert arrtools.attenuate_power(1., 20) == pytest.approx(0.1)
+    assert arrtools.attenuate_power(3., 0) == pytest.approx(3.)
+    assert arrtools.attenuate_power(1., -40) == pytest.approx(100.)
+    np.testing.assert_allclose(arrtools.attenuate_power(np.array([1., 2.]), 6), np.array([1., 2.]) / 10**0.3)
+
+
+def test_attenuate_power_is_also_in_fourier():
+    from g2ltk import fourier
+    assert fourier.attenuate_power is arrtools.attenuate_power

@@ -1,11 +1,11 @@
 from typing import Optional, Union
 import numpy as np
-import math
 
 from g2ltk import customlog
 from g2ltk.arrtools import argval
-# Re-exported so that fourier.step and fourier.span work
-from g2ltk.arrtools import step, span
+# Re-exported so that fourier.step, fourier.span and fourier.attenuate_power work (attenuate_power is in arrtools, so
+# that g2ltk.plotting can use it without importing g2ltk.fourier)
+from g2ltk.arrtools import step, span, attenuate_power
 
 # The verbosity of g2ltk can also be set from here (fourier.set_verbose('debug')): it applies to all of g2ltk
 from g2ltk.customlog import set_verbose, verbosity
@@ -28,11 +28,6 @@ default_window: str = 'boxcar'
 
 
 ### log
-def attenuate_power(value, attenuation_factor_dB):
-    """Returns the amplitude value attenuated by attenuation_factor_dB decibels."""
-    return value / math.pow(10, attenuation_factor_dB / 20)
-
-
 def log_amplitude_range(maximum_amplitude: float, range_db: Union[float, int]):
     """Returns the range (maximum, maximum - range_db decibels) of an amplitude in log scale."""
     return maximum_amplitude, attenuate_power(maximum_amplitude, range_db)

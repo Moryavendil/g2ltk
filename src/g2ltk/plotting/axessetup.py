@@ -3,8 +3,8 @@ import numpy as np
 from typing import Union, Tuple, Optional
 import math
 
-from g2ltk.arrtools import step, correct_limits, correct_extent
-from g2ltk.fourier import attenuate_power
+# attenuate_power from arrtools, not fourier: importing g2ltk.fourier (and scipy.signal) takes 0.2 s
+from g2ltk.arrtools import step, correct_limits, correct_extent, attenuate_power
 
 # The names g2ltk.plotting imports from this module: add new public functions here and to that import
 __all__ = ['colorbar_kw_default', 'set_yaxis_rad', 'set_yaxis_log',

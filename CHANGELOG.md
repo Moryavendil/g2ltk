@@ -84,6 +84,8 @@ updating code is a search and replace.
 - `plotting.set_screen_dpi`, to display the figures at their real size.
 - `plotting.cmap_from_white`, the colormap from white to a color.
 - `plotting.save_figure` and `plotting.saveif` take the folder of the files (`directory`, `'figures'` by default).
+- `arrtools.attenuate_power`, moved from `fourier` (where it is still available), so that `g2ltk.plotting` does not
+  import `g2ltk.fourier`.
 - `g2ltk.plotting` is imported without importing IPython, which only its Voilà helpers need (they import it when they
   are used; it is still installed by the extra `plot`).
 - `videoreading.get_frame_geometry_mkv`.

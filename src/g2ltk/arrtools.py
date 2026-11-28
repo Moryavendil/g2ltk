@@ -1,4 +1,6 @@
 from typing import Optional, Any, Tuple, Union
+import math
+
 import numpy as np
 from findiff import Diff
 
@@ -7,7 +9,7 @@ from g2ltk import customlog
 # The public names of this module
 __all__ = ['is_regularly_spaced', 'step', 'span', 'argval', 'interp_implicit_roots',
            'interp_roots', 'der', 'find_extrema', 'find_global_peak', 'find_global_max',
-           'correct_limits', 'correct_extent', 'gaussian', 'gaussian_unnormalized']
+           'correct_limits', 'correct_extent', 'attenuate_power', 'gaussian', 'gaussian_unnormalized']
 
 # QOL for manipulating arrays
 
@@ -317,6 +319,26 @@ def correct_extent(arr_x: np.ndarray, arr_y: np.ndarray, origin='upper') -> Tupl
     elif origin == 'lower':
         return xlim[0], xlim[1], ylim[0], ylim[1]
     raise ValueError(f"correct_extent: unsupported origin {origin!r}: use 'upper' or 'lower'.")
+
+
+# Decibels
+def attenuate_power(value, attenuation_factor_dB):
+    """
+    Returns the amplitude value attenuated by attenuation_factor_dB decibels (also g2ltk.fourier.attenuate_power).
+
+    Parameters
+    ----------
+    value : float or np.ndarray
+        The amplitude.
+    attenuation_factor_dB : float
+        The attenuation, in dB: 20 dB divides the amplitude by 10.
+
+    Returns
+    -------
+    float or np.ndarray
+        value / 10**(attenuation_factor_dB / 20)
+    """
+    return value / math.pow(10, attenuation_factor_dB / 20)
 
 
 # gaussian stuff
