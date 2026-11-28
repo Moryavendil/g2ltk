@@ -314,6 +314,29 @@ def test_save_frames_to_video_refuses_values_beyond_8_bits(tmp_path):
     assert not os.path.exists(tmp_path / 'video.mkv')
 
 
+def test_save_frames_to_video_in_a_folder_that_does_not_exist_raises(tmp_path):
+    # OpenCV did not write anything, and "Video ... saved" was printed
+    with pytest.raises(FileNotFoundError, match='does not exist'):
+        vr.save_frames_to_video(str(tmp_path / 'no_folder' / 'video'), np.zeros((3, 16, 16), np.uint8))
+
+
+def test_save_frames_to_video_with_a_codec_opencv_cannot_write_raises(tmp_path):
+    with pytest.raises(OSError, match="'ZZZZ'"):
+        vr.save_frames_to_video(str(tmp_path / 'video'), np.zeros((3, 16, 16), np.uint8), filetype='avi', codec='ZZZZ')
+
+
+@pytest.mark.parametrize('filetype', ['mkv', 'avi', 'mp4'])
+def test_save_frames_to_video_with_the_default_codecs(tmp_path, filetype):
+    # The default codec of avi videos, H264, cannot be written by the opencv-python packages: nothing was written
+    frames = np.zeros((3, 16, 16), np.uint8)
+    frames[:, 4:12, 4:12] = 200
+    vr.save_frames_to_video(str(tmp_path / 'video'), frames, filetype=filetype)
+    import cv2
+    video = cv2.VideoCapture(str(tmp_path / f'video.{filetype}'))
+    assert video.isOpened() and int(video.get(cv2.CAP_PROP_FRAME_COUNT)) == 3
+    video.release()
+
+
 def test_remove_background_of_frames_equal_to_it():
     # Frames equal to the background were divided by 0 (NaN)
     frames = np.full((2, 3, 3), 7, dtype=np.uint8)

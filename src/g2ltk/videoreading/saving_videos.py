@@ -18,16 +18,42 @@ __all__ = ['save_frames_to_video', 'save_acquisition_to_video', 'save_all_gcv_vi
 # save videos for easyvisualisation
 
 def save_frames_to_video(video_rawpath:str, frames:np.ndarray, fps:float = 25., filetype:str = 'mkv', codec:Optional[str] = None, resize_factor:int = 1):
-    """Saves frames as a video file (mkv with the FFV1 codec by default)."""
-    # codec ok : DIVX, XVID (trow error with mp4)
-    # couple ok : codec mp4v, filetype mp4
-    # couple ok : codec H264, filetype avi
+    """
+    Saves frames as a video file (mkv with the FFV1 codec by default).
+
+    Parameters
+    ----------
+    video_rawpath : str
+        The path of the video file, without its extension. Its folder must exist.
+    frames : np.ndarray
+        The frames, shaped (length, height, width), with values in [0, 255] (the videos are written in 8 bits).
+    fps : float, optional
+        The frame rate of the video. Default is 25.
+    filetype : str, optional
+        The extension of the video file: 'mkv' (default), 'avi' or 'mp4'.
+    codec : str, optional
+        The codec, as its four characters. The default depends on filetype: 'FFV1' (lossless) for mkv, 'MJPG' for avi,
+        'mp4v' for mp4.
+    resize_factor : int, optional
+        The factor by which the frames are resized (see resize_frames). Default is 1.
+
+    Raises
+    ------
+    ValueError
+        If the frames have values outside [0, 255].
+    FileNotFoundError
+        If the folder of the video does not exist.
+    OSError
+        If OpenCV cannot write a video with this codec and file type.
+    """
     # couple ok : codec FFV1, filetype mkv (LOSSLESS)
+    # couple ok : codec MJPG or XVID, filetype avi (H264 cannot be written by the opencv-python packages)
+    # couple ok : codec mp4v, filetype mp4
     if codec is None:
         if filetype == 'mkv':
             codec = 'FFV1'
         elif filetype == 'avi':
-            codec = 'H264'
+            codec = 'MJPG'
         elif filetype == 'mp4':
             codec = 'mp4v'
         else:
@@ -47,13 +73,19 @@ def save_frames_to_video(video_rawpath:str, frames:np.ndarray, fps:float = 25., 
     length, height, width = frames.shape
 
     video_path = video_rawpath + '.' + filetype
-
-    # THE NEW WAY
+    video_folder = os.path.dirname(os.path.abspath(video_path))
+    if not os.path.isdir(video_folder):
+        raise FileNotFoundError(f'Cannot save the video {video_path}: the folder {video_folder} does not exist.')
 
     force_print(f'Saving video {video_path}...', end='\r')
 
     fourcc = cv2.VideoWriter_fourcc(*codec)
     writer= cv2.VideoWriter(video_path, fourcc, fps, (width, height))
+    if not writer.isOpened():
+        # OpenCV does not raise: without this check, nothing is written
+        writer.release()
+        raise OSError(f'OpenCV cannot write the video {video_path} with the codec {codec!r}: use another codec, or '
+                      f'another filetype (mkv with FFV1, avi with MJPG, mp4 with mp4v).')
 
     for framenumber in range(length):
         writer.write( np.repeat(frames[framenumber], 3).reshape((height, width, 3)).astype(np.uint8, copy=False) )

@@ -36,6 +36,9 @@ updating code is a search and replace.
   pixels of the frames resized by `resize_frames`, whose centers are aligned with those of the original pixels:
   `(np.arange(n * f) + 0.5) / f - 0.5` instead of `np.arange(n * f) / f`, which was off by (f - 1) / (2 f) pixel (a
   quarter of a pixel for f = 2). Without resizing, they are unchanged.
+- `save_frames_to_video` raises `FileNotFoundError` if the folder of the video does not exist, and `OSError` if OpenCV
+  cannot write the video with the codec: it printed that the video was saved, and wrote nothing. The default codec of
+  avi videos is MJPG, instead of H264, which the opencv-python packages cannot write.
 - `resize_frames` keeps the dtype of the frames (16-bit frames stay 16-bit); `save_frames_to_video` raises
   `ValueError` for values outside [0, 255] instead of wrapping them around.
 - `plotting.fetch_styledict` raises `ValueError` for an unknown style, instead of using the default one.
