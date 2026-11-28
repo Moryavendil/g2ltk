@@ -114,6 +114,7 @@ updating code is a search and replace.
 - `g2ltk.plotting` is imported without importing IPython, which only its Voilà helpers need (they import it when they
   are used; it is still installed by the extra `plot`).
 - `videoreading.get_frame_geometry_mkv`.
+- `videoreading.camera_framenumbers_gcv`, the camera numbers of the frames recorded in a gcv video.
 - `.tif` images are read as tiff videos, like `.tiff` ones.
 - The docstrings document every parameter, and the exceptions raised.
 
@@ -127,6 +128,10 @@ updating code is a search and replace.
   extremum between the neighbours of its point. `estimate_signal_frequency` (with `bounds`) used it.
 - The frames of tiff videos numbered without leading zeros were read in the alphabetical order of their names
   (`img_0`, `img_1`, `img_10`, `img_11`, `img_2`...): the numbers in the names are now compared as numbers.
+- `missing_frames_in_framenumbers` and `are_there_missing_frames` compared the missing frames of a gcv video, numbered
+  by the camera, with the frame numbers given, which are positions among the frames recorded: frames read after a gap
+  were said to be missing, and the missing frames whose camera number was beyond the number of frames recorded were
+  not found. They now give the missing frames between the first and the last of the frames given.
 - `get_computer_timestamps` gave wrong values in `'ns'` and `'us'` (divided by 10⁶ and 10³ instead of multiplied).
 - `rpsd1d` doubled the one-sided spectrum along axis 0, whatever the axis of the transform (up to 50 % off for
   several signals transformed along their last axis).

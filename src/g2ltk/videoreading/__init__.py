@@ -982,8 +982,11 @@ def missing_frames(acquisition_path: Optional[str] = None,
     Returns
     -------
     list of list of int
-        the missing frames, by chunks of consecutive frames, numbered from the first frame of the video. Always empty
-        for the videos other than gcv, which have no frame numbers.
+        the missing frames, by chunks of consecutive frames, in the numbering of the camera from the first frame
+        recorded (0): the numbers the frames would have had if none were missing. They are not positions in the
+        frames read (the framenumbers of get_frames, get_times...): after a missing frame, the frames recorded have
+        a camera number larger than their position. Always empty for the videos other than gcv, which have no frame
+        numbers.
     """
     acquisition_path = resolve_acquisition_path(acquisition_path, dataset=dataset, acquisition=acquisition, root_path=root_path)
     if get_video_type(acquisition_path) == 'gcv':
@@ -1006,22 +1009,45 @@ _warned_lost_frames = set()
 
 def missing_frames_in_framenumbers(acquisition_path: Optional[str] = None, framenumbers: Optional[np.ndarray] = None,
                                    *, dataset: Optional[str] = None, acquisition: Optional[str] = None, root_path: Optional[str] = None) -> List:
-    """Returns the chunks of missing frames that are in `framenumbers`."""
+    """
+    Returns the chunks of missing frames (see missing_frames) between the first and the last of `framenumbers`.
+
+    Parameters
+    ----------
+    acquisition_path : str, optional
+        path to the acquisition
+    framenumbers : array-like of int, optional
+        the frames read (positions among the frames recorded, as in get_frames). The default (None) is all the frames
+        of the video.
+    dataset : str, optional
+        name of the dataset, or None if acquisition is a path
+    acquisition : str, optional
+        name of the acquisition in the dataset, or path to the acquisition if dataset is None
+    root_path : str, optional
+        folder containing the dataset (only used with dataset)
+
+    Returns
+    -------
+    list of list of int
+        the missing frames, by chunks of consecutive frames, in the numbering of the camera (see missing_frames),
+        that would have been between the first and the last of framenumbers.
+    """
     acquisition_path = resolve_acquisition_path(acquisition_path, dataset=dataset, acquisition=acquisition, root_path=root_path)
-    customlog.log_subtrace('func:get_acquisition_duration')
+    customlog.log_subtrace('func:missing_frames_in_framenumbers')
     all_missing_chunks = missing_frames(acquisition_path)
     explicit_framenumbers = format_framenumbers(acquisition_path, framenumbers)
-
-    # get the missing frames which are in the requested framenumbers
+    if len(all_missing_chunks) == 0 or len(explicit_framenumbers) == 0:
+        return []
+    # The missing frames are in the numbering of the camera, and framenumbers are positions among the frames recorded:
+    # they are compared through the camera numbers of the first and last frames read. Only gcv videos have missing
+    # frames, and camera numbers.
+    camera_numbers = camera_framenumbers_gcv(acquisition_path)
+    first, last = camera_numbers[explicit_framenumbers.min()], camera_numbers[explicit_framenumbers.max()]
     missing_chunks_in_framenumbers = []
     for chunk in all_missing_chunks:
-        chunk_missing = []
-        for frame in chunk:
-            if frame in explicit_framenumbers:
-                chunk_missing.append(frame)
+        chunk_missing = [frame for frame in chunk if first < frame < last]
         if len(chunk_missing) > 0:
             missing_chunks_in_framenumbers.append(chunk_missing)
-
     return missing_chunks_in_framenumbers
 
 def are_there_missing_frames(acquisition_path: Optional[str] = None, framenumbers: Optional[np.ndarray] = None,
@@ -1345,7 +1371,8 @@ from .reading_gcv import (Meta, Stamps, find_available_gcv, gcv_path_of, is_this
                           get_number_of_available_frames_gcv, get_acquisition_frequency_gcv,
                           get_acquisition_duration_gcv, get_times_gcv, get_frames_gcv, clear_gcv_cache, retrieve_meta,
                           get_frame_geometry_gcv, retrieve_stamps, get_number_of_available_frames_stamps,
-                          missing_framenumbers_gcv, identify_missing_framenumbers, get_camera_timestamps,
+                          missing_framenumbers_gcv, camera_framenumbers_gcv, identify_missing_framenumbers,
+                          get_camera_timestamps,
                           get_computer_timestamps, get_monotonic_timebound, get_regularly_spaced_stamps,
                           get_number_of_available_frames_rawvideo, get_frames_rawvideo)
 

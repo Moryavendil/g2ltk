@@ -12,7 +12,7 @@ __all__ = ['Meta', 'Stamps', 'find_available_gcv', 'gcv_path_of', 'is_this_a_gcv
            'get_number_of_available_frames_gcv', 'get_acquisition_frequency_gcv',
            'get_acquisition_duration_gcv', 'get_times_gcv', 'get_frames_gcv', 'clear_gcv_cache',
            'retrieve_meta', 'get_frame_geometry_gcv', 'retrieve_stamps',
-           'get_number_of_available_frames_stamps', 'missing_framenumbers_gcv',
+           'get_number_of_available_frames_stamps', 'missing_framenumbers_gcv', 'camera_framenumbers_gcv',
            'identify_missing_framenumbers', 'get_camera_timestamps', 'get_computer_timestamps',
            'get_monotonic_timebound', 'get_regularly_spaced_stamps',
            'get_number_of_available_frames_rawvideo', 'get_frames_rawvideo']
@@ -262,7 +262,8 @@ def missing_framenumbers_gcv(acquisition_path: str) -> List:
     Returns
     -------
     list of list of int
-        the missing frames, by chunks of consecutive frames, numbered from the first frame of the video
+        the missing frames, by chunks of consecutive frames, in the numbering of the camera from the first frame
+        recorded (0) (see camera_framenumbers_gcv): they are not positions among the frames recorded.
     """
     full_stamps = retrieve_stamps(acquisition_path)
     framenumbers = full_stamps['framenumber']
@@ -274,10 +275,31 @@ def missing_framenumbers_gcv(acquisition_path: str) -> List:
     for i in range(len(missing_gaps)):
         all_missing_chunks.append([])
         for j in range(missing_gaps[i]):
-            all_missing_chunks[i].append(first_missing_frames[i] + j)
+            all_missing_chunks[i].append(int(first_missing_frames[i] + j))
     customlog.log_trace(f'Missing frames for {acquisition_path}:')
     customlog.log_trace(f'{all_missing_chunks}')
     return all_missing_chunks
+
+def camera_framenumbers_gcv(acquisition_path: str) -> np.ndarray:
+    """
+    The numbers given by the camera to the frames recorded in a gcv video, from the first one (0).
+
+    The frame at position i (framenumber i of get_frames) has the camera number camera_framenumbers_gcv(...)[i]: it is
+    i until the first missing frame, and larger after it (see missing_framenumbers_gcv).
+
+    Parameters
+    ----------
+    acquisition_path : str
+        path to the acquisition
+
+    Returns
+    -------
+    np.ndarray
+        the camera numbers of the frames recorded, in the order of the video
+    """
+    framenumbers = retrieve_stamps(acquisition_path)['framenumber']
+    return framenumbers - framenumbers[0]
+
 
 def identify_missing_framenumbers(framenumbers:np.ndarray) -> np.ndarray:
     """

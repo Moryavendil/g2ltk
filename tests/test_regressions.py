@@ -247,6 +247,41 @@ def test_gcv_frames_can_be_modified():
     frames[0] = 0  # the consecutive frames were a read-only view of the bytes read
 
 
+def write_gcv_with_missing_frames(folder, camera_numbers) -> str:
+    """A gcv video of 256 x 256 frames (the meta of the test video), whose frames have these camera numbers"""
+    gcv_folder = str(folder) + '.gcv'
+    os.makedirs(gcv_folder)
+    shutil.copy(os.path.join(DATA_DIR, 'test_gcv.gcv', 'metainfo.meta'), gcv_folder)
+    with open(os.path.join(gcv_folder, 'stamps.stamps'), 'w') as stamps:
+        for number in camera_numbers:
+            stamps.write(f'{number}\t{number * 40_000_000}\t{number * 40}\n')
+    np.zeros((len(camera_numbers), 256, 256), np.uint8).tofile(os.path.join(gcv_folder, 'rawvideo.raw'))
+    return str(folder)
+
+
+@pytest.mark.skipif(not os.path.isdir(DATA_DIR), reason='No test data')
+@pytest.mark.parametrize('framenumbers, missing', [
+    ([3, 4], []),  # camera frames 6 and 7, after the missing ones
+    ([0, 1, 2], []),
+    ([2, 3], [[3, 4]]),
+    (None, [[3, 4]]),
+])
+def test_gcv_missing_frames_among_framenumbers(tmp_path, framenumbers, missing):
+    # The missing frames, numbered by the camera, were compared to the positions of the frames recorded: the frames 3
+    # and 4 read (camera frames 6 and 7) were said to be missing
+    acquisition_path = write_gcv_with_missing_frames(tmp_path / 'acq', [1, 2, 3, 6, 7])
+    assert vr.missing_frames(acquisition_path) == [[3, 4]]
+    assert vr.missing_frames_in_framenumbers(acquisition_path, framenumbers) == missing
+    assert vr.are_there_missing_frames(acquisition_path, framenumbers) == bool(missing)
+
+
+@pytest.mark.skipif(not os.path.isdir(DATA_DIR), reason='No test data')
+def test_gcv_missing_frames_beyond_the_number_of_frames_recorded(tmp_path):
+    # Only the missing frames whose camera number was below the number of frames recorded were found among them
+    acquisition_path = write_gcv_with_missing_frames(tmp_path / 'acq', [0, 1, 9])
+    assert vr.missing_frames_in_framenumbers(acquisition_path) == [list(range(2, 9))]
+
+
 @pytest.mark.skipif(not os.path.isdir(DATA_DIR), reason='No test data')
 def test_gcv_number_of_frames_with_two_rawvideo_files(tmp_path):
     # Two raw video files were not detected (the check was > 2)

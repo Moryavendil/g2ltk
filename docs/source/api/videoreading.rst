@@ -131,6 +131,7 @@ GevCapture videos (gcv)
 .. autofunction:: retrieve_stamps
 .. autofunction:: get_number_of_available_frames_stamps
 .. autofunction:: missing_framenumbers_gcv
+.. autofunction:: camera_framenumbers_gcv
 .. autofunction:: identify_missing_framenumbers
 .. autofunction:: get_camera_timestamps
 .. autofunction:: get_computer_timestamps
