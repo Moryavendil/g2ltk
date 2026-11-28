@@ -1,6 +1,7 @@
-from typing import Dict, Optional, List
+from typing import Dict, Optional, List, Tuple
 import numpy as np
 import os # to navigate in the directories
+import re
 
 from .. import customlog
 from . import split_acquisition_path
@@ -23,9 +24,24 @@ def _is_a_tiff_image(filename: str) -> bool:
     """Whether a file name has the extension of a tiff image (.tiff or .tif, in any case)."""
     return filename.lower().endswith(_TIFF_EXTENSIONS)
 
+_NUMBERS = re.compile(r'(\d+)')
+
+
+def _natural_order(filename: str) -> Tuple[list, str]:
+    """
+    The key sorting file names with their numbers compared as numbers: 'img_2.tif' before 'img_10.tif' (in the
+    alphabetical order, 'img_10.tif' is before 'img_2.tif'). The name itself breaks the ties ('img_01', 'img_1').
+    """
+    parts = _NUMBERS.split(filename)  # texts at even positions, numbers at odd positions
+    return [int(part) if i_part % 2 else part for i_part, part in enumerate(parts)], filename
+
+
 def _tiff_images(acquisition_path: str) -> List[str]:
-    """The tiff images of a folder, sorted by name: the frames of the video, in order."""
-    return sorted(f for f in os.listdir(acquisition_path) if _is_a_tiff_image(f))
+    """
+    The tiff images of a folder: the frames of the video, in order. They are sorted by name, with the numbers in the
+    names compared as numbers, so that the frames numbered without leading zeros (img_2, img_10) are in order.
+    """
+    return sorted((f for f in os.listdir(acquisition_path) if _is_a_tiff_image(f)), key=_natural_order)
 
 def _tiff_metadata(image_path: str) -> dict:
     """The tags of a tiff image, by name (or by number for the tags that PIL does not name)."""

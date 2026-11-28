@@ -304,6 +304,16 @@ def test_tif_extension(tmp_path):
     assert vr.find_available_tiffs(str(tmp_path / 'dataset')) == ['acq']
 
 
+def test_tiff_frames_numbered_without_leading_zeros_are_in_order(tmp_path):
+    # The images were sorted alphabetically: img_0, img_1, img_10, img_11, img_2...
+    from PIL import Image
+    folder = tmp_path / 'acq'
+    folder.mkdir()
+    for i_frame in [11, 0, 2, 10, 1, 9]:
+        Image.fromarray(np.full((3, 4), i_frame, dtype=np.uint8)).save(folder / f'img_{i_frame}.tif')
+    np.testing.assert_array_equal(vr.get_frames(str(folder))[:, 0, 0], [0, 1, 2, 9, 10, 11])
+
+
 def test_empty_folder_is_not_a_tiff_video(tmp_path):
     # find_available_tiffs listed empty folders (np.prod of an empty list is 1)
     (tmp_path / 'empty').mkdir()

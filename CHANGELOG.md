@@ -125,6 +125,8 @@ updating code is a search and replace.
 - `find_global_peak` and `find_global_max` "refined" a peak to the closest extremum, wherever it was: a maximum at an
   edge of the array was moved to another, smaller peak (e.g. 2.1 instead of 10). The peak is refined only with an
   extremum between the neighbours of its point. `estimate_signal_frequency` (with `bounds`) used it.
+- The frames of tiff videos numbered without leading zeros were read in the alphabetical order of their names
+  (`img_0`, `img_1`, `img_10`, `img_11`, `img_2`...): the numbers in the names are now compared as numbers.
 - `get_computer_timestamps` gave wrong values in `'ns'` and `'us'` (divided by 10⁶ and 10³ instead of multiplied).
 - `rpsd1d` doubled the one-sided spectrum along axis 0, whatever the axis of the transform (up to 50 % off for
   several signals transformed along their last axis).

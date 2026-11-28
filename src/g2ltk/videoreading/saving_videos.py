@@ -9,6 +9,7 @@ from .. import customlog
 from . import are_there_missing_frames, resize_frames, find_available_videos, get_frames, get_times, format_framenumbers
 from . import generate_acquisition_path, split_acquisition_path
 from . import is_this_a_gcv, get_video_type
+from .reading_tiffs import _tiff_images
 
 # The names g2ltk.videoreading imports from this module: add new public functions here and to that import
 __all__ = ['save_frames_to_video', 'save_acquisition_to_video', 'save_all_gcv_videos',
@@ -154,8 +155,7 @@ def convert_tiff_to_gcv(acquisition_path, acquisition_frequency, exposure_time, 
     from PIL import Image
     from PIL.TiffTags import TAGS
 
-    all_images = os.listdir(acquisition_path)
-    all_images.sort()
+    all_images = _tiff_images(acquisition_path)
     with Image.open(os.path.join(acquisition_path, all_images[0])) as img_metaprobe:
         tiff_meta_dict = {TAGS.get(key, str(key)) : img_metaprobe.tag[key] for key in img_metaprobe.tag_v2}
 
