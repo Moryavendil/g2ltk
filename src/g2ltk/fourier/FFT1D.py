@@ -268,10 +268,36 @@ def ft1d(sig: complexarray1D, x: Optional[floatarray1D] = None,
     return fft.fftshift(sig_hat, axes=axis) * step(x)
 
 
-def ift1d(sig_hat: complexarray1D, xdual: Optional[np.ndarray] = None, axis: int = -1):
-    """Inverse Fourier transform of a 1-D signal (the inverse of ft1d)."""
+def _duration(n: int, x: Optional[np.ndarray]) -> float:
+    """The span of n samples of coordinates x: n * step(x), and n for x=None (a spacing of 1)."""
+    return n * step(x)
 
-    return fft.ifft(np.fft.ifftshift(sig_hat, axes=axis), norm='backward', axis=axis) * span(xdual)
+
+def _dual_span(xdual: Optional[np.ndarray]) -> float:
+    """The span of the frequencies xdual (1 / step of the coordinates), and 1 for xdual=None (a spacing of 1)."""
+    return 1. if xdual is None else span(xdual)
+
+
+def ift1d(sig_hat: complexarray1D, xdual: Optional[np.ndarray] = None, axis: int = -1):
+    """
+    Inverse Fourier transform of a 1-D signal (the inverse of ft1d).
+
+    Parameters
+    ----------
+    sig_hat : np.ndarray
+        The Fourier transform, as given by ft1d.
+    xdual : np.ndarray, optional
+        The frequencies of sig_hat (see dual1d). The default (None) is the frequencies of coordinates with a spacing
+        of 1, as ft1d with x=None.
+    axis : int, optional
+        The axis along which the transform is computed. The default is -1 (the last one).
+
+    Returns
+    -------
+    np.ndarray
+        The signal (complex).
+    """
+    return fft.ifft(np.fft.ifftshift(sig_hat, axes=axis), norm='backward', axis=axis) * _dual_span(xdual)
 
 
 # Power:
@@ -347,7 +373,7 @@ def psd1d(sig: np.ndarray, x: Optional[np.ndarray] = None,
     ### Step 3: compute the PSD (Power Spectral Density)
     # Assuming that the signal is periodic, then PSD = ESD / duration
     # Thus if the unit of z(t) is [V(s)], then the unit of PSD(z)$ is [V^2/Hz(Hz)]
-    return esd / span(x)
+    return esd / _duration(sig.shape[axis], x)
 
 
 @alias_argument('zpf', 'zero_pad_factor')
@@ -404,7 +430,7 @@ def rpsd1d(sig: floatarray1D, x: Optional[np.ndarray] = None,
     ### Step 3: compute the PSD (Power Spectral Density)
     # Assuming that the signal is periodic, then PSD = ESD / duration
     # Thus if the unit of z(t) is [V(s)], then the unit of PSD(z)$ is [V^2/Hz(Hz)]
-    return esd / span(x)
+    return esd / _duration(sig.shape[axis], x)
 
 
 @alias_argument('zpf', 'zero_pad_factor')

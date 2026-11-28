@@ -40,6 +40,7 @@ updating code is a search and replace.
   (`videoreading.__ROOT_PATH__`, still set by `set_default_root_path`), the folder of the saved data
   (`datasaving.save_directory`, `index_name`, `index_path`) and the screen resolution. The paths are absolute: e.g.
   `generate_acquisition_path('acq', dataset='ds')` gives `/path/of/the/current/folder/ds/acq` instead of `./ds/acq`.
+- `arrtools.span(None)` (and `fourier.span(None)`) raises `TypeError`, instead of returning 1 with a warning.
 - `fourier.peak_contour2d`, `peak_vicinity2d` and `power_near_peak2d` take `DEFAULT_PEAK_MAX_AREA` and
   `DEFAULT_PEAK_MIN_CIRCULARITY` as default values of `peak_max_area` and `peak_min_circularity`, instead of None.
 
@@ -118,6 +119,9 @@ updating code is a search and replace.
 
 ### Fixed
 
+- `psd1d`, `rpsd1d`, `psd2d` and `rpsd2d` without `x` (or `y`) were N times too large (N0·N1 in 2-D), and warned that
+  the result was meaningless: they were divided by `span(None)`, 1, instead of the duration of the signal. Without
+  coordinates, the spacing is 1, as documented.
 - `get_computer_timestamps` gave wrong values in `'ns'` and `'us'` (divided by 10⁶ and 10³ instead of multiplied).
 - `rpsd1d` doubled the one-sided spectrum along axis 0, whatever the axis of the transform (up to 50 % off for
   several signals transformed along their last axis).

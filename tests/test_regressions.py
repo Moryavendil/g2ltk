@@ -47,6 +47,36 @@ def test_welch1d_has_the_frequencies_of_dual1d(N, welch_factor):
     assert len(ft.rwelch1d(sig, x=t, welch_factor=welch_factor, nfft='auto')) == len(ft.rdual1d(t, nfft='auto'))
 
 
+@pytest.mark.parametrize('function', [ft.psd1d, ft.rpsd1d])
+@pytest.mark.parametrize('zpf', [1, 3])
+def test_psd1d_without_x_has_a_spacing_of_1(function, zpf):
+    # Without x, the PSD was divided by span(None) = 1 instead of the duration N: N times too large
+    sig = np.random.default_rng(1).normal(size=(2, 100))
+    np.testing.assert_allclose(function(sig, zpf=zpf), function(sig, x=np.arange(100.), zpf=zpf))
+
+
+@pytest.mark.parametrize('function', [ft.psd2d, ft.rpsd2d])
+def test_psd2d_without_x_and_y_has_a_spacing_of_1(function):
+    # Without x and y, the PSD was divided by span(None) ** 2 = 1 instead of N0 * N1
+    z = np.random.default_rng(2).normal(size=(30, 40))
+    np.testing.assert_allclose(function(z), function(z, x=np.arange(40.), y=np.arange(30.)))
+
+
+def test_psd1d_without_x_gives_the_power_of_the_signal():
+    # Parseval: the integral of the PSD over the frequencies is the mean power of the signal
+    sig = np.random.default_rng(3).normal(size=256)
+    f = ft.dual1d(np.arange(256.))
+    assert np.sum(ft.psd1d(sig)) * (f[1] - f[0]) == pytest.approx(np.var(sig))
+
+
+def test_ift_without_frequencies_inverts_ft_without_coordinates():
+    rng = np.random.default_rng(4)
+    sig = rng.normal(size=64)
+    np.testing.assert_allclose(ft.ift1d(ft.ft1d(sig, remove_mean=False)).real, sig, atol=1e-12)
+    z = rng.normal(size=(16, 24))
+    np.testing.assert_allclose(ft.ift2d(ft.ft2d(z, remove_mean=False)).real, z, atol=1e-12)
+
+
 def test_hilbert_of_an_integer_signal():
     # The mean of an integer signal could not be removed in place (UFuncTypeError)
     sig = np.array([0, 3, 5, 3, 0, -3, -5, -3, 1])

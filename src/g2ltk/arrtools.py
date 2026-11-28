@@ -83,16 +83,23 @@ def span(arr: Optional[np.ndarray]) -> float:
 
     Parameters
     ----------
-    arr : np.ndarray or None
-        If None, returns 1. for convenience and fast prototyping, with a warning since the result is then meaningless.
+    arr : np.ndarray
+        The array, sorted and regularly spaced (e.g. coordinates).
 
     Returns
     -------
     float
+
+    Raises
+    ------
+    TypeError
+        If arr is None: the span of coordinates that are not given is not defined (it depends on the number of
+        points, unlike step(None), which is 1).
+    ValueError
+        If the array has less than 2 points (see step).
     """
     if arr is None:
-        customlog.log_warning('span: the array is None, returning 1. (the result is meaningless)')
-        return 1.
+        raise TypeError('span: the array is None: the span of coordinates that are not given is not defined.')
     return len(arr) * step(arr)
 
 

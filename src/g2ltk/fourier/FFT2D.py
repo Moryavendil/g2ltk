@@ -5,10 +5,10 @@ from skimage import filters  # filters.window for 2D FFT windowing
 from scipy import fft
 
 from g2ltk import customlog
-from g2ltk.arrtools import step, span
+from g2ltk.arrtools import step
 from . import floatarray1D, floatarray2D, complexarray2D, attenuate_power, alias_argument, DEFAULT_WINDOW
 from .FFTHelp import sanitize_nfft_2d, sanitize_zpf_2d, dtype_nfft_2d, dtype_zpf_2d, dtype_shift_2d, split_2d_argument
-from .FFT1D import dual1d, rdual1d
+from .FFT1D import dual1d, rdual1d, _duration, _dual_span
 
 # The names g2ltk.fourier imports from this module: add new public functions here and to that import
 __all__ = ['dual2d', 'rdual2d', 'prepare_signal_for_ft2d', 'ft2d', 'rft2d', 'ift2d', 'riesz2d',
@@ -303,8 +303,27 @@ def rft2d(arr: floatarray2D, x: Optional[floatarray1D] = None, y: Optional[float
 
 def ift2d(sig_hat: complexarray2D, xdual: Optional[np.ndarray] = None, ydual: Optional[np.ndarray] = None,
           norm: Optional[str] = 'backward'):
-    """Inverse Fourier transform of a 2-D field (the inverse of ft2d)."""
-    return fft.ifft2(np.fft.ifftshift(sig_hat), norm=norm) * span(xdual) * span(ydual)
+    """
+    Inverse Fourier transform of a 2-D field (the inverse of ft2d).
+
+    Parameters
+    ----------
+    sig_hat : np.ndarray
+        The Fourier transform, as given by ft2d.
+    xdual : np.ndarray, optional
+        The frequencies along axis 1 (see dual2d). The default (None) is the frequencies of coordinates with a
+        spacing of 1, as ft2d with x=None.
+    ydual : np.ndarray, optional
+        The frequencies along axis 0. The default (None) is the frequencies of coordinates with a spacing of 1.
+    norm : str, optional
+        The scipy.fft normalization. Keep 'backward' (default) for the units to be right.
+
+    Returns
+    -------
+    np.ndarray
+        The field (complex).
+    """
+    return fft.ifft2(np.fft.ifftshift(sig_hat), norm=norm) * _dual_span(xdual) * _dual_span(ydual)
 
 
 ### Riesz transform
@@ -666,7 +685,7 @@ def psd2d(z: np.ndarray, x: Optional[np.ndarray] = None, y: Optional[np.ndarray]
     ### Step 3 : compute the PSD (Power Spectral Density)
     # Assuming that the signal is 2-D periodic, then PSD = ESD / (duration_1.duration_2)
     # Thus if the unit of z(t, x) is [V(s, mm)], then the unit of PSD(z)$ is [V^2/Hz/mm^{-1}(Hz, mm-1)]
-    return esd / span(x) / span(y)
+    return esd / _duration(z.shape[1], x) / _duration(z.shape[0], y)
 
 
 @alias_argument('zpf', 'zero_pad_factor')
@@ -723,7 +742,7 @@ def rpsd2d(z: np.ndarray, x: Optional[np.ndarray] = None, y: Optional[np.ndarray
     ### Step 3 : compute the PSD (Power Spectral Density)
     # Assuming that the signal is 2-D periodic, then PSD = ESD / (duration_1.duration_2)
     # Thus if the unit of z(t, x) is [V(s, mm)], then the unit of PSD(z)$ is [V^2/Hz/mm^{-1}(Hz, mm-1)]
-    return esd / span(x) / span(y)
+    return esd / _duration(z.shape[1], x) / _duration(z.shape[0], y)
 
 
 ### 2D peak finding (life is pain)

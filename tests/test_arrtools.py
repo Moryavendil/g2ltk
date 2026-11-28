@@ -68,9 +68,10 @@ def test_span_is_one_step_more_than_max_minus_min():
     assert arrtools.span(np.arange(5.)) == pytest.approx(5.)
 
 
-def test_span_none_warns(capsys):
-    assert arrtools.span(None) == 1.
-    assert 'WARN' in capsys.readouterr().out
+def test_span_none_raises():
+    # It returned 1 with a warning: the span of coordinates that are not given depends on their number
+    with pytest.raises(TypeError, match='None'):
+        arrtools.span(None)
 
 
 def test_argval():
