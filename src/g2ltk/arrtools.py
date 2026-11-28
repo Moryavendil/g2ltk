@@ -245,8 +245,9 @@ def find_global_peak(y: np.ndarray, x: Optional[np.ndarray] = None, peak_categor
     Finds the position of the global peak of y(x), with subpixel resolution.
 
     It first takes the point of y with the largest value (of abs(y), y or -y depending on peak_category), then refines its
-    position by taking the closest extremum found by find_extrema (where the derivative vanishes).
-    If no extremum can be found, the position of the point itself is returned.
+    position with the extremum found by find_extrema (where the derivative vanishes) between the neighbours of this
+    point. If there is none (e.g. the peak is at an edge of the array), the position of the point itself is returned:
+    an extremum further away is another, smaller peak.
 
     Parameters
     ----------
@@ -272,25 +273,30 @@ def find_global_peak(y: np.ndarray, x: Optional[np.ndarray] = None, peak_categor
     """
     if x is None:
         x = np.arange(len(y))
-    gross_peak_position = None
     if peak_category == 'raw' or peak_category == 'all' or peak_category == 'minmax':
         peak_category = 'raw'
-        gross_peak_position = x[np.abs(y).argmax()]
+        i_peak = int(np.abs(y).argmax())
     elif peak_category == 'max':
-        gross_peak_position = x[y.argmax()]
+        i_peak = int(np.argmax(y))
     elif peak_category == 'min':
-        gross_peak_position = x[y.argmin()]
+        i_peak = int(np.argmin(y))
     else:
         raise ValueError(f"find_global_peak: unsupported peak category {peak_category!r}: "
                          f"use 'max', 'min' or 'raw'.")
+    gross_peak_position = x[i_peak]
 
     try:
         peaks_positions = find_extrema(y, x=x, peak_category=peak_category)
-        precise_peak_position = peaks_positions[argval(peaks_positions, gross_peak_position)]
-        return precise_peak_position
     except (ValueError, IndexError):
-        # no extremum found (ValueError), or too few points to find one (IndexError)
+        # too few points to find an extremum
         return gross_peak_position
+    # The extremum of this peak is between the neighbours of its point: the others are other peaks
+    neighbours = x[max(i_peak - 1, 0)], x[min(i_peak + 1, len(x) - 1)]
+    near = (peaks_positions >= min(neighbours)) & (peaks_positions <= max(neighbours))
+    peaks_positions = peaks_positions[near]
+    if len(peaks_positions) == 0:
+        return gross_peak_position
+    return peaks_positions[argval(peaks_positions, gross_peak_position)]
 
 
 def find_global_max(y: np.ndarray, x: Optional[np.ndarray] = None) -> float:

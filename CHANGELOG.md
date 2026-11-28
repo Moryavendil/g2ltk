@@ -122,6 +122,9 @@ updating code is a search and replace.
 - `psd1d`, `rpsd1d`, `psd2d` and `rpsd2d` without `x` (or `y`) were N times too large (N0·N1 in 2-D), and warned that
   the result was meaningless: they were divided by `span(None)`, 1, instead of the duration of the signal. Without
   coordinates, the spacing is 1, as documented.
+- `find_global_peak` and `find_global_max` "refined" a peak to the closest extremum, wherever it was: a maximum at an
+  edge of the array was moved to another, smaller peak (e.g. 2.1 instead of 10). The peak is refined only with an
+  extremum between the neighbours of its point. `estimate_signal_frequency` (with `bounds`) used it.
 - `get_computer_timestamps` gave wrong values in `'ns'` and `'us'` (divided by 10⁶ and 10³ instead of multiplied).
 - `rpsd1d` doubled the one-sided spectrum along axis 0, whatever the axis of the transform (up to 50 % off for
   several signals transformed along their last axis).

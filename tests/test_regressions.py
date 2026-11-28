@@ -23,6 +23,24 @@ def quiet_logs():
         yield
 
 
+### ARRTOOLS
+
+@pytest.mark.parametrize('peak_category', ['max', 'raw'])
+def test_global_peak_at_an_edge_is_not_moved_to_another_peak(peak_category):
+    # The maximum, at the edge, was "refined" to the closest extremum, a smaller peak far from it
+    x = np.linspace(0, 10, 101)
+    y = x + 0.5 * np.exp(-(x - 2) ** 2 / 0.1)
+    assert g2ltk.arrtools.find_global_peak(y, x, peak_category=peak_category) == 10.
+    assert g2ltk.arrtools.find_global_peak(-y, x, peak_category='min') == 10.
+
+
+def test_global_peak_is_still_refined_between_the_samples():
+    x = np.linspace(0, 10, 50)
+    y = np.exp(-(x - 6.3) ** 2) + 0.5 * np.exp(-(x - 2) ** 2)
+    assert g2ltk.arrtools.find_global_max(y, x) == pytest.approx(6.3, abs=0.01)
+    assert g2ltk.arrtools.find_global_max(y, x) != x[np.argmax(y)]
+
+
 ### FOURIER
 
 @pytest.mark.parametrize('N', [64, 65])
