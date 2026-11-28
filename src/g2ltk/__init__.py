@@ -33,7 +33,7 @@ def force_print(text:str, flush:bool=True, end:str='\n', padding:bool=True):
     print(text, flush=flush, end=end)
 
 
-__version__ = '1.3.4'
+__version__ = '2.0.0.dev0'  # in development: 2.0.0 is not released yet
 
 import warnings
 
