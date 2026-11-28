@@ -64,6 +64,10 @@ updating code is a search and replace.
   padding, a cell is a pixel: nothing changes.
 - `fourier.peak_contour2d`, `peak_vicinity2d` and `power_near_peak2d` take `DEFAULT_PEAK_MAX_AREA` and
   `DEFAULT_PEAK_MIN_CIRCULARITY` as default values of `peak_max_area` and `peak_min_circularity`, instead of None.
+- `videoreading.get_regularly_spaced_stamps` numbers the frames (`start_framenumber`, `end_framenumber`, and the
+  missing frames it warns about) by the camera from the first frame recorded (0), like `missing_frames` and
+  `camera_framenumbers_gcv`, instead of with the camera numbers of the stamps file, which start at 1 or at any other
+  number. For a video whose camera numbers start at 1, subtract 1 from the frame numbers given.
 
 ### Renamed
 

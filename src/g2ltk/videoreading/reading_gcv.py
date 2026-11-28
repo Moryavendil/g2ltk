@@ -409,23 +409,27 @@ def get_monotonic_timebound(acquisition_path:str, framenumbers:Optional[np.ndarr
 
 def get_regularly_spaced_stamps(full_stamps:Stamps, start_framenumber:int = 0, end_framenumber:int = -1, interval:int  = 1) -> Stamps:
     """
-    This functions gives a selection of stamps that the user wants, from all the stamps available according to the stamps file.
+    The stamps of regularly spaced frames, among all the stamps of a gcv video.
+
+    The frames are numbered like the missing frames (see missing_frames and camera_framenumbers_gcv): by the camera,
+    from the first frame recorded (0). The frames selected are evenly spaced in time, but some of them can be missing.
 
     Parameters
     ----------
     full_stamps : dict
-        All the stamps available (see retrieve_stamps)
+        All the stamps of the video (see retrieve_stamps)
     start_framenumber : int, optional
-        Default is 0
+        The first frame, numbered by the camera from the first frame recorded. Default is 0, the first frame recorded.
     end_framenumber : int, optional
-        Default is -1, for the last frame
+        The last frame, numbered by the camera from the first frame recorded. Default is -1, for the last frame recorded.
     interval : int, optional
-        Default is 1
+        The number of frames from one frame selected to the next. Default is 1.
 
     Returns
     -------
     dict
-        the stamps of the frames from start_framenumber to end_framenumber, every interval frames
+        the stamps (as in the stamps file) of the frames from start_framenumber to end_framenumber, every interval
+        frames: fewer if some of them are missing (warned about)
 
     Raises
     ------
@@ -434,7 +438,8 @@ def get_regularly_spaced_stamps(full_stamps:Stamps, start_framenumber:int = 0, e
     ValueError
         If start_framenumber is after end_framenumber, or interval is not positive.
     """
-    all_framenumbers = full_stamps['framenumber']
+    # numbered by the camera from the first frame recorded (0), like the missing frames (see camera_framenumbers_gcv)
+    all_framenumbers = full_stamps['framenumber'] - full_stamps['framenumber'][0]
     last_framenumber = all_framenumbers[-1]
     # Putting end_frame = -1 means the end frame is the last frame
     if end_framenumber == -1:

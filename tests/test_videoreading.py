@@ -1115,18 +1115,34 @@ def test_regularly_spaced_stamps(tmp_path):
     np.testing.assert_array_equal(selected['framenumber'], [1, 5, 9])
 
 
+def test_regularly_spaced_stamps_are_numbered_from_the_first_frame_recorded():
+    # the camera numbers of the reference video start at 1: frame 0 is the first one recorded, like for missing_frames
+    stamps = vr.retrieve_stamps(path_of('test_gcv'))
+    assert stamps['framenumber'][0] == 1
+    selected = vr.get_regularly_spaced_stamps(stamps, start_framenumber=0, end_framenumber=10, interval=5)
+    np.testing.assert_array_equal(selected['framenumber'], [1, 6, 11])  # the stamps, as in the stamps file
+    np.testing.assert_array_equal(selected['camera_time'], stamps['camera_time'][[0, 5, 10]])
+    # up to the last frame recorded: 20, numbered from the first one
+    selected = vr.get_regularly_spaced_stamps(stamps, start_framenumber=15)
+    np.testing.assert_array_equal(selected['framenumber'], [16, 17, 18, 19, 20, 21])
+    with pytest.raises(IndexError, match=r'after the last recorded frame \(20\)'):
+        vr.get_regularly_spaced_stamps(stamps, start_framenumber=21)
+
+
 def test_regularly_spaced_stamps_with_missing_frames(tmp_path, capsys):
-    stamps = stamps_of(tmp_path, [0, 1, 2, 5, 6, 7, 8])
+    # camera numbers from 1: the frames 4 and 5 are missing, which are 3 and 4 from the first frame recorded
+    stamps = stamps_of(tmp_path, [1, 2, 3, 6, 7, 8, 9])
+    assert vr.missing_frames(str(tmp_path / 'acq')) == [[3, 4]]
     with customlog.verbosity('warning'):
         selected = vr.get_regularly_spaced_stamps(stamps, interval=2)
-    np.testing.assert_array_equal(selected['framenumber'], [0, 2, 6, 8])  # 4 is missing
+    np.testing.assert_array_equal(selected['framenumber'], [1, 3, 7, 9])  # 5 is missing
     output = capsys.readouterr().out
-    assert 'Frames [3, 4] are missing' in output  # as plain integers (not [np.int64(3), np.int64(4)])
+    assert 'Frames [3, 4] are missing' in output  # like missing_frames, and as plain integers (not np.int64(3))
     assert 'not be evenly spaced' in output
     # missing frames outside of the frames selected
     with customlog.verbosity('warning'):
         selected = vr.get_regularly_spaced_stamps(stamps, start_framenumber=5)
-    np.testing.assert_array_equal(selected['framenumber'], [5, 6, 7, 8])
+    np.testing.assert_array_equal(selected['framenumber'], [6, 7, 8, 9])
     assert 'evenly spaced' not in capsys.readouterr().out
 
 
