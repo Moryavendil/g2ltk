@@ -508,9 +508,9 @@ def test_acquisition_path_with_wrong_extension(acquisition):
             assert not vr.is_this_a_video(path_of(acquisition) + extension)
 
 
-def make_dataset(tmp_path, links):
-    """Creates tmp_path/dataset with symlinks {name in the dataset: reference video in test_data}"""
-    dataset_path = tmp_path / 'dataset'
+def make_dataset(tmp_path, links, name='dataset'):
+    """Creates tmp_path/name with symlinks {name in the dataset: reference video in test_data}"""
+    dataset_path = tmp_path / name
     dataset_path.mkdir()
     for name, filename in links.items():
         (dataset_path / name).symlink_to(os.path.abspath(os.path.join(DATA_DIR, filename)))
@@ -1000,3 +1000,444 @@ def test_reading_frames_opens_the_video_file_twice(monkeypatch):
     opened.clear()
     vr.get_frames(path_of('test_mp4'), framenumbers=[0])
     assert len(opened) == 2
+
+
+### TIMES
+
+@pytest.mark.parametrize('acquisition', ACQUISITIONS)
+def test_default_time_unit_is_the_second(acquisition):
+    acquisition_path = path_of(acquisition)
+    np.testing.assert_allclose(vr.get_times(acquisition_path), vr.get_t_s(acquisition_path))
+    expected_duration_s = (EXPECTED[acquisition]['n_frames'] - 1) / EXPECTED[acquisition]['fps']
+    assert vr.get_acquisition_duration(acquisition_path) == pytest.approx(expected_duration_s)
+
+
+@pytest.mark.parametrize('acquisition', ACQUISITIONS)
+def test_duration_of_no_frames(acquisition):
+    assert vr.get_acquisition_duration(path_of(acquisition), framenumbers=[]) == 0.
+
+
+### GCV VIDEOS WRITTEN BY THE TESTS: MISSING FRAMES, INCOMPLETE OR MALFORMED FILES
+
+GCV_HEIGHT, GCV_WIDTH = 4, 6
+
+
+def gcv_frames(n_frames: int) -> np.ndarray:
+    """The frames of the videos of write_gcv: frame i is filled with i"""
+    return np.repeat(np.arange(n_frames, dtype=np.uint8), GCV_HEIGHT * GCV_WIDTH).reshape(n_frames, GCV_HEIGHT, GCV_WIDTH)
+
+
+def write_gcv(folder, camera_numbers, interval_ms: int = 10, capture_frequency: float = 99.) -> str:
+    """
+    A gcv video of frames of 4 x 6 px (see gcv_frames), whose frames have these camera numbers.
+
+    The camera takes a frame every interval_ms (camera time: camera_number * interval_ms), and the computer times start
+    at 1000 ms. The nominal capture frequency of the meta file (99 Hz) differs from the one of the timestamps (100 Hz),
+    to tell them apart.
+    """
+    gcv_folder = str(folder) + '.gcv'
+    os.makedirs(gcv_folder)
+    with open(os.path.join(gcv_folder, 'metainfo.meta'), 'w') as meta_file:
+        meta_file.write(f'cameraRegionWidth={GCV_WIDTH}\ncameraRegionHeight={GCV_HEIGHT}\nusingROI=false\n'
+                        f'pixelFormat="Mono8"\ncaptureFrequency={capture_frequency}\n')
+    with open(os.path.join(gcv_folder, 'stamps.stamps'), 'w') as stamps_file:
+        for number in camera_numbers:
+            stamps_file.write(f'{number}\t{number * interval_ms * 10**6}\t{1000 + number * interval_ms}\n')
+    gcv_frames(len(camera_numbers)).tofile(os.path.join(gcv_folder, 'rawvideo.raw'))
+    return str(folder)
+
+
+def test_gcv_times_with_missing_frames(tmp_path):
+    # the camera frames 3 and 4 were not recorded: the times of the frames after them are those of the camera
+    acquisition_path = write_gcv(tmp_path / 'acq', [0, 1, 2, 5, 6])
+    assert vr.get_number_of_available_frames(acquisition_path) == 5
+    np.testing.assert_array_equal(vr.camera_framenumbers_gcv(acquisition_path), [0, 1, 2, 5, 6])
+    np.testing.assert_allclose(vr.get_t_s(acquisition_path), [0, 0.01, 0.02, 0.05, 0.06])
+    np.testing.assert_allclose(vr.get_t_ms(acquisition_path, framenumbers=[2, 3]), [20, 50])
+    assert vr.get_acquisition_duration(acquisition_path, unit='ms') == pytest.approx(60)
+    assert vr.get_acquisition_duration(acquisition_path, framenumbers=[3, 4], unit='ms') == pytest.approx(10)
+    # the frames read are the ones recorded, in order
+    np.testing.assert_array_equal(vr.get_frames(acquisition_path), gcv_frames(5))
+
+
+def test_gcv_frequency_with_missing_frames_is_the_nominal_one(tmp_path):
+    # from the camera timestamps (every 10 ms) if no frame is missing, else from the meta file (99 Hz): the timestamps
+    # of a video with missing frames are not evenly spaced
+    complete = write_gcv(tmp_path / 'complete', [0, 1, 2, 3, 4])
+    assert vr.get_acquisition_frequency(complete, unit='Hz') == pytest.approx(100.)
+    incomplete = write_gcv(tmp_path / 'incomplete', [0, 1, 2, 5, 6])
+    assert vr.get_acquisition_frequency(incomplete, unit='Hz') == pytest.approx(99.)
+
+
+def test_describe_gcv_with_missing_frames(tmp_path, capsys):
+    acquisition_path = write_gcv(tmp_path / 'acq', [0, 1, 2, 5, 6])
+    with customlog.verbosity('info'):
+        vr.describe_acquisition(acquisition_path)
+        whole_video = capsys.readouterr().out
+        vr.describe_acquisition(acquisition_path, framenumbers=[0, 1, 2])
+        before_the_gap = capsys.readouterr().out
+    assert 'There are 1 missing chunks (2 frames total)' in whole_video
+    assert 'Missing chunks: [[3, 4]]' in whole_video
+    assert 'missing chunks' not in before_the_gap
+
+
+def test_monotonic_timebound(tmp_path):
+    # the computer times of the first and last frames given
+    acquisition_path = write_gcv(tmp_path / 'acq', [0, 1, 2, 5, 6])
+    assert vr.get_monotonic_timebound(acquisition_path) == pytest.approx((1.0, 1.06))
+    assert vr.get_monotonic_timebound(acquisition_path, framenumbers=np.array([1, 3]), unit='ms') == \
+        pytest.approx((1010., 1050.))
+
+
+def test_identify_missing_framenumbers():
+    np.testing.assert_array_equal(vr.identify_missing_framenumbers(np.array([1, 2, 3, 7, 8, 9, 11])), [4, 5, 6, 10])
+    missing = vr.identify_missing_framenumbers(np.arange(5, 10))
+    assert missing.size == 0 and np.issubdtype(missing.dtype, np.integer)
+    for framenumbers in ([1, 3, 3], [1, 3, 2]):
+        with pytest.raises(ValueError, match='Non-increasing'):
+            vr.identify_missing_framenumbers(np.array(framenumbers))
+
+
+def stamps_of(tmp_path, camera_numbers):
+    return vr.retrieve_stamps(write_gcv(tmp_path / 'acq', camera_numbers))
+
+
+def test_regularly_spaced_stamps(tmp_path):
+    stamps = stamps_of(tmp_path, list(range(10)))
+    selected = vr.get_regularly_spaced_stamps(stamps, start_framenumber=2, end_framenumber=8, interval=3)
+    assert selected.keys() == stamps.keys()
+    for key in stamps:
+        np.testing.assert_array_equal(selected[key], stamps[key][[2, 5, 8]])
+    # by default, all the frames, and end_framenumber=-1 is the last one
+    for key in stamps:
+        np.testing.assert_array_equal(vr.get_regularly_spaced_stamps(stamps)[key], stamps[key])
+    selected = vr.get_regularly_spaced_stamps(stamps, start_framenumber=1, end_framenumber=-1, interval=4)
+    np.testing.assert_array_equal(selected['framenumber'], [1, 5, 9])
+
+
+def test_regularly_spaced_stamps_with_missing_frames(tmp_path, capsys):
+    stamps = stamps_of(tmp_path, [0, 1, 2, 5, 6, 7, 8])
+    with customlog.verbosity('warning'):
+        selected = vr.get_regularly_spaced_stamps(stamps, interval=2)
+    np.testing.assert_array_equal(selected['framenumber'], [0, 2, 6, 8])  # 4 is missing
+    assert 'not be evenly spaced' in capsys.readouterr().out
+    # missing frames outside of the frames selected
+    with customlog.verbosity('warning'):
+        selected = vr.get_regularly_spaced_stamps(stamps, start_framenumber=5)
+    np.testing.assert_array_equal(selected['framenumber'], [5, 6, 7, 8])
+    assert 'evenly spaced' not in capsys.readouterr().out
+
+
+def test_regularly_spaced_stamps_up_to_a_frame_after_the_last_one(tmp_path, capsys):
+    stamps = stamps_of(tmp_path, list(range(10)))
+    with customlog.verbosity('warning'):
+        selected = vr.get_regularly_spaced_stamps(stamps, start_framenumber=6, end_framenumber=20, interval=2)
+    np.testing.assert_array_equal(selected['framenumber'], [6, 8])
+    assert 'after the last recorded frame' in capsys.readouterr().out
+
+
+@pytest.mark.parametrize('kwargs, error, match', [
+    ({'start_framenumber': -1}, IndexError, 'negative'),
+    ({'end_framenumber': -2}, IndexError, 'negative'),
+    ({'start_framenumber': 10}, IndexError, 'after the last recorded frame'),
+    ({'start_framenumber': 5, 'end_framenumber': 4}, ValueError, 'after the requested end frame'),
+    ({'interval': 0}, ValueError, 'positive'),
+])
+def test_regularly_spaced_stamps_of_an_invalid_selection_raise(tmp_path, kwargs, error, match):
+    stamps = stamps_of(tmp_path, list(range(10)))
+    with pytest.raises(error, match=match):
+        vr.get_regularly_spaced_stamps(stamps, **kwargs)
+
+
+@pytest.mark.parametrize('change, is_a_gcv', [
+    (lambda gcv_folder: None, True),
+    # the frames are not there, but the meta and stamps files are
+    (lambda gcv_folder: (gcv_folder / 'rawvideo.raw').unlink(), True),
+    (lambda gcv_folder: (gcv_folder / 'notes.txt').write_text('notes'), False),
+    (lambda gcv_folder: (gcv_folder / 'rawvideo.raw').rename(gcv_folder / 'notes.txt'), False),
+    (lambda gcv_folder: (gcv_folder / 'stamps.stamps').unlink(), False),
+    (lambda gcv_folder: (gcv_folder / 'metainfo.meta').rename(gcv_folder / 'metainfo.txt'), False),
+    (lambda gcv_folder: shutil.copy(gcv_folder / 'stamps.stamps', gcv_folder / 'other.stamps'), False),
+], ids=['complete', 'without raw video', 'with another file', 'another file instead of the raw video',
+        'without stamps', 'without meta', 'two stamps files'])
+def test_gcv_folder_contents(tmp_path, change, is_a_gcv):
+    acquisition_path = write_gcv(tmp_path / 'acq', [0, 1, 2])
+    change(tmp_path / 'acq.gcv')
+    assert vr.is_this_a_gcv(acquisition_path) == is_a_gcv
+    assert vr.is_this_a_video(acquisition_path) == is_a_gcv
+
+
+def test_gcv_without_raw_video(tmp_path):
+    # the stamps give the number of frames and their times, but the frames cannot be read
+    acquisition_path = write_gcv(tmp_path / 'acq', [0, 1, 2])
+    os.remove(os.path.join(acquisition_path + '.gcv', 'rawvideo.raw'))
+    assert vr.get_number_of_available_frames(acquisition_path) == 3
+    np.testing.assert_allclose(vr.get_t_ms(acquisition_path), [0, 10, 20])
+    assert vr.get_geometry(acquisition_path) == (3, GCV_HEIGHT, GCV_WIDTH)
+    with pytest.raises(FileNotFoundError, match='raw video'):
+        vr.get_frames(acquisition_path)
+
+
+def test_gcv_with_fewer_frames_than_stamps(tmp_path, capsys):
+    # e.g. a recording that stopped while writing: the frames in the raw video can be read
+    acquisition_path = write_gcv(tmp_path / 'acq', [0, 1, 2, 3, 4])
+    gcv_frames(3).tofile(os.path.join(acquisition_path + '.gcv', 'rawvideo.raw'))
+    with customlog.verbosity('warning'):
+        assert vr.get_number_of_available_frames(acquisition_path) == 3
+    assert 'The stamps file mentions 5 frames while there are 3 frames' in capsys.readouterr().out
+    np.testing.assert_array_equal(vr.get_frames(acquisition_path), gcv_frames(3))
+
+
+def test_gcv_raw_video_ending_in_the_middle_of_a_frame(tmp_path, capsys):
+    acquisition_path = write_gcv(tmp_path / 'acq', [0, 1, 2, 3])
+    with open(os.path.join(acquisition_path + '.gcv', 'rawvideo.raw'), 'r+b') as raw_file:
+        raw_file.truncate(3 * GCV_HEIGHT * GCV_WIDTH + 5)  # 3 frames, and a part of the fourth
+    with customlog.verbosity('warning'):
+        assert vr.get_number_of_available_frames(acquisition_path) == 3
+    assert 'Bad formatting of rawvideo file' in capsys.readouterr().out
+    np.testing.assert_array_equal(vr.get_frames(acquisition_path), gcv_frames(3))
+    # the incomplete frame cannot be read, alone or with the frames before it
+    with pytest.raises(EOFError, match='before frame 3'):
+        vr.get_frames_rawvideo(acquisition_path, np.array([3]))
+    with pytest.raises(EOFError, match='before frame 3'):
+        vr.get_frames_rawvideo(acquisition_path, np.array([2, 3]))
+
+
+def test_gcv_needs_one_meta_and_one_stamps_file(tmp_path):
+    acquisition_path = write_gcv(tmp_path / 'acq', [0, 1])
+    gcv_folder = tmp_path / 'acq.gcv'
+    shutil.copy(gcv_folder / 'stamps.stamps', gcv_folder / 'other.stamps')
+    with pytest.raises(FileNotFoundError, match='one stamps file, not 2'):
+        vr.retrieve_stamps(acquisition_path)
+    (gcv_folder / 'metainfo.meta').unlink()
+    with pytest.raises(FileNotFoundError, match='one meta file, not 0'):
+        vr.retrieve_meta(acquisition_path)
+
+
+@pytest.mark.parametrize('filename, function', [('metainfo.meta', vr.retrieve_meta),
+                                                ('stamps.stamps', vr.retrieve_stamps)])
+def test_gcv_files_that_are_not_text_raise(tmp_path, filename, function):
+    acquisition_path = write_gcv(tmp_path / 'acq', [0, 1])
+    # bytes that are neither UTF-8 nor cp1252 (the default encoding on Windows)
+    (tmp_path / 'acq.gcv' / filename).write_bytes(b'\x81\x8d\x8f\x90\x9d' * 4)
+    with pytest.raises(ValueError, match='not a text file'):
+        function(acquisition_path)
+
+
+def test_gcv_meta_value_containing_an_equal_sign(tmp_path):
+    acquisition_path = write_gcv(tmp_path / 'acq', [0, 1])
+    with open(tmp_path / 'acq.gcv' / 'metainfo.meta', 'a') as meta_file:
+        meta_file.write('cameraName=cam=1\n')
+    with pytest.warns(g2ltk.G2LWarning, match='rogue'):
+        meta = vr.retrieve_meta(acquisition_path)
+    assert meta['cameraName'] == 'cam=1'  # split at the first equal sign
+
+
+### DATASETS (the folders of the root path containing videos)
+
+def test_datasets_are_the_folders_containing_videos(tmp_path):
+    make_dataset(tmp_path, {'acq.mp4': 'test_mp4.mp4'}, name='b')
+    make_dataset(tmp_path, {'acq.gcv': 'test_gcv.gcv'}, name='a')
+    (tmp_path / 'empty').mkdir()
+    (tmp_path / 'notes').mkdir()
+    (tmp_path / 'notes' / 'notes.txt').write_text('not a video')
+    (tmp_path / 'file.txt').write_text('not a dataset')
+    root_path = str(tmp_path)
+    assert vr.find_available_datasets(root_path) == ['a', 'b']
+    assert vr.is_this_a_dataset('a', root_path=root_path)
+    for not_a_dataset in ['empty', 'notes', 'file.txt', 'missing', None]:
+        assert not vr.is_this_a_dataset(not_a_dataset, root_path=root_path)
+    with g2ltk.using(root_path=tmp_path):
+        assert vr.is_this_a_dataset('a')
+        assert not vr.is_this_a_dataset('empty')
+
+
+def test_several_datasets_and_acquisitions_auto_select_the_first(tmp_path, capsys):
+    make_dataset(tmp_path, {'acq.mp4': 'test_mp4.mp4'}, name='b')
+    make_dataset(tmp_path, {'second.mp4': 'test_mp4.mp4', 'first.mkv': 'test_mkv.mkv'}, name='a')
+    root_path = str(tmp_path)
+    with customlog.verbosity('warning'):
+        assert vr.find_default_dataset(root_path) == 'a'
+        assert vr.find_default_acquisition(root_path=root_path) == 'first'
+    output = capsys.readouterr().out
+    assert "Several datasets available: ['a', 'b']" in output
+    assert "Several acquisitions available: ['first', 'second']" in output
+    assert vr.find_dataset(root_path=root_path) == 'a'
+    assert vr.generate_dataset_path(root_path=root_path) == os.path.join(root_path, 'a')
+
+
+def test_find_dataset(tmp_path):
+    make_dataset(tmp_path, {'acq.mp4': 'test_mp4.mp4'}, name='a')
+    (tmp_path / 'empty').mkdir()
+    assert vr.find_dataset('a', root_path=str(tmp_path)) == 'a'
+    with pytest.raises(FileNotFoundError, match='not a dataset'):
+        vr.find_dataset('empty', root_path=str(tmp_path))
+    with g2ltk.using(root_path=tmp_path):
+        assert vr.find_dataset() == 'a'
+
+
+def test_find_available_videos_by_type(tmp_path):
+    dataset_path = make_dataset(tmp_path, {'g.gcv': 'test_gcv.gcv', 'm.mp4': 'test_mp4.mp4', 'k.mkv': 'test_mkv.mkv'})
+    write_tiff_video(dataset_path / 't8', np.zeros((2, 4, 4), np.uint8))
+    write_tiff_video(dataset_path / 't16', np.full((2, 4, 4), 1000, np.uint16))
+    (dataset_path / 'notes.txt').write_text('not a video')
+    (dataset_path / 'empty').mkdir()
+
+    def find(videotype):
+        return vr.find_available_videos(dataset='dataset', root_path=str(tmp_path), videotype=videotype)
+
+    assert find('gcv') == ['g']
+    assert find('mp4') == ['m']
+    assert find('mkv') == ['k']
+    assert find('t8') == ['t8']
+    assert find('t16') == ['t16']
+    assert find('tiff') == ['t16', 't8']
+    assert find(None) == find('all') == ['g', 'k', 'm', 't16', 't8']
+
+
+def test_describe_root_path(tmp_path, capsys):
+    make_dataset(tmp_path, {'acq.mp4': 'test_mp4.mp4'}, name='b')
+    make_dataset(tmp_path, {'acq.mp4': 'test_mp4.mp4'}, name='a')
+    (tmp_path / 'empty').mkdir()
+    with customlog.verbosity('info'):
+        vr.describe_root_path(str(tmp_path))
+        with g2ltk.using(root_path=tmp_path):
+            vr.describe_root_path()
+    assert capsys.readouterr().out.count("Available datasets: ['a', 'b']") == 2
+
+
+def test_describe_dataset_short_and_by_type(tmp_path, capsys):
+    make_dataset(tmp_path, {'acq.mp4': 'test_mp4.mp4', 'other.gcv': 'test_gcv.gcv'})
+    root_path = str(tmp_path)
+    with customlog.verbosity('info'):
+        vr.describe_dataset(root_path=root_path, short=True)  # the only dataset of the root path
+        short = capsys.readouterr().out
+        vr.describe_dataset('dataset', root_path=root_path, videotype='gcv')
+        gcv_only = capsys.readouterr().out
+        vr.describe_dataset('dataset', root_path=root_path, videotype='mkv')
+        no_mkv = capsys.readouterr().out
+    assert 'Dataset: dataset' in short
+    assert "Available acquisitions: ['acq', 'other']" in short
+    assert "- 'other' (gcv)" in gcv_only
+    assert "'acq'" not in gcv_only
+    assert 'No videos of type mkv' in no_mkv and 'found in dataset dataset' in no_mkv
+
+
+def test_describe_a_folder_without_videos(tmp_path, capsys):
+    (tmp_path / 'empty').mkdir()
+    with customlog.verbosity('warning'):
+        vr.describe_dataset('empty', root_path=str(tmp_path))
+    output = capsys.readouterr().out
+    assert 'Does not seem to be a valid dataset' in output
+    assert 'No videos' in output and 'found in dataset empty' in output
+
+
+def test_describe_acquisition_of_unknown_frequency(tmp_path, capsys):
+    # a tiff video whose acquisition frequency was not set: described, without error
+    acquisition_path = write_tiff_video(tmp_path / 'acq8', np.zeros((2, 4, 4), np.uint8))
+    with customlog.verbosity('info'):
+        vr.describe_acquisition(acquisition_path)
+    output = capsys.readouterr().out
+    assert 'Video type: t8' in output
+    assert 'Acquisition frequency: unknown' in output
+
+
+def test_file_that_opencv_cannot_open(tmp_path, capsys):
+    (tmp_path / 'acq.mp4').write_bytes(b'not a video' * 10)
+    acquisition_path = str(tmp_path / 'acq')
+    with customlog.verbosity('warning'):
+        assert not vr.is_this_a_mp4(acquisition_path)
+        assert not vr.is_this_a_video(acquisition_path)
+    assert capsys.readouterr().out.count('OpenCV cannot open the video file') == 1  # warned about once
+    with pytest.raises(OSError, match='cannot open'):
+        vr.capture_mp4(acquisition_path)
+
+
+### FRAME PROCESSING
+
+def test_remove_background_from_frames():
+    background = np.random.default_rng(0).integers(0, 200, (4, 6)).astype(np.uint8)
+    pattern = np.zeros((2, 4, 6))
+    pattern[0, 1, 2], pattern[1, 3, 4] = 1, 2
+    frames = (background + 10 * pattern).astype(np.uint8)
+    # the frames minus the background, rescaled to [0, 255]
+    np.testing.assert_allclose(vr.remove_background_from_frames(frames, background), pattern * 127.5)
+    np.testing.assert_allclose(vr.remove_background_from_frame(frames[1], background), pattern[1] * 127.5)
+    # without background, the frames as they are
+    assert vr.remove_background_from_frames(frames) is frames
+
+
+def test_crop_frames():
+    frames = np.arange(2 * 4 * 6).reshape(2, 4, 6)
+    # (start_x, start_y, end_x, end_y): x along the width, y along the height
+    np.testing.assert_array_equal(vr.crop_frames(frames, (1, 2, 5, 4)), frames[:, 2:4, 1:5])
+    np.testing.assert_array_equal(vr.crop_frames(frames, (None, 1, 3, None)), frames[:, 1:, :3])
+    np.testing.assert_array_equal(vr.crop_frame(frames[1], (1, 2, 5, 4)), frames[1, 2:4, 1:5])
+    assert vr.crop_frames(frames) is frames
+
+
+def test_resize_frame():
+    frame = (np.arange(12).reshape(3, 4) * 20).astype(np.uint8)
+    resized = vr.resize_frame(frame, resize_factor=2)
+    assert resized.shape == (6, 8) and resized.dtype == np.uint8
+    np.testing.assert_array_equal(resized, vr.resize_frames(frame[np.newaxis], resize_factor=2)[0])
+    np.testing.assert_array_equal(vr.resize_frame(frame), frame)
+    np.testing.assert_array_equal(vr.resize_frame(np.full((3, 4), 7, np.uint8), resize_factor=3), 7)
+
+
+@pytest.mark.parametrize('bit_depth', [12., '12', True])
+def test_convert_frames_to_8_bits_with_a_bit_depth_that_is_not_an_integer(bit_depth):
+    with pytest.raises(TypeError, match='bit depth must be an integer'):
+        vr.convert_frames_to_8_bits(np.array([0, 4000], np.uint16), bit_depth=bit_depth)
+
+
+def test_convert_frames_to_8_bits_with_a_numpy_integer_bit_depth():
+    np.testing.assert_array_equal(vr.convert_frames_to_8_bits(np.array([0, 4000], np.uint16), bit_depth=np.int64(12)),
+                                  [0, 250])
+
+
+### SAVING VIDEOS
+
+def test_save_all_gcv_videos(tmp_path):
+    # the gcv videos of a dataset of the default root path, as lossless mkv videos (the other videos are left alone)
+    make_dataset(tmp_path, {'a.gcv': 'test_gcv.gcv', 'b.gcv': 'test_gcv.gcv', 'c.mp4': 'test_mp4.mp4'})
+    with g2ltk.using(root_path=tmp_path):
+        vr.save_all_gcv_videos('dataset', do_timestamp=False, fps=10.)
+    assert sorted(os.listdir(tmp_path / 'dataset')) == ['a.gcv', 'a.mkv', 'b.gcv', 'b.mkv', 'c.mp4']
+    for acquisition in ['a', 'b']:
+        mkv_path = str(tmp_path / 'dataset' / f'{acquisition}.mkv')
+        np.testing.assert_array_equal(vr.get_frames(mkv_path), all_frames('test_gcv'))
+        assert vr.get_acquisition_frequency(mkv_path, unit='Hz') == pytest.approx(10.)
+
+
+def test_save_acquisition_of_another_type_raises():
+    with pytest.raises(ValueError, match='Only gcv and t16'):
+        vr.save_acquisition_to_video(path_of('test_mp4'))
+
+
+def test_save_frames_of_another_dtype_with_values_in_8_bits(tmp_path):
+    frames = (np.arange(3 * 8 * 8).reshape(3, 8, 8) % 256).astype(np.int64)
+    vr.save_frames_to_video(str(tmp_path / 'video'), frames, filetype='mkv')
+    saved = vr.get_frames(str(tmp_path / 'video.mkv'))
+    assert saved.dtype == np.uint8
+    np.testing.assert_array_equal(saved, frames)
+
+
+def test_mp4_without_capture_frequency_uses_its_frame_rate(tmp_path):
+    # the mp4 reference video, whose tags have neither captureFrequency nor measuredCaptureFrequency (they are then not
+    # recording settings): the frame rate of the file (30 fps) is the acquisition frequency
+    content = open(os.path.join(DATA_DIR, 'test_mp4.mp4'), 'rb').read()
+    assert content.count(b'aptureFrequency=') == 2
+    (tmp_path / 'acq.mp4').write_bytes(content.replace(b'aptureFrequency=', b'aptureFrequencx='))
+    acquisition_path = str(tmp_path / 'acq')
+    assert vr.get_recording_settings(acquisition_path) is None
+    assert vr.get_acquisition_frequency(acquisition_path, unit='Hz') == pytest.approx(30.)
+    np.testing.assert_allclose(vr.get_t_s(acquisition_path), np.arange(EXPECTED['test_mp4']['n_frames']) / 30.)
+
+
+def test_convert_tiff_to_gcv_does_not_overwrite_a_gcv(tmp_path):
+    acquisition_path = write_tiff_video(tmp_path / 'acq', np.zeros((2, 4, 4), np.uint8))
+    vr.convert_tiff_to_gcv(acquisition_path, acquisition_frequency=10., exposure_time=100)
+    with pytest.raises(FileExistsError, match='already exists'):
+        vr.convert_tiff_to_gcv(acquisition_path, acquisition_frequency=20., exposure_time=100)
+    assert float(vr.retrieve_meta(str(tmp_path / 'acq_gcv'))['captureFrequency']) == 10.
