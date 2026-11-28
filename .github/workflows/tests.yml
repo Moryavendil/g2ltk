@@ -1,0 +1,86 @@
+# Continuous integration: at every push to main or develop, and in every pull request, the tests run on a clean machine
+# for each Python version that g2ltk supports, the documentation is built, and the package is built and checked.
+# The results show in the Actions tab of the repository, and as a check mark next to the commits and pull requests.
+name: tests
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+  workflow_dispatch:  # a "Run workflow" button in the Actions tab
+
+# A new push to a branch cancels the runs still going on its previous commits
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    name: tests (Python ${{ matrix.python-version }}, ${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false  # a failure on one version does not stop the others
+      matrix:
+        os: [ubuntu-latest]
+        python-version: ['3.9', '3.10', '3.11', '3.12', '3.13', '3.14']
+        include:  # one run on the other systems
+          - {os: windows-latest, python-version: '3.13'}
+          - {os: macos-latest, python-version: '3.13'}
+    env:
+      MPLBACKEND: Agg  # no screen on the CI machines
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+          cache-dependency-path: pyproject.toml
+      # Installed like users do (not in editable mode): the tests run on the package as it is built
+      - run: python -m pip install ".[plot,video]" pytest
+      - run: python -m pytest -q tests
+
+  # Without the optional dependencies: g2ltk, arrtools and fourier work, and the tests of the other subpackages are
+  # skipped instead of failing
+  tests-core:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+          cache: pip
+          cache-dependency-path: pyproject.toml
+      - run: python -m pip install . pytest
+      - run: python -m pytest -q tests
+
+  # The documentation builds without warnings (as on Read the Docs, see .readthedocs.yaml)
+  docs:
+    runs-on: ubuntu-latest
+    env:
+      MPLBACKEND: Agg
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: |
+            pyproject.toml
+            docs/sphinx-requirements.txt
+      - run: python -m pip install -r docs/sphinx-requirements.txt ".[plot,video]"
+      - run: python -m sphinx -W --keep-going -b html docs/source docs/build/html
+
+  # The package builds, and its description renders on PyPI
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+      - run: python -m pip install build twine
+      - run: python -m build
+      - run: python -m twine check --strict dist/*
