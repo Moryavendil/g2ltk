@@ -283,6 +283,38 @@ def test_gcv_missing_frames_beyond_the_number_of_frames_recorded(tmp_path):
 
 
 @pytest.mark.skipif(not os.path.isdir(DATA_DIR), reason='No test data')
+def test_gcv_files_without_end_of_line_at_the_end(tmp_path):
+    # The last character of each line was removed, assuming it was the end of line: the last line lost a digit
+    acquisition_path = write_gcv_with_missing_frames(tmp_path / 'acq', [0, 1, 2])
+    gcv_folder = acquisition_path + '.gcv'
+    meta = [line for line in open(os.path.join(gcv_folder, 'metainfo.meta')).read().splitlines()
+            if not line.startswith('captureFrequency')]
+    with open(os.path.join(gcv_folder, 'metainfo.meta'), 'w') as meta_file:
+        meta_file.write('\n'.join(meta + ['captureFrequency=100']))
+    stamps_path = os.path.join(gcv_folder, 'stamps.stamps')
+    with open(stamps_path, 'w') as stamps_file:
+        stamps_file.write('0\t0\t1000\n1\t10000000\t1010\n2\t20000000\t1020')
+    assert vr.retrieve_meta(acquisition_path)['captureFrequency'] == '100'
+    assert vr.retrieve_meta(acquisition_path)['subRegionHeight'] == '256'
+    np.testing.assert_array_equal(vr.retrieve_stamps(acquisition_path)['computer_time'], [1000, 1010, 1020])
+    np.testing.assert_array_equal(vr.retrieve_stamps(acquisition_path)['camera_time'], [0, 10000000, 20000000])
+
+
+@pytest.mark.skipif(not os.path.isdir(DATA_DIR), reason='No test data')
+def test_gcv_lines_that_cannot_be_parsed_are_warned_about(tmp_path):
+    # The warning called customlog.throw_warning, which does not exist: AttributeError
+    acquisition_path = write_gcv_with_missing_frames(tmp_path / 'acq', [0, 1])
+    with open(os.path.join(acquisition_path + '.gcv', 'metainfo.meta'), 'a') as meta_file:
+        meta_file.write('a line without equal sign\n\n')
+    with open(os.path.join(acquisition_path + '.gcv', 'stamps.stamps'), 'a') as stamps_file:
+        stamps_file.write('2\t80000000\n')
+    with pytest.warns(g2ltk.G2LWarning, match='line 25'):
+        assert vr.retrieve_meta(acquisition_path)['subRegionHeight'] == '256'
+    with pytest.warns(g2ltk.G2LWarning, match='line 3'):
+        assert len(vr.retrieve_stamps(acquisition_path)['framenumber']) == 2
+
+
+@pytest.mark.skipif(not os.path.isdir(DATA_DIR), reason='No test data')
 def test_gcv_number_of_frames_with_two_rawvideo_files(tmp_path):
     # Two raw video files were not detected (the check was > 2)
     shutil.copytree(os.path.join(DATA_DIR, 'test_gcv.gcv'), tmp_path / 'acq.gcv')

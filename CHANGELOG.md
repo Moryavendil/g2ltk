@@ -132,6 +132,9 @@ updating code is a search and replace.
   by the camera, with the frame numbers given, which are positions among the frames recorded: frames read after a gap
   were said to be missing, and the missing frames whose camera number was beyond the number of frames recorded were
   not found. They now give the missing frames between the first and the last of the frames given.
+- The meta and stamps files of gcv videos lost the last character of their last line when it had no end of line
+  (`captureFrequency=100` was read as 10, the last computer time divided by 10). A line that cannot be parsed is
+  warned about (with its number), instead of raising `AttributeError`.
 - `get_computer_timestamps` gave wrong values in `'ns'` and `'us'` (divided by 10⁶ and 10³ instead of multiplied).
 - `rpsd1d` doubled the one-sided spectrum along axis 0, whatever the axis of the transform (up to 50 % off for
   several signals transformed along their last axis).

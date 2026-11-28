@@ -3,7 +3,7 @@ from functools import lru_cache
 import numpy as np
 import os # to navigate in the directories
 
-from .. import customlog
+from .. import customlog, throw_warning
 
 from . import are_there_missing_frames, format_framenumbers, video_path_for_type
 
@@ -163,15 +163,19 @@ def _parse_meta_file(meta_path: str, mtime_ns: int, size: int) -> Meta:
             lines = meta_file.readlines()
     except UnicodeDecodeError as e:
         raise ValueError(f'The {meta_path} meta file is not a text file.') from e
-    for line in lines:
+    for i_line, line in enumerate(lines):
+        # without the end of line, which the last line may not have
+        line = line.rstrip('\r\n')
+        if not line:
+            continue
         if '=' in line:
             if line.count('=') > 1:
-                customlog.throw_warning(f'Ambiguity when parsing the {meta_path} meta file: is there a rogue "=" somewhere in it?.')
-            variable = line[:-1].split('=')[0]
-            value = '='.join( line[:-1].split('=')[1:] )
+                throw_warning(f'Ambiguity when parsing line {i_line + 1} of the {meta_path} meta file: is there a '
+                              f'rogue "=" somewhere in it?')
+            variable, value = line.split('=', 1)
             meta[variable] = value
         else:
-            customlog.throw_warning(f'Could not parse correctly the {meta_path} meta file.')
+            throw_warning(f'Could not parse line {i_line + 1} of the {meta_path} meta file: {line!r}')
 
     customlog.log_subtrace(f'Meta file {meta_path} read: meta={meta}')
 
@@ -231,13 +235,17 @@ def _parse_stamps_file(stamps_path: str, mtime_ns: int, size: int) -> Stamps:
             lines = stamps_file.readlines()
     except UnicodeDecodeError as e:
         raise ValueError(f'The {stamps_path} stamps file is not a text file.') from e
-    for line in lines:
-        if line.count('\t') == 2:
-            framenumber.append(line[:-1].split('\t')[0])     # The frame number, an integer from 0 to N-1 (N number of frames) (int)
-            camera_time.append(line[:-1].split('\t')[1])     # The time given by the camera, in ns (int)
-            computer_time.append(line[:-1].split('\t')[2])   # The time given by the computer, in ms (int)
+    for i_line, line in enumerate(lines):
+        # without the end of line, which the last line may not have
+        fields = line.rstrip('\r\n').split('\t')
+        if fields == ['']:
+            continue
+        if len(fields) == 3:
+            framenumber.append(fields[0])     # The frame number given by the camera (int)
+            camera_time.append(fields[1])     # The time given by the camera, in ns (int)
+            computer_time.append(fields[2])   # The time given by the computer, in ms (int)
         else:
-            customlog.throw_warning(f'Could not parse correctly the {stamps_path} stamps file.')
+            throw_warning(f'Could not parse line {i_line + 1} of the {stamps_path} stamps file: {line!r}')
     #Todo: check if a typecasting error can happen here ?
     stamps:Stamps = {'framenumber': np.array(framenumber, dtype=int),
                      'camera_time': np.array(camera_time, dtype=np.int64),
