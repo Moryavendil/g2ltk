@@ -175,7 +175,9 @@ updating code is a search and replace.
 - `peak_contour2d` raised `AttributeError` when `x` did not match `z` and `y` was not given.
 - `hilbert` failed on integer signals.
 - `convert_tiff_to_gcv` wrote the computer time in µs instead of ms, and failed on tiff images without the camera
-  model tag.
+  model tag. With a `subregion`, it wrote the size of the whole images in the meta file, and the cropped frames in the
+  raw video, so that the gcv video could not be read. A conversion that fails no longer leaves a gcv video partly
+  written, which prevented doing it again.
 - `remove_bckgnd_from_frames` divided by zero for frames equal to the background.
 - `find_available_datasets` was in the order of `os.listdir`, so that the auto-selected dataset could depend on the
   machine.

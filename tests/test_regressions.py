@@ -579,6 +579,40 @@ def test_t16_of_a_12_bit_camera_converted_to_gcv_and_video(tmp_path):
     assert vr.get_frames(str(tmp_path / 'acq.mkv')).max() > 200
 
 
+@pytest.mark.parametrize('subregion', [(2, 1, 7, 10), (None, 3, -2, None), (0, 0, 10, 12)])
+def test_convert_tiff_to_gcv_with_a_subregion(tmp_path, subregion):
+    # The meta file had the size of the whole images, the raw video the cropped frames: the gcv could not be read
+    frames8 = (np.arange(3 * 12 * 10).reshape(3, 12, 10) % 256).astype(np.uint8)
+    acquisition_path = write_tiff_video(tmp_path / 'acq', frames8)
+    vr.convert_tiff_to_gcv(acquisition_path, acquisition_frequency=100., exposure_time=100, subregion=subregion)
+    gcv_path = str(tmp_path / 'acq_gcv')
+    expected = vr.crop_frames(frames8, subregion)
+    assert vr.get_geometry(gcv_path) == expected.shape
+    np.testing.assert_array_equal(vr.get_frames(gcv_path), expected)
+    meta = vr.retrieve_meta(gcv_path)
+    assert int(meta['cameraRegionX']) == slice(subregion[0], subregion[2]).indices(10)[0]
+    assert int(meta['cameraRegionY']) == slice(subregion[1], subregion[3]).indices(12)[0]
+
+
+def test_convert_tiff_to_gcv_that_fails_leaves_no_gcv(tmp_path, monkeypatch):
+    # A gcv partly written stayed, and the conversion could not be done again (FileExistsError)
+    import g2ltk.videoreading.saving_videos as saving_videos
+    acquisition_path = write_tiff_video(tmp_path / 'acq', np.zeros((2, 4, 5), dtype=np.uint8))
+
+    class Unwritable(np.ndarray):
+        """Frames whose raw video cannot be written"""
+        def tofile(self, *args, **kwargs):
+            raise OSError('disk full')
+    get_frames = saving_videos.get_frames
+    monkeypatch.setattr(saving_videos, 'get_frames', lambda *args, **kwargs: get_frames(*args, **kwargs).view(Unwritable))
+    with pytest.raises(OSError, match='disk full'):
+        vr.convert_tiff_to_gcv(acquisition_path, acquisition_frequency=100., exposure_time=100)
+    assert not os.path.exists(tmp_path / 'acq_gcv.gcv')
+    monkeypatch.undo()
+    vr.convert_tiff_to_gcv(acquisition_path, acquisition_frequency=100., exposure_time=100)  # it can be done again
+    assert vr.get_frames(str(tmp_path / 'acq_gcv')).shape == (2, 4, 5)
+
+
 def test_available_datasets_are_sorted(tmp_path):
     # The datasets were listed in the order of os.listdir, and the default one picked in that order
     for name in ['b', 'c', 'a']:

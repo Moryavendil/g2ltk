@@ -1,6 +1,7 @@
 from typing import Optional
 import numpy as np
 import os
+import shutil
 import cv2 # to manipulate images and videos
 
 from .. import force_print, throw_warning
@@ -196,17 +197,45 @@ def save_all_gcv_videos(dataset:str, do_timestamp:bool = True, fps:float = 25., 
 
 def convert_tiff_to_gcv(acquisition_path, acquisition_frequency, exposure_time, framenumbers=None, subregion=None,
                         bit_depth: Optional[int] = None):
-    """Converts a tiff acquisition to a gcv video, saved next to it."""
+    """
+    Converts a tiff acquisition (t16 or t8) to a gcv video, saved next to it (acq -> acq_gcv.gcv).
+
+    Parameters
+    ----------
+    acquisition_path : str
+        path to the acquisition (the folder of tiff images)
+    acquisition_frequency : float
+        the acquisition frequency, in Hz, which tiff images do not store: the times of the frames are made from it
+    exposure_time : float
+        the exposure time, in us, written in the meta file
+    framenumbers : array-like of int, optional
+        the frames to convert. The default (None) is all the frames of the video.
+    subregion : (start_x, start_y, end_x, end_y), optional
+        the part of the frames to convert, (start_x, start_y, end_x, end_y) in pixels (each can be None). The default
+        (None) is the whole frames.
+    bit_depth : int, optional
+        For t16 videos, the number of bits of their values (see convert_frames_to_8_bits): gcv videos are 8-bit. The
+        default (None) is the number of bits of the largest value of the frames converted.
+
+    Raises
+    ------
+    FileExistsError
+        If the gcv video already exists.
+    """
     gcv_path = split_acquisition_path(acquisition_path)[0] + '_gcv' + '.gcv'
     if os.path.exists(gcv_path):
         raise FileExistsError(f'Cannot convert {acquisition_path} to a gcv video: {gcv_path} already exists.')
-    os.makedirs(gcv_path)
-    metafilepath = os.path.join(gcv_path, 'metainfo.meta')
-    rawvideofilepath = os.path.join(gcv_path, 'rawvideo.raw')
-    stampsfilepath = os.path.join(gcv_path, 'timestamps.stamps')
+
+    ### DATA
+    # read first: the geometry of the gcv video is that of the frames converted (cropped to subregion)
+    framenumbers = format_framenumbers(acquisition_path, framenumbers)
+    frames = get_frames(acquisition_path, framenumbers=framenumbers, subregion=subregion)
+    if frames.dtype == np.uint16:  # t16 videos: gcv videos are 8-bit
+        customlog.log_info(f'The 16-bit frames of {acquisition_path} are converted to 8 bits for the gcv video')
+        frames = convert_frames_to_8_bits(frames, bit_depth=bit_depth)
+    length, height, width = frames.shape
 
     ### META FILE
-
     # The dictonary that will contain the info
     metainfo = {}
 
@@ -222,12 +251,18 @@ def convert_tiff_to_gcv(acquisition_path, acquisition_frequency, exposure_time, 
     for key in tiff_meta_dict:
         metainfo[key] = str(tiff_meta_dict[key][0])
 
-    # add our own info, formatted in our own style
+    # the region of the images converted, in the format of the meta files (and of their legacy format, subRegion...)
+    start_x, start_y = 0, 0
+    if subregion is not None:
+        start_x = slice(subregion[0], subregion[2]).indices(int(metainfo['ImageWidth']))[0]
+        start_y = slice(subregion[1], subregion[3]).indices(int(metainfo['ImageLength']))[0]
     metainfo['usingROI'] = 'false'
-    metainfo['subRegionX'] = '0'
-    metainfo['subRegionY'] = '0'
-    metainfo['subRegionWidth'] = metainfo['ImageWidth']
-    metainfo['subRegionHeight'] = metainfo['ImageLength']
+    for prefix in ('cameraRegion', 'subRegion'):
+        metainfo[prefix + 'X'] = str(start_x)
+        metainfo[prefix + 'Y'] = str(start_y)
+        metainfo[prefix + 'Width'] = str(width)
+        metainfo[prefix + 'Height'] = str(height)
+    metainfo['pixelFormat'] = '"Mono8"'
     # the camera model, if the camera wrote it in the tiff images
     camera_model = metainfo.get('UniqueCameraModel', metainfo.get('Model', 'unknown'))
     metainfo['captureCameraName'] = camera_model
@@ -235,30 +270,23 @@ def convert_tiff_to_gcv(acquisition_path, acquisition_frequency, exposure_time, 
     metainfo['captureExposureTime'] = str(exposure_time) # in us. RIGHT CLIC ON A .TIFF AND GO TO PROPERTIES -> IMAGE
     metainfo['captureProg'] = camera_model
 
-    # write that in the meta file
-    with open(metafilepath, 'w') as metafile:
-        for key in metainfo:
-            metafile.write(key+'='+metainfo[key]+'\n')
-
-    ### STAMPS FILE
+    ### STAMPS
     # make up for the stamps data
-    framenumbers = format_framenumbers(acquisition_path, framenumbers)
     fn = framenumbers.astype(int)
     camera_time = np.rint(framenumbers / acquisition_frequency * 1e9).astype(np.int64) # mock camera time
     computer_time = np.rint(framenumbers / acquisition_frequency * 1e3).astype(np.int64) # mock computer time, in ms
 
-    # write that in the meta file
-    with open(stampsfilepath, 'w') as stampsfile:
-        for i_pt in range(len(fn)):
-            stampsfile.write(str(fn[i_pt])+'\t'+str(camera_time[i_pt])+'\t'+str(computer_time[i_pt])+'\n')
-
-    ### DATA FILE
-
-    # Data fetching
-    frames = get_frames(acquisition_path, framenumbers=framenumbers, subregion=subregion)
-    if frames.dtype == np.uint16:  # t16 videos: gcv videos are 8-bit
-        customlog.log_info(f'The 16-bit frames of {acquisition_path} are converted to 8 bits for the gcv video')
-        frames = convert_frames_to_8_bits(frames, bit_depth=bit_depth)
-
-    #bytesToWrite = frames.flatten().tobytes()
-    frames.flatten().tofile(rawvideofilepath)
+    ### WRITING
+    # a gcv video partly written (if writing fails) is removed, so that the conversion can be done again
+    os.makedirs(gcv_path)
+    try:
+        with open(os.path.join(gcv_path, 'metainfo.meta'), 'w') as metafile:
+            for key in metainfo:
+                metafile.write(key+'='+metainfo[key]+'\n')
+        with open(os.path.join(gcv_path, 'timestamps.stamps'), 'w') as stampsfile:
+            for i_pt in range(len(fn)):
+                stampsfile.write(str(fn[i_pt])+'\t'+str(camera_time[i_pt])+'\t'+str(computer_time[i_pt])+'\n')
+        frames.flatten().tofile(os.path.join(gcv_path, 'rawvideo.raw'))
+    except BaseException:
+        shutil.rmtree(gcv_path, ignore_errors=True)
+        raise
