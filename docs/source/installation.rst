@@ -39,7 +39,7 @@ Video reading
 
     $ pip install "g2ltk[video]"
 
-This also installs ``opencv-python-headless``, ``pillow``, ``pandas``, ``openpyxl`` and ``imagecodecs``, needed by
+This also installs ``opencv-python-headless``, ``pillow`` and ``imagecodecs``, needed by
 ``g2ltk.videoreading``.
 
 Importing a part without its dependencies fails with a message telling which option to install.

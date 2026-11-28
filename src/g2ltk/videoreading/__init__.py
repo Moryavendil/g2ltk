@@ -4,7 +4,7 @@ from functools import lru_cache
 from typing import Optional, Tuple, List, Union, Dict
 
 from g2ltk._optional import require_extra
-require_extra('g2ltk.videoreading', 'video', {'cv2': 'opencv-python-headless', 'PIL': 'pillow', 'pandas': 'pandas'})
+require_extra('g2ltk.videoreading', 'video', {'cv2': 'opencv-python-headless', 'PIL': 'pillow'})
 
 import cv2
 import numpy as np
@@ -415,12 +415,6 @@ def describe_dataset(dataset: Optional[str] = None, root_path: Optional[str] = N
         for acquisition, acquisition_types in types_of_acquisition.items():
             customlog.log_info(f"- '{acquisition}' ({', '.join(acquisition_types)})")
 
-
-### DATASHEET MANAGEMENT
-
-from .reading_datasheets import (DATAWORKBOOK_NAME, METASHEET_NAME, ACQUISITION_COLUMN_NAME,
-                                 OTHER_ACQUISITION_COLUMN_NAMES, generate_dataworkbook_path, get_metainfo,
-                                 get_acquisition_titles, load_or_create_worksheet, overwrite_datasheet)
 
 ### ACQUISITIONS DATA GATHERING
 

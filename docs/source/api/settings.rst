@@ -86,8 +86,5 @@ value, give it to the function.
      - The types of videos, and the extensions of their files.
    * - ``videoreading.TIME_UNITS``
      - The units of time (``'ns'``, ``'us'``, ``'ms'``, ``'s'``, ``'min'``), and their number per second.
-   * - ``videoreading.DATAWORKBOOK_NAME``, ``METASHEET_NAME``, ``ACQUISITION_COLUMN_NAME``,
-       ``OTHER_ACQUISITION_COLUMN_NAMES``
-     - The names looked for in the workbook of a dataset.
    * - ``plotting.IN_PER_MM``, ``plotting.IN_PER_PT``, ``plotting.IN_PER_PC``
      - Inches per millimeter, per point and per pica.

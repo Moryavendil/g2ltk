@@ -741,29 +741,6 @@ def test_is_not_a_video_by_dataset_or_by_path(tmp_path, other_root_path, capsys)
     assert capsys.readouterr().out == ''
 
 
-### DATASHEETS WITH AN EXPLICIT ROOT PATH
-
-def test_datasheets_with_root_path(tmp_path, other_root_path):
-    pd = pytest.importorskip('pandas')
-    pytest.importorskip('openpyxl')
-    dataset_path = make_dataset(tmp_path, {'acq1.mp4': 'test_mp4.mp4', 'acq2.mp4': 'test_mp4.mp4'})
-    # the metainfo sheet starts with two lines of header (read with skiprows=2)
-    with pd.ExcelWriter(dataset_path / 'dataworkbook.xlsx', engine='openpyxl') as writer:
-        pd.DataFrame([['header'], ['header'], ['acquisition'], ['acq1'], ['acq2']]).to_excel(
-            writer, sheet_name='metainfo', index=False, header=False)
-
-    root_path = str(tmp_path)
-    assert vr.generate_dataworkbook_path('dataset', root_path=root_path) == str(dataset_path / 'dataworkbook.xlsx')
-    assert list(vr.get_acquisition_titles('dataset', root_path=root_path)) == ['acq1', 'acq2']
-
-    worksheet = vr.load_or_create_worksheet('dataset', 'results', columns=['height'], root_path=root_path)
-    assert list(worksheet['acquisition']) == ['acq1', 'acq2']
-    # adding a column rewrites the worksheet, in the dataset of the given root path
-    worksheet = vr.load_or_create_worksheet('dataset', 'results', columns=['height', 'width'], root_path=root_path)
-    assert 'width' in worksheet.keys()
-    assert 'width' in pd.read_excel(dataset_path / 'dataworkbook.xlsx', sheet_name='results').keys()
-
-
 ### VIDEOS RECORDED WITH LIMRENDIR (mkv, mp4): RECORDING SETTINGS IN THEIR TAGS
 
 from g2ltk.videoreading import reading_videotags

@@ -619,18 +619,3 @@ def test_available_datasets_are_sorted(tmp_path):
         (tmp_path / name).mkdir()
         (tmp_path / name / 'acq.mp4').symlink_to(os.path.abspath(os.path.join(DATA_DIR, 'test_mp4.mp4')))
     assert vr.find_available_datasets(str(tmp_path)) == ['a', 'b', 'c']
-
-
-def test_create_worksheet_without_columns(tmp_path):
-    # Creating a worksheet without columns iterated over None
-    pd = pytest.importorskip('pandas')
-    pytest.importorskip('openpyxl')
-    dataset_path = tmp_path / 'dataset'
-    dataset_path.mkdir()
-    (dataset_path / 'acq1.mp4').symlink_to(os.path.abspath(os.path.join(DATA_DIR, 'test_mp4.mp4')))
-    with pd.ExcelWriter(dataset_path / 'dataworkbook.xlsx', engine='openpyxl') as writer:
-        pd.DataFrame([['header'], ['header'], ['acquisition'], ['acq1']]).to_excel(
-            writer, sheet_name='metainfo', index=False, header=False)
-    worksheet = vr.load_or_create_worksheet('dataset', 'results', root_path=str(tmp_path))
-    assert list(worksheet['acquisition']) == ['acq1']
-

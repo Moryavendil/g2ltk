@@ -35,17 +35,6 @@ A dataset is a folder of acquisitions, in the root path folder.
 .. autofunction:: describe_dataset
 .. autofunction:: find_available_videos
 
-Datasheets
-----------
-
-Spreadsheets (xlsx workbooks) describing the acquisitions of a dataset.
-
-.. autofunction:: generate_dataworkbook_path
-.. autofunction:: get_metainfo
-.. autofunction:: get_acquisition_titles
-.. autofunction:: load_or_create_worksheet
-.. autofunction:: overwrite_datasheet
-
 Features of an acquisition
 --------------------------
 

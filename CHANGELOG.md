@@ -14,7 +14,7 @@ updating code is a search and replace.
 - **Errors raise exceptions** instead of being logged with a placeholder value returned (`None`, `-1.`, `1.`, `[]`),
   which hid them since g2ltk shows no log by default. Among others:
   - `FileNotFoundError`: no video at an acquisition path, no dataset or acquisition to auto-select, missing file of
-    a gcv video, no workbook in a dataset.
+    a gcv video.
   - `NotADirectoryError`: a dataset or default root path that is not a folder.
   - `IndexError`: frame numbers that are negative or beyond the last frame.
   - `TypeError`: frame numbers that are not integers, `nfft` or `zpf` of the wrong type, `get_frame` without
@@ -80,8 +80,6 @@ updating code is a search and replace.
 | `g2ltk.throw_G2L_warning` | `g2ltk.throw_warning` |
 | `videoreading.remove_bckgnd_from_frames(..., bckgnd=)` | `videoreading.remove_background_from_frames(..., background=)` |
 | `videoreading.remove_bckgnd_from_frame(..., bckgnd=)` | `videoreading.remove_background_from_frame(..., background=)` |
-| `videoreading.obtain_metainfo` | `videoreading.get_metainfo` |
-| `videoreading.obtain_acquisition_titles` | `videoreading.get_acquisition_titles` |
 | `videoreading.alert_me_if_there_is_no_video` | `videoreading.warn_if_no_video` |
 | `videoreading.describe_dataset(..., makeitshort=)` | `videoreading.describe_dataset(..., short=)` |
 | `plotting.save_graphe` | `plotting.save_figure` |
@@ -93,10 +91,6 @@ updating code is a search and replace.
 | `fourier.peak_max_area_default` | `fourier.DEFAULT_PEAK_MAX_AREA` |
 | `fourier.peak_min_circularity_default` | `fourier.DEFAULT_PEAK_MIN_CIRCULARITY` |
 | `plotting.in_per_mm`, `in_per_pt`, `in_per_pc` | `plotting.IN_PER_MM`, `IN_PER_PT`, `IN_PER_PC` |
-| `videoreading.possible_acquisition_column_name` (a list) | `videoreading.OTHER_ACQUISITION_COLUMN_NAMES` (a tuple) |
-| `reading_datasheets.__dataworkbook_name_default__` | `videoreading.DATAWORKBOOK_NAME` |
-| `reading_datasheets.__dataworkbook_metasheet_name_default__` | `videoreading.METASHEET_NAME` |
-| `reading_datasheets.__dataworkbook_acquisition_column_name_default__` | `videoreading.ACQUISITION_COLUMN_NAME` |
 
 ### Removed
 
@@ -114,6 +108,11 @@ updating code is a search and replace.
   `color_smallQ`, `color_bigQ`, `cmap_zonly`, `cmap_wonly`...): see `plotting.cmap_from_white`.
 - `g2ltk.VIOLET` and `g2ltk.JAUNE`.
 - `fourier.FFTHelp.next_fast_aligned_len` and `is_fast_len`.
+- The workbooks (xlsx or ods files) describing the acquisitions of a dataset: `videoreading.generate_dataworkbook_path`,
+  `obtain_metainfo`, `obtain_acquisition_titles`, `load_or_create_worksheet`, `overwrite_datasheet` and the names they
+  looked for (`possible_acquisition_column_name`...). They assumed the layout of the workbooks of one lab (two lines of
+  header in a sheet named metainfo), and `load_or_create_worksheet` rewrote the workbook it read. `pandas` and
+  `openpyxl` are no longer installed by the extra `video`.
 
 ### Added
 
@@ -182,6 +181,5 @@ updating code is a search and replace.
 - `find_available_datasets` was in the order of `os.listdir`, so that the auto-selected dataset could depend on the
   machine.
 - `find_available_tiffs` listed empty folders; the tiff images probed were not closed.
-- `load_or_create_worksheet` failed when creating a worksheet without columns.
 - The style `'thezprez'` did not get its LaTeX preamble (misspelled `'thezpresz'`).
 - `plotting.correct_extent` returned `None` for an unknown origin: it is now `arrtools.correct_extent`.

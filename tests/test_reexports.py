@@ -26,7 +26,7 @@ REEXPORTS = {
     'g2ltk.plotting': ['g2ltk.plotting.colorscheme', 'g2ltk.plotting.figlayout', 'g2ltk.plotting.axessetup',
                        'g2ltk.plotting.voila'],
     'g2ltk.plotting.styling': ['g2ltk.plotting.styling.latexstyles'],
-    'g2ltk.videoreading': ['g2ltk._acquisition_paths', 'g2ltk.videoreading.reading_datasheets', 'g2ltk.videoreading.reading_gcv',
+    'g2ltk.videoreading': ['g2ltk._acquisition_paths', 'g2ltk.videoreading.reading_gcv',
                            'g2ltk.videoreading.reading_tiffs', 'g2ltk.videoreading.reading_videotags',
                            'g2ltk.videoreading.reading_mkv', 'g2ltk.videoreading.reading_mp4',
                            'g2ltk.videoreading.reading_mov', 'g2ltk.videoreading.saving_videos'],
