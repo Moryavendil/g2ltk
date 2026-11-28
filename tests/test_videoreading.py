@@ -1120,7 +1120,9 @@ def test_regularly_spaced_stamps_with_missing_frames(tmp_path, capsys):
     with customlog.verbosity('warning'):
         selected = vr.get_regularly_spaced_stamps(stamps, interval=2)
     np.testing.assert_array_equal(selected['framenumber'], [0, 2, 6, 8])  # 4 is missing
-    assert 'not be evenly spaced' in capsys.readouterr().out
+    output = capsys.readouterr().out
+    assert 'Frames [3, 4] are missing' in output  # as plain integers (not [np.int64(3), np.int64(4)])
+    assert 'not be evenly spaced' in output
     # missing frames outside of the frames selected
     with customlog.verbosity('warning'):
         selected = vr.get_regularly_spaced_stamps(stamps, start_framenumber=5)
@@ -1320,7 +1322,7 @@ def test_describe_dataset_short_and_by_type(tmp_path, capsys):
     assert "Available acquisitions: ['acq', 'other']" in short
     assert "- 'other' (gcv)" in gcv_only
     assert "'acq'" not in gcv_only
-    assert 'No videos of type mkv' in no_mkv and 'found in dataset dataset' in no_mkv
+    assert 'No videos of type mkv found in dataset dataset' in no_mkv
 
 
 def test_describe_a_folder_without_videos(tmp_path, capsys):
@@ -1329,7 +1331,7 @@ def test_describe_a_folder_without_videos(tmp_path, capsys):
         vr.describe_dataset('empty', root_path=str(tmp_path))
     output = capsys.readouterr().out
     assert 'Does not seem to be a valid dataset' in output
-    assert 'No videos' in output and 'found in dataset empty' in output
+    assert 'No videos found in dataset empty' in output
 
 
 def test_describe_acquisition_of_unknown_frequency(tmp_path, capsys):

@@ -459,7 +459,7 @@ def get_regularly_spaced_stamps(full_stamps:Stamps, start_framenumber:int = 0, e
     ### Check for missing frames
     missing_framenumbers = identify_missing_framenumbers(all_framenumbers)
     if not len(missing_framenumbers) == 0:
-        customlog.log_warning(f'There are missing frames ! Frames {list(missing_framenumbers)} are missing.')
+        customlog.log_warning(f'There are missing frames ! Frames {missing_framenumbers.tolist()} are missing.')
     if np.any((missing_framenumbers >= start_framenumber) & (missing_framenumbers <= end_framenumber)):
         customlog.log_warning('There are missing frames in the requested interval. The returned frames will not be evenly spaced.')
 

@@ -441,7 +441,7 @@ def describe_dataset(dataset: Optional[str] = None, root_path: Optional[str] = N
     available_acquisitions = find_available_videos(dataset=dataset, root_path=root_path, videotype=videotype)
     if len(available_acquisitions) == 0:
         customlog.log_warning(
-            f'No videos {"" if videotype is None else f"of type {videotype} "} found in dataset {dataset} ({root_path})!')
+            f'No videos {"" if videotype is None else f"of type {videotype} "}found in dataset {dataset} ({root_path})!')
         return
     if short:
         customlog.log_info(f'Available acquisitions: {available_acquisitions}')
