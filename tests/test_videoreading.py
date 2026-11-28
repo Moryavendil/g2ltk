@@ -237,8 +237,7 @@ def test_describe_dataset_lists_types(tmp_path, capsys):
         extension = os.path.splitext(filename)[1]
         (dataset_path / (name + extension)).symlink_to(os.path.abspath(os.path.join(DATA_DIR, filename)))
 
-    with customlog.verbosity('info'):
-        vr.describe_dataset(dataset='dataset', root_path=str(tmp_path))
+    vr.describe_dataset(dataset='dataset', root_path=str(tmp_path))
     output = capsys.readouterr().out
 
     assert "- 'test_gcv' (gcv)" in output
@@ -591,8 +590,7 @@ def test_acquisition_by_path_ignores_root_path(tmp_path, other_root_path, monkey
 
 def test_describe_acquisition_by_path(tmp_path, other_root_path, capsys):
     dataset_path = make_dataset(tmp_path, {'acq.mp4': 'test_mp4.mp4'})
-    with customlog.verbosity('info'):
-        vr.describe_acquisition(acquisition=str(dataset_path / 'acq'))
+    vr.describe_acquisition(acquisition=str(dataset_path / 'acq'))
     output = capsys.readouterr().out
     assert f'Acquisition path: "{dataset_path / "acq"}"' in output
     assert 'Video type: mp4' in output
@@ -608,8 +606,7 @@ def test_describe_acquisition_by_positional_path(tmp_path, other_root_path, caps
     if relative:
         monkeypatch.chdir(tmp_path)  # on Windows, a relative path only exists to a folder on the same drive
         acquisition_path = os.path.relpath(acquisition_path)
-    with customlog.verbosity('info'):
-        vr.describe_acquisition(acquisition_path)
+    vr.describe_acquisition(acquisition_path)
     output = capsys.readouterr().out
     assert f'Acquisition path: "{acquisition_path}"' in output
     assert 'Video type: mp4' in output
@@ -635,8 +632,7 @@ def test_describe_acquisition_designated_twice_raises(tmp_path, other_root_path)
 def test_describe_acquisition_auto_selects_in_dataset(tmp_path, other_root_path, capsys):
     # dataset given without acquisition: the acquisition is auto-selected in this dataset
     make_dataset(tmp_path, {'acq.mp4': 'test_mp4.mp4'})
-    with customlog.verbosity('info'):
-        vr.describe_acquisition(dataset='dataset', root_path=str(tmp_path))
+    vr.describe_acquisition(dataset='dataset', root_path=str(tmp_path))
     output = capsys.readouterr().out
     assert '"acq" (dataset)' in output
     assert f'{EXPECTED["test_mp4"]["n_frames"]} frames' in output
@@ -644,8 +640,7 @@ def test_describe_acquisition_auto_selects_in_dataset(tmp_path, other_root_path,
 
 def test_describe_acquisition_by_dataset(tmp_path, other_root_path, capsys):
     make_dataset(tmp_path, {'acq.mp4': 'test_mp4.mp4'})
-    with customlog.verbosity('info'):
-        vr.describe_acquisition(dataset='dataset', acquisition='acq', root_path=str(tmp_path))
+    vr.describe_acquisition(dataset='dataset', acquisition='acq', root_path=str(tmp_path))
     output = capsys.readouterr().out
     assert 'Acquisition: "acq" (dataset)' in output
     assert 'Acquisition path' not in output
@@ -655,8 +650,7 @@ def test_describe_acquisition_by_dataset(tmp_path, other_root_path, capsys):
 
 def test_describe_acquisition_auto_selects(other_root_path, capsys):
     # neither dataset nor acquisition given: both are auto-selected in the default root path
-    with customlog.verbosity('info'):
-        vr.describe_acquisition()
+    vr.describe_acquisition()
     output = capsys.readouterr().out
     assert '"other" (other_dataset)' in output
 
@@ -1072,11 +1066,10 @@ def test_gcv_frequency_with_missing_frames_is_the_nominal_one(tmp_path):
 
 def test_describe_gcv_with_missing_frames(tmp_path, capsys):
     acquisition_path = write_gcv(tmp_path / 'acq', [0, 1, 2, 5, 6])
-    with customlog.verbosity('info'):
-        vr.describe_acquisition(acquisition_path)
-        whole_video = capsys.readouterr().out
-        vr.describe_acquisition(acquisition_path, framenumbers=[0, 1, 2])
-        before_the_gap = capsys.readouterr().out
+    vr.describe_acquisition(acquisition_path)
+    whole_video = capsys.readouterr().out
+    vr.describe_acquisition(acquisition_path, framenumbers=[0, 1, 2])
+    before_the_gap = capsys.readouterr().out
     assert 'There are 1 missing chunks (2 frames total)' in whole_video
     assert 'Missing chunks: [[3, 4]]' in whole_video
     assert 'missing chunks' not in before_the_gap
@@ -1320,23 +1313,21 @@ def test_describe_root_path(tmp_path, capsys):
     make_dataset(tmp_path, {'acq.mp4': 'test_mp4.mp4'}, name='b')
     make_dataset(tmp_path, {'acq.mp4': 'test_mp4.mp4'}, name='a')
     (tmp_path / 'empty').mkdir()
-    with customlog.verbosity('info'):
-        vr.describe_root_path(str(tmp_path))
-        with g2ltk.using(root_path=tmp_path):
-            vr.describe_root_path()
+    vr.describe_root_path(str(tmp_path))
+    with g2ltk.using(root_path=tmp_path):
+        vr.describe_root_path()
     assert capsys.readouterr().out.count("Available datasets: ['a', 'b']") == 2
 
 
 def test_describe_dataset_short_and_by_type(tmp_path, capsys):
     make_dataset(tmp_path, {'acq.mp4': 'test_mp4.mp4', 'other.gcv': 'test_gcv.gcv'})
     root_path = str(tmp_path)
-    with customlog.verbosity('info'):
-        vr.describe_dataset(root_path=root_path, short=True)  # the only dataset of the root path
-        short = capsys.readouterr().out
-        vr.describe_dataset('dataset', root_path=root_path, videotype='gcv')
-        gcv_only = capsys.readouterr().out
-        vr.describe_dataset('dataset', root_path=root_path, videotype='mkv')
-        no_mkv = capsys.readouterr().out
+    vr.describe_dataset(root_path=root_path, short=True)  # the only dataset of the root path
+    short = capsys.readouterr().out
+    vr.describe_dataset('dataset', root_path=root_path, videotype='gcv')
+    gcv_only = capsys.readouterr().out
+    vr.describe_dataset('dataset', root_path=root_path, videotype='mkv')
+    no_mkv = capsys.readouterr().out
     assert 'Dataset: dataset' in short
     assert "Available acquisitions: ['acq', 'other']" in short
     assert "- 'other' (gcv)" in gcv_only
@@ -1346,18 +1337,39 @@ def test_describe_dataset_short_and_by_type(tmp_path, capsys):
 
 def test_describe_a_folder_without_videos(tmp_path, capsys):
     (tmp_path / 'empty').mkdir()
-    with customlog.verbosity('warning'):
-        vr.describe_dataset('empty', root_path=str(tmp_path))
+    vr.describe_dataset('empty', root_path=str(tmp_path))
     output = capsys.readouterr().out
-    assert 'Does not seem to be a valid dataset' in output
-    assert 'No videos found in dataset empty' in output
+    assert output.splitlines() == ['Dataset: empty', f'No videos found in dataset empty ({tmp_path})']
+
+
+def test_describe_functions_print_whatever_the_verbosity(tmp_path, capsys):
+    # the descriptions are printed, not logged: shown even when the logs are not, and without the prefixes of the logs
+    make_dataset(tmp_path, {'acq.mp4': 'test_mp4.mp4'})
+    with customlog.verbosity('critical'):
+        vr.describe_root_path(str(tmp_path))
+        vr.describe_dataset('dataset', root_path=str(tmp_path))
+        vr.describe_acquisition(dataset='dataset', acquisition='acq', root_path=str(tmp_path))
+    output = capsys.readouterr().out
+    assert "Available datasets: ['dataset']" in output
+    assert "- 'acq' (mp4)" in output
+    assert 'Video type: mp4' in output
+    assert 'INFO' not in output
+
+
+def test_describe_acquisition_prints_without_set_verbose():
+    # in a new interpreter, where g2ltk has no log handler: by default, the logs below the warnings are not shown
+    import subprocess
+    import sys
+    code = f'import g2ltk.videoreading as vr; vr.describe_acquisition({path_of("test_mp4")!r})'
+    result = subprocess.run([sys.executable, '-c', code], capture_output=True, text=True, check=True)
+    assert 'Video type: mp4' in result.stdout
+    assert f'{EXPECTED["test_mp4"]["n_frames"]} frames' in result.stdout
 
 
 def test_describe_acquisition_of_unknown_frequency(tmp_path, capsys):
     # a tiff video whose acquisition frequency was not set: described, without error
     acquisition_path = write_tiff_video(tmp_path / 'acq8', np.zeros((2, 4, 4), np.uint8))
-    with customlog.verbosity('info'):
-        vr.describe_acquisition(acquisition_path)
+    vr.describe_acquisition(acquisition_path)
     output = capsys.readouterr().out
     assert 'Video type: t8' in output
     assert 'Acquisition frequency: unknown' in output

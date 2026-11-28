@@ -281,7 +281,7 @@ def set_default_root_path(root_path: Optional[str] = None) -> None:
 
 def describe_root_path(root_path: Optional[str] = None) -> None:
     """
-    Logs the available datasets of a root path (at the info level).
+    Prints the available datasets of a root path.
 
     Parameters
     ----------
@@ -291,8 +291,7 @@ def describe_root_path(root_path: Optional[str] = None) -> None:
     if root_path is None:
         root_path = settings.root_path
     available_datasets = find_available_datasets(root_path=root_path)
-    customlog.log_info(f'Available datasets: {available_datasets}')
-    pass
+    print(f'Available datasets: {available_datasets}')
 
 
 ### DATASET MANAGEMENT
@@ -422,7 +421,7 @@ def generate_dataset_path(dataset: Optional[str] = None, root_path: Optional[str
 def describe_dataset(dataset: Optional[str] = None, root_path: Optional[str] = None,
                      videotype: Optional[str] = None, short: bool = False) -> None:
     """
-    Logs the available acquisitions of the dataset (at the info level), with their video types.
+    Prints the available acquisitions of the dataset, with their video types.
 
     Parameters
     ----------
@@ -440,17 +439,14 @@ def describe_dataset(dataset: Optional[str] = None, root_path: Optional[str] = N
     customlog.log_trace(f'describe_dataset: dataset {dataset} from root path {root_path}')
     if dataset is None:
         dataset = find_default_dataset(root_path)
-    customlog.log_info(f'Dataset: {dataset}')
+    print(f'Dataset: {dataset}')
     customlog.log_trace(f'Dataset: {dataset} (root path: {root_path})')
-    if not is_this_a_dataset(dataset, root_path=root_path):
-        customlog.log_warning('Does not seem to be a valid dataset!')
     available_acquisitions = find_available_videos(dataset=dataset, root_path=root_path, videotype=videotype)
     if len(available_acquisitions) == 0:
-        customlog.log_warning(
-            f'No videos {"" if videotype is None else f"of type {videotype} "}found in dataset {dataset} ({root_path})!')
+        print(f'No videos {"" if videotype is None else f"of type {videotype} "}found in dataset {dataset} ({root_path})')
         return
     if short:
-        customlog.log_info(f'Available acquisitions: {available_acquisitions}')
+        print(f'Available acquisitions: {available_acquisitions}')
     else:
         # The same acquisition can exist in several types (e.g. 'acq.gcv' and 'acq.mp4'): list it once, with all its types
         types_of_acquisition = {acquisition: [] for acquisition in available_acquisitions}
@@ -458,9 +454,9 @@ def describe_dataset(dataset: Optional[str] = None, root_path: Optional[str] = N
             for acquisition in find_available_videos(dataset=dataset, root_path=root_path, videotype=subtype):
                 if acquisition in types_of_acquisition:
                     types_of_acquisition[acquisition].append(subtype)
-        customlog.log_info('Available acquisitions:')
+        print('Available acquisitions:')
         for acquisition, acquisition_types in types_of_acquisition.items():
-            customlog.log_info(f"- '{acquisition}' ({', '.join(acquisition_types)})")
+            print(f"- '{acquisition}' ({', '.join(acquisition_types)})")
 
 
 ### ACQUISITIONS DATA GATHERING
@@ -565,7 +561,7 @@ def describe_acquisition(acquisition_path: Optional[str] = None,
                          *, dataset: Optional[str] = None, acquisition: Optional[str] = None,
                          root_path: Optional[str] = None) -> None:
     """
-    Logs information about an acquisition, designated like in the functions reading videos: either by its path
+    Prints information about an acquisition, designated like in the functions reading videos: either by its path
     (acquisition_path, the first argument), or with the keywords dataset, acquisition and root_path
     (see resolve_acquisition_path)::
 
@@ -604,9 +600,9 @@ def describe_acquisition(acquisition_path: Optional[str] = None,
     acquisition_path = resolve_acquisition_path(acquisition_path, dataset=dataset, acquisition=acquisition,
                                                 root_path=root_path)
     if dataset is None:
-        customlog.log_info(f'Acquisition path: "{acquisition_path}"')
+        print(f'Acquisition path: "{acquisition_path}"')
     else:
-        customlog.log_info(f'Acquisition: "{acquisition}" ({dataset})')
+        print(f'Acquisition: "{acquisition}" ({dataset})')
 
     if not (is_this_a_video(acquisition_path)):
         if dataset is None:
@@ -615,13 +611,13 @@ def describe_acquisition(acquisition_path: Optional[str] = None,
                                 f'{find_available_videos(dataset=dataset, root_path=root_path)}')
 
     # general
-    customlog.log_info(f'  Video type: {get_video_type(acquisition_path)}')
+    print(f'  Video type: {get_video_type(acquisition_path)}')
     try:
         frequency = get_acquisition_frequency(acquisition_path, unit="Hz")
     except ValueError as error:  # the video does not give its frame rate: the rest can still be described
-        customlog.log_info(f'  Acquisition frequency: unknown ({error})')
+        print(f'  Acquisition frequency: unknown ({error})')
         return
-    customlog.log_info(f'  Acquisition frequency: {round(frequency, 2)} Hz')
+    print(f'  Acquisition frequency: {round(frequency, 2)} Hz')
 
     # raw video file
     maxlength, maxheight, maxwidth = get_geometry(acquisition_path, framenumbers=None, subregion=None)
@@ -651,15 +647,12 @@ def describe_acquisition(acquisition_path: Optional[str] = None,
     nbr_of_missing_chunks = len(missing_chunks)
     nbr_of_missing_frames = np.sum([len(chunk) for chunk in missing_chunks])
 
-    customlog.log_info(f'  Frames dimension: {height}x{width} ({framesize_kB} kB each)')
-    customlog.log_info(
+    print(f'  Frames dimension: {height}x{width} ({framesize_kB} kB each)')
+    print(
         f'  Length: {length} frames ({round(duration, 2)} s - {f"{framessize_MB} MB" if framessize_MB < 1000 else f"{round(framessize_MB / 1000, 3)} GB"})')
     if nbr_of_missing_chunks > 0:
-        customlog.log_info(f'  There are {nbr_of_missing_chunks} missing chunks ({nbr_of_missing_frames} frames total)')
-        customlog.log_info(f'  Missing chunks: {missing_chunks}')
-    else:
-        # log_info('  No missing frames in chosen framenumbers')
-        pass
+        print(f'  There are {nbr_of_missing_chunks} missing chunks ({nbr_of_missing_frames} frames total)')
+        print(f'  Missing chunks: {missing_chunks}')
 
 
 # The functions below designate the acquisition either by its path (acquisition_path, their first argument),

@@ -37,6 +37,10 @@ updating code is a search and replace.
   `videoreading.set_acquisition_frequency`. It was hard-coded for some acquisitions, and 1 Hz otherwise.
 - `datasaving` fetches data, and replaces it when saving, only under exactly the same parameters.
 - `find_available_videos` and `describe_dataset` take the dataset as their first argument.
+- `videoreading.describe_root_path`, `describe_dataset` and `describe_acquisition` print their description, instead
+  of logging it at the info level, which is not shown unless the verbosity is set (`set_verbose('info')`).
+  `describe_dataset` of a folder without videos prints that it has none, without warning that it "does not seem to be
+  a valid dataset".
 - `get_x_px`, `get_z_px` (and `get_x_mm`, `get_x_m`, `get_x_um`) with a `resize_factor` give the coordinates of the
   pixels of the frames resized by `resize_frames`, whose centers are aligned with those of the original pixels:
   `(np.arange(n * f) + 0.5) / f - 0.5` instead of `np.arange(n * f) / f`, which was off by (f - 1) / (2 f) pixel (a

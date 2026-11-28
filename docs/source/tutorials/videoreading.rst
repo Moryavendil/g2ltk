@@ -42,7 +42,7 @@ Features of a video
 
 .. code-block:: python
 
-    vr.describe_acquisition(acquisition_path)          # logs the type, frame rate, size and length of the video
+    vr.describe_acquisition(acquisition_path)          # prints the type, frame rate, size and length of the video
 
     vr.get_number_of_available_frames(acquisition_path)      # 21
     vr.get_acquisition_frequency(acquisition_path, unit='Hz')  # 24.97
