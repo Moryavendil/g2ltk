@@ -100,6 +100,7 @@ Background removal, cropping and resizing of frames already read.
 .. autofunction:: crop_frame
 .. autofunction:: resize_frames
 .. autofunction:: resize_frame
+.. autofunction:: convert_frames_to_8_bits
 
 Saving videos
 -------------

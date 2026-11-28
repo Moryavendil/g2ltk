@@ -1,4 +1,5 @@
 import os
+import numbers
 from functools import lru_cache
 from typing import Optional, Tuple, List, Union, Dict
 
@@ -1526,6 +1527,54 @@ def resize_frames(frames: np.ndarray, resize_factor:int = 1, bicubic:bool=False)
 def resize_frame(frame, resize_factor: int = 1):
     """Resizes a frame with the given resize factor (see resize_frames)."""
     return resize_frames(np.array([frame]), resize_factor=resize_factor)[0]
+
+# Convert to 8 bits
+def convert_frames_to_8_bits(frames: np.ndarray, bit_depth: Optional[int] = None) -> np.ndarray:
+    """
+    Converts frames of more than 8 bits (e.g. those of a t16 video) to 8 bits, keeping their 8 most significant bits.
+
+    The frames of 10-bit or 12-bit cameras are often stored in 16 bits, with values below 1024 or 4096: divided by 256,
+    they would be almost black. The values are divided by 2**(bit_depth - 8) instead, so that the bit depth of the
+    camera fills [0, 255].
+
+    Parameters
+    ----------
+    frames : np.ndarray
+        The frames, as unsigned integers (uint8 frames are returned as they are).
+    bit_depth : int, optional
+        The number of bits of the values of the frames, e.g. 12 for values in [0, 4095] (16 divides them by 256). The
+        default (None) is the smallest number of bits that holds the largest value of the frames (at least 8): all the
+        frames given are converted with the same factor.
+
+    Returns
+    -------
+    np.ndarray
+        The frames, as uint8.
+
+    Raises
+    ------
+    TypeError
+        If the frames are not unsigned integers, or if bit_depth is not an integer.
+    ValueError
+        If bit_depth is not between 8 and the number of bits of the dtype of the frames, or if the frames have values
+        that need more bits.
+    """
+    frames = np.asarray(frames)
+    if not np.issubdtype(frames.dtype, np.unsignedinteger):
+        raise TypeError(f'convert_frames_to_8_bits converts frames of unsigned integers, not {frames.dtype}')
+    maximum = int(frames.max()) if frames.size > 0 else 0
+    if bit_depth is None:
+        bit_depth = max(8, maximum.bit_length())
+    if isinstance(bit_depth, bool) or not isinstance(bit_depth, numbers.Integral):
+        raise TypeError(f'The bit depth must be an integer, not {bit_depth!r}')
+    dtype_bits = 8 * frames.dtype.itemsize
+    if not 8 <= bit_depth <= dtype_bits:
+        raise ValueError(f'The bit depth of {frames.dtype} frames must be between 8 and {dtype_bits}, not {bit_depth}')
+    if maximum >= 2 ** bit_depth:
+        raise ValueError(f'The frames have values up to {maximum}, which need more than {bit_depth} bits')
+    if frames.dtype == np.uint8:
+        return frames
+    return (frames >> (bit_depth - 8)).astype(np.uint8)
 
 
 ###### VIDEO SAVING

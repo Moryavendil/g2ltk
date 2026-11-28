@@ -7,7 +7,7 @@ from .. import force_print, throw_warning
 from .. import customlog
 
 from . import are_there_missing_frames, resize_frames, find_available_videos, get_frames, get_times, format_framenumbers
-from . import generate_acquisition_path, split_acquisition_path
+from . import generate_acquisition_path, split_acquisition_path, convert_frames_to_8_bits
 from . import is_this_a_gcv, get_video_type
 from .reading_tiffs import _tiff_images
 
@@ -65,7 +65,7 @@ def save_frames_to_video(video_rawpath:str, frames:np.ndarray, fps:float = 25., 
         if frames.size > 0 and (np.min(frames) < 0 or np.max(frames) > 255):
             raise ValueError(f'save_frames_to_video writes 8-bit videos, but the frames ({frames.dtype}) have values '
                              f'outside [0, 255] ({np.min(frames)} to {np.max(frames)}): convert them to uint8 first, '
-                             f'e.g. with (frames // 256).astype(np.uint8) for 16-bit frames.')
+                             f'e.g. with convert_frames_to_8_bits.')
         frames = frames.astype(np.uint8)
     frames = resize_frames(frames, resize_factor=resize_factor)
 
@@ -94,14 +94,40 @@ def save_frames_to_video(video_rawpath:str, frames:np.ndarray, fps:float = 25., 
 
     force_print(f'Video {video_path} saved', end='\n')
 
-def save_acquisition_to_video(acquisition_path:str, do_timestamp:bool = True, fps:float = 25., filetype:str = 'mkv', codec:Optional[str] = None, resize_factor:int = 1):
-    """Saves a gcv or t16 acquisition as a video file (mkv by default)."""
+def save_acquisition_to_video(acquisition_path:str, do_timestamp:bool = True, fps:float = 25., filetype:str = 'mkv',
+                              codec:Optional[str] = None, resize_factor:int = 1, bit_depth: Optional[int] = None):
+    """
+    Saves a gcv or t16 acquisition as a video file (mkv by default), next to it.
+
+    Parameters
+    ----------
+    acquisition_path : str
+        path to the acquisition
+    do_timestamp : bool, optional
+        Whether to write the time of each frame on it (if no frame is missing). Default is True.
+    fps : float, optional
+        The frame rate of the video file. Default is 25.
+    filetype : str, optional
+        The extension of the video file (see save_frames_to_video). Default is 'mkv'.
+    codec : str, optional
+        The codec (see save_frames_to_video). The default depends on filetype.
+    resize_factor : int, optional
+        The factor by which the frames are resized (see resize_frames). Default is 1.
+    bit_depth : int, optional
+        For t16 videos, the number of bits of their values (see convert_frames_to_8_bits): the video file is written
+        in 8 bits. The default (None) is the number of bits of the largest value of the video.
+
+    Raises
+    ------
+    ValueError
+        If the acquisition is not a gcv or t16 video.
+    """
     if get_video_type(acquisition_path) not in ('gcv', 't16'):
         raise ValueError(f'Only gcv and t16 acquisitions can be saved as videos: {acquisition_path} is not one.')
 
     frames = get_frames(acquisition_path, framenumbers = None, subregion=None)
     if frames.dtype == np.uint16:  # t16 videos: the video files are written in 8 bits
-        frames = (frames // 2**8).astype(np.uint8)
+        frames = convert_frames_to_8_bits(frames, bit_depth=bit_depth)
     frames = np.copy(frames)
     length, height, width = frames.shape
 
@@ -168,7 +194,8 @@ def save_all_gcv_videos(dataset:str, do_timestamp:bool = True, fps:float = 25., 
             throw_warning(f'GCV acquisition {acquisition} is found but does not exist ?')
 
 
-def convert_tiff_to_gcv(acquisition_path, acquisition_frequency, exposure_time, framenumbers=None, subregion=None):
+def convert_tiff_to_gcv(acquisition_path, acquisition_frequency, exposure_time, framenumbers=None, subregion=None,
+                        bit_depth: Optional[int] = None):
     """Converts a tiff acquisition to a gcv video, saved next to it."""
     gcv_path = split_acquisition_path(acquisition_path)[0] + '_gcv' + '.gcv'
     if os.path.exists(gcv_path):
@@ -231,7 +258,7 @@ def convert_tiff_to_gcv(acquisition_path, acquisition_frequency, exposure_time, 
     frames = get_frames(acquisition_path, framenumbers=framenumbers, subregion=subregion)
     if frames.dtype == np.uint16:  # t16 videos: gcv videos are 8-bit
         customlog.log_info(f'The 16-bit frames of {acquisition_path} are converted to 8 bits for the gcv video')
-        frames = (frames // 2**8).astype(np.uint8)
+        frames = convert_frames_to_8_bits(frames, bit_depth=bit_depth)
 
     #bytesToWrite = frames.flatten().tobytes()
     frames.flatten().tofile(rawvideofilepath)

@@ -28,6 +28,11 @@ updating code is a search and replace.
     those of a 2-D array (they were ignored).
 - **t16 videos are read in 16 bits**: `get_frames` and `get_frames_t16` return `uint16` frames, instead of frames
   divided by 256. Convert them to save them as videos (`save_acquisition_to_video` and `convert_tiff_to_gcv` do it).
+- **16-bit frames are converted to 8 bits with the bit depth of the video**, when they are saved as videos
+  (`save_acquisition_to_video`) or as gcv videos (`convert_tiff_to_gcv`): they are divided by 2**(bit_depth - 8),
+  `bit_depth` being the number of bits of the largest value of the video, or the `bit_depth` given. They were divided
+  by 256, which made the videos of 10-bit and 12-bit cameras (stored in 16 bits) almost black. Give `bit_depth=16` to
+  get the former result.
 - **The frame rate of tiff videos** (t16, t8), which tiff images do not store, is given with
   `videoreading.set_acquisition_frequency`. It was hard-coded for some acquisitions, and 1 Hz otherwise.
 - `datasaving` fetches data, and replaces it when saving, only under exactly the same parameters.
@@ -130,6 +135,7 @@ updating code is a search and replace.
 - `g2ltk.plotting` is imported without importing IPython, which only its Voilà helpers need (they import it when they
   are used; it is still installed by the extra `plot`).
 - `videoreading.get_frame_geometry_mkv`.
+- `videoreading.convert_frames_to_8_bits`, to convert 16-bit frames to 8 bits with their bit depth.
 - `videoreading.camera_framenumbers_gcv`, the camera numbers of the frames recorded in a gcv video.
 - `.tif` images are read as tiff videos, like `.tiff` ones.
 - The docstrings document every parameter, and the exceptions raised.

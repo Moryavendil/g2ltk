@@ -543,6 +543,42 @@ def test_convert_tiff_to_gcv_computer_time_in_ms(tmp_path):
     np.testing.assert_array_equal(vr.get_frames(str(tmp_path / 'acq_gcv')), frames8)
 
 
+def frames_of_a_12_bit_camera():
+    return (np.arange(3 * 12 * 10).reshape(3, 12, 10) * 11).astype(np.uint16)  # values up to 3949 < 4096
+
+
+def test_convert_frames_to_8_bits():
+    frames12 = frames_of_a_12_bit_camera()
+    np.testing.assert_array_equal(vr.convert_frames_to_8_bits(frames12), frames12 >> 4)
+    np.testing.assert_array_equal(vr.convert_frames_to_8_bits(frames12, bit_depth=16), frames12 // 256)
+    assert vr.convert_frames_to_8_bits(frames12).dtype == np.uint8
+    frames8 = np.arange(10, dtype=np.uint8)
+    assert vr.convert_frames_to_8_bits(frames8) is frames8
+    np.testing.assert_array_equal(vr.convert_frames_to_8_bits(np.array([0, 255], np.uint16)), [0, 255])
+    with pytest.raises(ValueError, match='more than 10 bits'):
+        vr.convert_frames_to_8_bits(frames12, bit_depth=10)
+    with pytest.raises(ValueError, match='between 8 and 16'):
+        vr.convert_frames_to_8_bits(frames12, bit_depth=17)
+    with pytest.raises(TypeError):
+        vr.convert_frames_to_8_bits(frames12.astype(float))
+
+
+def test_t16_of_a_12_bit_camera_converted_to_gcv_and_video(tmp_path):
+    # The 16-bit frames were divided by 256: those of a 12-bit camera (up to 4095) became almost black (up to 15)
+    frames12 = frames_of_a_12_bit_camera()
+    acquisition_path = write_tiff_video(tmp_path / 'acq', frames12)
+    vr.convert_tiff_to_gcv(acquisition_path, acquisition_frequency=50., exposure_time=100)
+    np.testing.assert_array_equal(vr.get_frames(str(tmp_path / 'acq_gcv')), frames12 >> 4)
+    vr.set_acquisition_frequency(acquisition_path, 50.)
+    try:
+        vr.save_acquisition_to_video(acquisition_path, do_timestamp=False)
+        vr.save_acquisition_to_video(acquisition_path, do_timestamp=False, filetype='avi', bit_depth=16)
+    finally:
+        vr.set_acquisition_frequency(acquisition_path, None)
+    np.testing.assert_array_equal(vr.get_frames(str(tmp_path / 'acq.mkv')), frames12 >> 4)  # FFV1 is lossless
+    assert vr.get_frames(str(tmp_path / 'acq.mkv')).max() > 200
+
+
 def test_available_datasets_are_sorted(tmp_path):
     # The datasets were listed in the order of os.listdir, and the default one picked in that order
     for name in ['b', 'c', 'a']:
