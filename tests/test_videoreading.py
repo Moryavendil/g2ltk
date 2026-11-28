@@ -6,8 +6,10 @@ Tests for g2ltk.videoreading on the reference videos in test_data/:
 The mp4 and mkv videos were recorded with Limrendir: captured at 25 fps and played at 30 fps, with the recording
 settings (capture frame rate...) in their comment tag.
 """
+import contextlib
 import os
 import shutil
+import warnings
 from functools import lru_cache
 
 import numpy as np
@@ -43,8 +45,21 @@ pytestmark = pytest.mark.skipif(not os.path.isdir(DATA_DIR), reason=f'No test da
 
 @pytest.fixture(autouse=True, scope='module')
 def quiet_logs():
-    # missing_frames() warns for every non-gcv video: keep the test output readable
+    # the logs of g2ltk (not its warnings, which fail the tests that do not expect them): keep the test output readable
     with customlog.verbosity('error'):
+        yield
+
+
+def warnings_containing(record, text: str) -> list:
+    """The messages of the warnings recorded by pytest.warns that contain text"""
+    return [str(warning.message) for warning in record if text in str(warning.message)]
+
+
+@contextlib.contextmanager
+def no_warning():
+    """Fails if g2ltk warns in the block: what the configuration of pytest does for every test, here explicitly"""
+    with warnings.catch_warnings():
+        warnings.simplefilter('error', g2ltk.G2LWarning)
         yield
 
 
@@ -303,14 +318,13 @@ def test_tiff_frequency_unknown(tmp_path):
         vr.get_t_s(acquisition_path)
 
 
-def test_video_with_another_codec_is_not_read(tmp_path, capsys):
+def test_video_with_another_codec_is_not_read(tmp_path):
     # A mkv file with another codec than FFV1 (here, the H.264 of the mp4 reference video): warned about, once
     (tmp_path / 'acq.mkv').symlink_to(os.path.abspath(os.path.join(DATA_DIR, 'test_mp4.mp4')))
-    with customlog.verbosity('warning'):
+    with pytest.warns(g2ltk.G2LWarning) as record:
         assert not vr.is_this_a_mkv(str(tmp_path / 'acq'))
         assert not vr.is_this_a_video(str(tmp_path / 'acq'))
-    output = capsys.readouterr().out
-    assert output.count('It is not read as a video') == 1
+    assert len(warnings_containing(record, 'It is not read as a video')) == 1
     with pytest.raises(ValueError, match='codec'):
         vr.capture_mkv(str(tmp_path / 'acq'))
 
@@ -583,8 +597,9 @@ def test_acquisition_by_path_ignores_root_path(tmp_path, other_root_path, monkey
     for path in [str(dataset_path / 'acq') + extension, os.path.relpath(str(dataset_path / 'acq')) + extension]:
         # the default root path (which has a dataset that could be auto-selected) does not apply
         assert vr.generate_acquisition_path(path) == path
-        # nor an explicit one, without a dataset
-        assert vr.generate_acquisition_path(path, root_path=other_root_path) == path
+        # nor an explicit one, without a dataset (warned about)
+        with pytest.warns(g2ltk.G2LWarning, match='is ignored, since no dataset is given'):
+            assert vr.generate_acquisition_path(path, root_path=other_root_path) == path
         assert vr.get_number_of_available_frames(vr.generate_acquisition_path(path)) == EXPECTED['test_mp4']['n_frames']
 
 
@@ -727,7 +742,7 @@ def test_reading_without_acquisition():
 def test_is_not_a_video_by_dataset_or_by_path(tmp_path, other_root_path, capsys):
     # no video: is_this_a_video answers False, without warning (unlike generate_acquisition_path)
     dataset_path = make_dataset(tmp_path, {'acq.mp4': 'test_mp4.mp4'})
-    with customlog.verbosity('warning'):
+    with no_warning():
         assert not vr.is_this_a_video(dataset='dataset', acquisition='missing', root_path=str(tmp_path))
         assert not vr.is_this_a_video(dataset='missing_dataset', acquisition='acq', root_path=str(tmp_path))
         assert not vr.is_this_a_video(acquisition=str(dataset_path / 'missing'))
@@ -832,24 +847,22 @@ def test_unescape_gstreamer_string():
 ### MISSING FRAMES OF VIDEOS WITHOUT FRAME NUMBERS
 
 @pytest.mark.parametrize('acquisition', ['test_mp4', 'test_mkv'])
-def test_no_missing_frames_warning(acquisition, capsys):
-    with customlog.verbosity('warning'):
+def test_no_missing_frames_warning(acquisition):
+    with no_warning():
         vr.describe_acquisition(acquisition=path_of(acquisition))
         assert not vr.are_there_missing_frames(path_of(acquisition))
-    assert 'WARN' not in capsys.readouterr().out
 
 
-def test_lost_frames_warned_once(tmp_path, capsys):
+def test_lost_frames_warned_once(tmp_path):
     # a Limrendir recording in which frames were lost: the frames cannot be located, this is warned once
     content = open(os.path.join(DATA_DIR, 'test_mp4.mp4'), 'rb').read()
     assert content.count(b'lostFrames=0') == 1
     (tmp_path / 'lost.mp4').write_bytes(content.replace(b'lostFrames=0', b'lostFrames=3'))
     acquisition_path = str(tmp_path / 'lost')
-    with customlog.verbosity('warning'):
+    with pytest.warns(g2ltk.G2LWarning) as record:
         assert vr.missing_frames(acquisition_path) == []
         vr.describe_acquisition(acquisition=acquisition_path)
-    output = capsys.readouterr().out
-    assert output.count('3 frames were lost') == 1
+    assert len(warnings_containing(record, '3 frames were lost')) == 1
 
 
 @pytest.mark.parametrize('acquisition', ACQUISITIONS)
@@ -940,24 +953,23 @@ def write_color_mkv(path, frames_bgr: np.ndarray) -> None:
     writer.release()
 
 
-def test_color_video_is_warned_about_once(tmp_path, capsys):
+def test_color_video_is_warned_about_once(tmp_path):
     frames = np.zeros((3, 16, 16, 3), dtype=np.uint8)
     frames[..., 0] = 40   # blue
     frames[..., 2] = 200  # red
     write_color_mkv(tmp_path / 'color.mkv', frames)
     acquisition_path = str(tmp_path / 'color')
-    with customlog.verbosity('warning'):
+    with pytest.warns(g2ltk.G2LWarning) as record:
         first_channel = vr.get_frames(acquisition_path)
         vr.get_frames(acquisition_path, framenumbers=[1])
     np.testing.assert_array_equal(first_channel, 40)
-    assert capsys.readouterr().out.count('is in color') == 1
+    assert len(warnings_containing(record, 'is in color')) == 1
 
 
 @pytest.mark.parametrize('acquisition', ['test_mp4', 'test_mkv'])
-def test_grayscale_video_is_not_warned_about(acquisition, capsys):
-    with customlog.verbosity('warning'):
+def test_grayscale_video_is_not_warned_about(acquisition):
+    with no_warning():
         vr.get_frames(path_of(acquisition), framenumbers=[0, 1])
-    assert 'is in color' not in capsys.readouterr().out
 
 
 ### DETECTION OF THE VIDEO TYPE (from the extension and the files that exist, then cached)
@@ -977,7 +989,7 @@ def test_candidate_videotypes(tmp_path):
 def test_video_type_checked_again_when_the_file_changes(tmp_path):
     video = tmp_path / 'acq.mkv'
     video.symlink_to(os.path.abspath(os.path.join(DATA_DIR, 'test_mp4.mp4')))  # H.264: not read as a mkv
-    with customlog.verbosity('critical'):
+    with pytest.warns(g2ltk.G2LWarning, match='It is not read as a video'):
         assert vr.get_video_type(str(tmp_path / 'acq')) is None
     video.unlink()
     video.symlink_to(os.path.abspath(os.path.join(DATA_DIR, 'test_mkv.mkv')))
@@ -1123,29 +1135,27 @@ def test_regularly_spaced_stamps_are_numbered_from_the_first_frame_recorded():
         vr.get_regularly_spaced_stamps(stamps, start_framenumber=21)
 
 
-def test_regularly_spaced_stamps_with_missing_frames(tmp_path, capsys):
+def test_regularly_spaced_stamps_with_missing_frames(tmp_path):
     # camera numbers from 1: the frames 4 and 5 are missing, which are 3 and 4 from the first frame recorded
     stamps = stamps_of(tmp_path, [1, 2, 3, 6, 7, 8, 9])
     assert vr.missing_frames(str(tmp_path / 'acq')) == [[3, 4]]
-    with customlog.verbosity('warning'):
+    # the frames 0, 2, 4, 6 and 8 requested: 4 is missing (numbered like missing_frames, as a plain integer)
+    with pytest.warns(g2ltk.G2LWarning, match=r'The frames \[4\] requested are missing'):
         selected = vr.get_regularly_spaced_stamps(stamps, interval=2)
-    np.testing.assert_array_equal(selected['framenumber'], [1, 3, 7, 9])  # 5 is missing
-    output = capsys.readouterr().out
-    assert 'Frames [3, 4] are missing' in output  # like missing_frames, and as plain integers (not np.int64(3))
-    assert 'not be evenly spaced' in output
-    # missing frames outside of the frames selected
-    with customlog.verbosity('warning'):
+    np.testing.assert_array_equal(selected['framenumber'], [1, 3, 7, 9])
+    # missing frames, but not among those requested: evenly spaced, without warning
+    with no_warning():
         selected = vr.get_regularly_spaced_stamps(stamps, start_framenumber=5)
-    np.testing.assert_array_equal(selected['framenumber'], [6, 7, 8, 9])
-    assert 'evenly spaced' not in capsys.readouterr().out
+        np.testing.assert_array_equal(selected['framenumber'], [6, 7, 8, 9])
+        selected = vr.get_regularly_spaced_stamps(stamps, interval=5)  # 0 and 5, around the missing 3 and 4
+        np.testing.assert_array_equal(selected['framenumber'], [1, 6])
 
 
-def test_regularly_spaced_stamps_up_to_a_frame_after_the_last_one(tmp_path, capsys):
+def test_regularly_spaced_stamps_up_to_a_frame_after_the_last_one(tmp_path):
     stamps = stamps_of(tmp_path, list(range(10)))
-    with customlog.verbosity('warning'):
+    with pytest.warns(g2ltk.G2LWarning, match='after the last recorded frame'):
         selected = vr.get_regularly_spaced_stamps(stamps, start_framenumber=6, end_framenumber=20, interval=2)
     np.testing.assert_array_equal(selected['framenumber'], [6, 8])
-    assert 'after the last recorded frame' in capsys.readouterr().out
 
 
 @pytest.mark.parametrize('kwargs, error, match', [
@@ -1190,24 +1200,23 @@ def test_gcv_without_raw_video(tmp_path):
         vr.get_frames(acquisition_path)
 
 
-def test_gcv_with_fewer_frames_than_stamps(tmp_path, capsys):
+def test_gcv_with_fewer_frames_than_stamps(tmp_path):
     # e.g. a recording that stopped while writing: the frames in the raw video can be read
     acquisition_path = write_gcv(tmp_path / 'acq', [0, 1, 2, 3, 4])
     gcv_frames(3).tofile(os.path.join(acquisition_path + '.gcv', 'rawvideo.raw'))
-    with customlog.verbosity('warning'):
+    with pytest.warns(g2ltk.G2LWarning, match='The stamps file mentions 5 frames while there are 3 frames'):
         assert vr.get_number_of_available_frames(acquisition_path) == 3
-    assert 'The stamps file mentions 5 frames while there are 3 frames' in capsys.readouterr().out
-    np.testing.assert_array_equal(vr.get_frames(acquisition_path), gcv_frames(3))
+        np.testing.assert_array_equal(vr.get_frames(acquisition_path), gcv_frames(3))
 
 
-def test_gcv_raw_video_ending_in_the_middle_of_a_frame(tmp_path, capsys):
+def test_gcv_raw_video_ending_in_the_middle_of_a_frame(tmp_path):
     acquisition_path = write_gcv(tmp_path / 'acq', [0, 1, 2, 3])
     with open(os.path.join(acquisition_path + '.gcv', 'rawvideo.raw'), 'r+b') as raw_file:
         raw_file.truncate(3 * GCV_HEIGHT * GCV_WIDTH + 5)  # 3 frames, and a part of the fourth
-    with customlog.verbosity('warning'):
+    with pytest.warns(g2ltk.G2LWarning) as record:  # (and that the stamps mention 4 frames)
         assert vr.get_number_of_available_frames(acquisition_path) == 3
-    assert 'Bad formatting of rawvideo file' in capsys.readouterr().out
-    np.testing.assert_array_equal(vr.get_frames(acquisition_path), gcv_frames(3))
+        np.testing.assert_array_equal(vr.get_frames(acquisition_path), gcv_frames(3))
+    assert warnings_containing(record, 'Bad formatting of rawvideo file')
     # the incomplete frame cannot be read, alone or with the frames before it
     with pytest.raises(EOFError, match='before frame 3'):
         vr.get_frames_rawvideo(acquisition_path, np.array([3]))
@@ -1264,18 +1273,18 @@ def test_datasets_are_the_folders_containing_videos(tmp_path):
         assert not vr.is_this_a_dataset('empty')
 
 
-def test_several_datasets_and_acquisitions_auto_select_the_first(tmp_path, capsys):
+def test_several_datasets_and_acquisitions_auto_select_the_first(tmp_path):
     make_dataset(tmp_path, {'acq.mp4': 'test_mp4.mp4'}, name='b')
     make_dataset(tmp_path, {'second.mp4': 'test_mp4.mp4', 'first.mkv': 'test_mkv.mkv'}, name='a')
     root_path = str(tmp_path)
-    with customlog.verbosity('warning'):
+    with pytest.warns(g2ltk.G2LWarning) as record:
         assert vr.find_default_dataset(root_path) == 'a'
         assert vr.find_default_acquisition(root_path=root_path) == 'first'
-    output = capsys.readouterr().out
-    assert "Several datasets available: ['a', 'b']" in output
-    assert "Several acquisitions available: ['first', 'second']" in output
-    assert vr.find_dataset(root_path=root_path) == 'a'
-    assert vr.generate_dataset_path(root_path=root_path) == os.path.join(root_path, 'a')
+        assert vr.find_dataset(root_path=root_path) == 'a'
+        assert vr.generate_dataset_path(root_path=root_path) == os.path.join(root_path, 'a')
+    assert "Several datasets available: ['a', 'b']. Auto-selected dataset a" in warnings_containing(record, 'datasets')
+    assert "Several acquisitions available: ['first', 'second']. Auto-selected acquisition first" in \
+        warnings_containing(record, 'acquisitions')
 
 
 def test_find_dataset(tmp_path):
@@ -1375,13 +1384,13 @@ def test_describe_acquisition_of_unknown_frequency(tmp_path, capsys):
     assert 'Acquisition frequency: unknown' in output
 
 
-def test_file_that_opencv_cannot_open(tmp_path, capsys):
+def test_file_that_opencv_cannot_open(tmp_path):
     (tmp_path / 'acq.mp4').write_bytes(b'not a video' * 10)
     acquisition_path = str(tmp_path / 'acq')
-    with customlog.verbosity('warning'):
+    with pytest.warns(g2ltk.G2LWarning) as record:
         assert not vr.is_this_a_mp4(acquisition_path)
         assert not vr.is_this_a_video(acquisition_path)
-    assert capsys.readouterr().out.count('OpenCV cannot open the video file') == 1  # warned about once
+    assert len(warnings_containing(record, 'OpenCV cannot open the video file')) == 1  # warned about once
     with pytest.raises(OSError, match='cannot open'):
         vr.capture_mp4(acquisition_path)
 
@@ -1488,20 +1497,19 @@ def frames_to_write(n_frames: int = 30, height: int = 48, width: int = 64) -> np
 
 
 @pytest.mark.parametrize('filetype', ['mkv', 'mp4', 'avi'])
-def test_videos_written_by_g2ltk_are_read(tmp_path, capsys, filetype):
+def test_videos_written_by_g2ltk_are_read(tmp_path, filetype):
     # with the default codecs: FFV1 (mkv), mp4v (mp4) and MJPG (avi)
     frames = frames_to_write()
     acquisition_path = str(tmp_path / 'acq')
     vr.save_frames_to_video(acquisition_path, frames, fps=12., filetype=filetype)
-    with customlog.verbosity('warning'):
+    # without warning: in particular, not as a video in color (the frames are written in grayscale)
+    with no_warning():
         assert vr.get_video_type(acquisition_path) == filetype
         assert vr.get_video_type(acquisition_path + '.' + filetype) == filetype
         assert vr.get_geometry(acquisition_path) == frames.shape
         assert vr.get_acquisition_frequency(acquisition_path, unit='Hz') == pytest.approx(12.)
         np.testing.assert_allclose(vr.get_t_s(acquisition_path), np.arange(len(frames)) / 12.)
         read = vr.get_frames(acquisition_path)
-    # in particular, not warned about as a video in color: the frames are written in grayscale
-    assert 'WARN' not in capsys.readouterr().out
     if filetype == 'mkv':
         np.testing.assert_array_equal(read, frames)  # lossless
     else:

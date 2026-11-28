@@ -24,7 +24,6 @@ import math
 import numbers
 import os
 import threading
-import warnings
 from dataclasses import dataclass
 from types import MappingProxyType
 
@@ -121,9 +120,8 @@ def _read_environment() -> None:
             _environment[setting.name] = setting.check(text, setting.name)
         except (TypeError, ValueError, OSError) as error:
             # A warning, not an error: a wrong environment variable should not prevent importing g2ltk
-            from g2ltk import G2LWarning
-            warnings.warn(f'The environment variable {setting.environment_variable} is ignored: {error}', G2LWarning,
-                          stacklevel=2)
+            from g2ltk import throw_warning  # (defined before g2ltk imports this module)
+            throw_warning(f'The environment variable {setting.environment_variable} is ignored: {error}')
 
 
 def _get(name: str) -> Any:

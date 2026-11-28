@@ -37,6 +37,14 @@ updating code is a search and replace.
   `videoreading.set_acquisition_frequency`. It was hard-coded for some acquisitions, and 1 Hz otherwise.
 - `datasaving` fetches data, and replaces it when saving, only under exactly the same parameters.
 - `find_available_videos` and `describe_dataset` take the dataset as their first argument.
+- **The warnings of g2ltk are Python warnings** (`G2LWarning`), instead of messages logged at the warning level. They
+  point to the line of the code calling g2ltk (instead of a line of g2ltk), and are shown once for each of these
+  lines. `set_verbose` and `verbosity` no longer hide them: use `warnings.filterwarnings('ignore',
+  category=g2ltk.G2LWarning)`, or `warnings.catch_warnings()` for a block of code; `warnings.simplefilter('error',
+  g2ltk.G2LWarning)` raises them instead. Their text no longer starts with `Warning: `. Among them,
+  `get_regularly_spaced_stamps` warns about the frames requested that are missing (instead of every missing frame of
+  the video), and the warning about several datasets or acquisitions names the one auto-selected; `nuke_all` keeping a
+  save directory that has other files is no longer a warning (it is logged at the info level).
 - `videoreading.describe_root_path`, `describe_dataset` and `describe_acquisition` print their description, instead
   of logging it at the info level, which is not shown unless the verbosity is set (`set_verbose('info')`).
   `describe_dataset` of a folder without videos prints that it has none, without warning that it "does not seem to be

@@ -27,6 +27,22 @@ Logging functions
 Warnings and messages (``g2ltk``)
 ---------------------------------
 
+The warnings of g2ltk are Python warnings of the category ``G2LWarning``, not logs: ``set_verbose`` does not hide
+them. Each one points to the line of the code calling g2ltk, and is shown once for each of these lines. They are
+handled with the ``warnings`` module of Python:
+
+.. code-block:: python
+
+    import warnings
+    import g2ltk
+
+    warnings.filterwarnings('ignore', category=g2ltk.G2LWarning)  # hide them
+    warnings.simplefilter('error', g2ltk.G2LWarning)  # raise them, with a traceback to where they are issued
+
+    with warnings.catch_warnings():  # for a block of code only
+        warnings.simplefilter('ignore', g2ltk.G2LWarning)
+        ...
+
 .. currentmodule:: g2ltk
 
 .. autoclass:: G2LWarning

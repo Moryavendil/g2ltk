@@ -3,7 +3,7 @@ import math
 
 import numpy as np
 
-from g2ltk import customlog
+from g2ltk import customlog, throw_warning
 
 # The public names of this module
 __all__ = ['is_regularly_spaced', 'step', 'span', 'argval', 'interp_implicit_roots',
@@ -69,7 +69,7 @@ def step(arr: Optional[np.ndarray]) -> float:
     if relative_maxspan < 1e-3:
         customlog.log_subinfo(f'The array is not exactly regularly spaced (a={maxspan} | r = {relative_maxspan:.6f})')
     else:
-        customlog.log_warning(f'The array is not regularly spaced (a={maxspan} | r = {relative_maxspan:.6f})')
+        throw_warning(f'The array is not regularly spaced (a={maxspan} | r = {relative_maxspan:.6f})')
     return float(mean)
 
 

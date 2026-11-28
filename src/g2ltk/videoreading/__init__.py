@@ -9,7 +9,7 @@ require_extra('g2ltk.videoreading', 'video', {'cv2': 'opencv-python-headless', '
 import cv2
 import numpy as np
 
-from g2ltk import customlog
+from g2ltk import customlog, throw_warning
 from g2ltk import settings
 
 # The verbosity of g2ltk can also be set from here (videoreading.set_verbose('debug')): it applies to all of g2ltk
@@ -77,7 +77,7 @@ def warn_if_no_video(acquisition_path: str) -> None:
         path to the acquisition
     """
     if not (is_this_a_video(acquisition_path)):
-        customlog.log_warning(f'No video named {acquisition_path} exists !')
+        throw_warning(f'No video named {acquisition_path} exists')
 
 def is_this_a_video(acquisition_path: Optional[str] = None,
                     *, dataset: Optional[str] = None, acquisition: Optional[str] = None, root_path: Optional[str] = None) -> bool:
@@ -374,9 +374,8 @@ def find_default_dataset(root_path: Optional[str]):
         dataset = available_datasets[0]
         customlog.log_info(f'Auto-selected dataset {dataset}')
     elif len(available_datasets) > 1:
-        customlog.log_warning(f'Several datasets available: {available_datasets}')
         dataset = available_datasets[0]
-        customlog.log_info(f'Auto-selected dataset {dataset}')
+        throw_warning(f'Several datasets available: {available_datasets}. Auto-selected dataset {dataset}')
     else:
         raise FileNotFoundError(f'No dataset (folder containing videos) in the root path {root_path}')
     return dataset
@@ -469,9 +468,8 @@ def find_default_acquisition(dataset: Optional[str] = None, root_path:Optional[s
         acquisition = available_videos[0]
         customlog.log_info(f'Auto-selected acquisition {acquisition}')
     elif len(available_videos) > 1:
-        customlog.log_warning(f'Several acquisitions available: {available_videos}')
         acquisition = available_videos[0]
-        customlog.log_info(f'Auto-selected acquisition {acquisition}')
+        throw_warning(f'Several acquisitions available: {available_videos}. Auto-selected acquisition {acquisition}')
     else:
         raise FileNotFoundError(f'No acquisition (video) in the dataset {dataset}')
     return acquisition
@@ -505,16 +503,16 @@ def generate_acquisition_path(acquisition: str, dataset: Optional[str] = None, r
     """
     if dataset is None:
         if root_path is not None:
-            customlog.log_warning(f'generate_acquisition_path: root_path {root_path} is ignored, since no dataset is given '
-                                  f'(acquisition {acquisition} is taken as a path)')
+            throw_warning(f'generate_acquisition_path: root_path {root_path} is ignored, since no dataset is given '
+                          f'(acquisition {acquisition} is taken as a path)')
         acquisition_path = acquisition
         if warn_if_no_video and not is_this_a_video(acquisition_path):
-            customlog.log_warning(f'There is no video at {acquisition_path}')
+            throw_warning(f'There is no video at {acquisition_path}')
         return acquisition_path
     dataset_path = generate_dataset_path(dataset, root_path=root_path)
     acquisition_path = os.path.join(dataset_path, acquisition)
     if warn_if_no_video and not is_this_a_video(acquisition_path):
-        customlog.log_warning(f'There is no video named {acquisition} in {dataset}')
+        throw_warning(f'There is no video named {acquisition} in {dataset}')
     return acquisition_path
 
 def resolve_acquisition_path(acquisition_path: Optional[str] = None, dataset: Optional[str] = None,
@@ -1032,9 +1030,9 @@ def missing_frames(acquisition_path: Optional[str] = None,
     if lost_frames is not None and lost_frames > 0:
         if acquisition_path not in _warned_lost_frames:  # once per video, this is called often
             _warned_lost_frames.add(acquisition_path)
-            customlog.log_warning(f'{lost_frames} frames were lost during the recording of {acquisition_path} '
-                                  f'(according to its tags), at unknown positions: '
-                                  f'the times of the frames after them are underestimated')
+            throw_warning(f'{lost_frames} frames were lost during the recording of {acquisition_path} '
+                          f'(according to its tags), at unknown positions: '
+                          f'the times of the frames after them are underestimated')
     elif lost_frames is None:
         customlog.log_debug(f'No frame numbers for video {acquisition_path}: missing frames cannot be detected')
     return []

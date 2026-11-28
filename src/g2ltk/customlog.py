@@ -10,6 +10,9 @@ Calling ``set_verbose(level)`` sets the verbosity and switches to the g2ltk disp
 
 The levels, from least to most verbose, are:
 critical, error, warning, info, subinfo, debug, trace, subtrace.
+
+The warnings of g2ltk itself are not logs, but Python warnings (``g2ltk.G2LWarning``, see ``g2ltk.throw_warning``):
+``set_verbose`` does not hide them.
 """
 
 import contextlib
@@ -143,7 +146,7 @@ def log_error(text: str) -> None:
     logger.log(logging.ERROR, str(text), stacklevel=2)
 
 def log_warning(text: str) -> None:
-    """Logs a message at the warning level."""
+    """Logs a message at the warning level (g2ltk issues its own warnings as Python warnings, with throw_warning)."""
     logger.log(logging.WARNING, str(text), stacklevel=2)
 
 def log_info(text: str) -> None:

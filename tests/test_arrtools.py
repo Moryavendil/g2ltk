@@ -1,6 +1,8 @@
+import warnings
+
 import numpy as np
 
-from g2ltk import arrtools
+from g2ltk import arrtools, G2LWarning
 
 def test_step():
     dx = 1.234
@@ -54,14 +56,15 @@ def test_step_of_constant_array():
             arrtools.step(np.ones(4))
 
 
-def test_step_of_decreasing_array(capsys):
-    assert arrtools.step(np.array([3., 2., 1., 0.])) == pytest.approx(-1.)
-    assert 'WARN' not in capsys.readouterr().out  # regularly spaced, only decreasing
+def test_step_of_decreasing_array():
+    with warnings.catch_warnings():
+        warnings.simplefilter('error', G2LWarning)  # regularly spaced, only decreasing: no warning
+        assert arrtools.step(np.array([3., 2., 1., 0.])) == pytest.approx(-1.)
 
 
-def test_step_of_irregular_array(capsys):
-    assert arrtools.step(np.array([0., 1., 3.])) == pytest.approx(1.5)
-    assert 'WARN' in capsys.readouterr().out
+def test_step_of_irregular_array():
+    with pytest.warns(G2LWarning, match='not regularly spaced'):
+        assert arrtools.step(np.array([0., 1., 3.])) == pytest.approx(1.5)
 
 
 def test_span_is_one_step_more_than_max_minus_min():

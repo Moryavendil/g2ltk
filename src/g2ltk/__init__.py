@@ -36,18 +36,54 @@ def force_print(text:str, flush:bool=True, end:str='\n', padding:bool=True):
 __version__ = '1.3.4'
 
 import warnings
-_warn_skips = (os.path.dirname(__file__),)
 
 class G2LWarning(UserWarning):
     """Category of the warnings of g2ltk."""
     pass
 
-def throw_warning(text:str):
-    """Issues a G2LWarning with the given text."""
-    warnings.warn('Warning: ' + text, category=G2LWarning, stacklevel=3
-                  # skip_file_prefixes=_warn_skips # THIS ONLY WORKS FOR PYTHON >= 3.12
-                  )
-    sys.stderr.flush()
+# The files of g2ltk: the warnings are attributed to the first frame of the call stack outside them
+_PACKAGE_PREFIX = os.path.join(os.path.dirname(__file__), '')
+# warnings.warn skips the frames of some files (skip_file_prefixes) since Python 3.12
+_HAS_SKIP_FILE_PREFIXES = sys.version_info >= (3, 12)
+
+def _is_skipped_frame(frame) -> bool:
+    """Whether a frame is skipped to find the code calling g2ltk: in g2ltk, or in the import machinery (which
+    warnings.warn skips too, e.g. for a warning issued when g2ltk is imported)."""
+    filename = frame.f_code.co_filename
+    return filename.startswith(_PACKAGE_PREFIX) or ('importlib' in filename and '_bootstrap' in filename)
+
+def throw_warning(text: str) -> None:
+    """
+    Issues a G2LWarning with the given text, attributed to the code calling g2ltk.
+
+    The warning points to the first line outside g2ltk in the call stack (e.g. the line of a script calling
+    videoreading.get_frames), however deep in g2ltk it is issued: this line is the one shown with the warning, and the
+    one the warning filters see (by default, a warning is shown once for each line of code where it occurs).
+
+    The warnings of g2ltk can be hidden with ``warnings.filterwarnings('ignore', category=g2ltk.G2LWarning)``, or
+    turned into errors (with a traceback to where they are issued) with
+    ``warnings.simplefilter('error', g2ltk.G2LWarning)``.
+
+    Parameters
+    ----------
+    text : str
+        The text of the warning.
+    """
+    if _HAS_SKIP_FILE_PREFIXES:
+        warnings.warn(text, G2LWarning, skip_file_prefixes=(_PACKAGE_PREFIX,))
+    else:
+        # The same, before Python 3.12: the first frame outside g2ltk, and the warning issued there
+        frame = sys._getframe(1)
+        while frame.f_back is not None and _is_skipped_frame(frame):
+            frame = frame.f_back
+        # like warnings.warn: the module and the registry (of the warnings already shown) of the frame, without its
+        # globals (with them, warn_explicit asks the loader of the module for its source, which fails for python -c)
+        module_globals = frame.f_globals
+        warnings.warn_explicit(text, G2LWarning, frame.f_code.co_filename, frame.f_lineno,
+                               module=module_globals.get('__name__', '<unknown>'),
+                               registry=module_globals.setdefault('__warningregistry__', {}))
+    if sys.stderr is not None:
+        sys.stderr.flush()
 
 from .customlog import (SUBINFO, TRACE, SUBTRACE, LEVELS, logger, set_verbose, verbosity, log_critical,
                         log_error, log_warning, log_info, log_subinfo, log_debug, log_trace, log_subtrace)

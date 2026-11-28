@@ -7,7 +7,7 @@ import os
 import cv2
 import numpy as np
 
-from .. import customlog
+from .. import throw_warning
 
 # The video files that were found unreadable, and already warned about (once per file: the detection functions
 # is_this_a_... are called often)
@@ -92,7 +92,7 @@ def is_readable(acquisition_path: str, capture: Callable[[str], cv2.VideoCapture
     except (OSError, ValueError) as error:
         if acquisition_path not in _warned_unreadable:
             _warned_unreadable.add(acquisition_path)
-            customlog.log_warning(f'{error} It is not read as a video.')
+            throw_warning(f'{error} It is not read as a video.')
         return False
     video.release()
     return True
@@ -132,12 +132,12 @@ def is_in_color(frame: np.ndarray) -> bool:
 
 
 def warn_if_in_color(frame: np.ndarray, acquisition_path: str) -> None:
-    """Logs a warning, once per video, if a frame is in color: only its first channel is kept by read_frames."""
+    """Warns, once per video, if a frame is in color: only its first channel is kept by read_frames."""
     if acquisition_path in _warned_color or not is_in_color(frame):
         return
     _warned_color.add(acquisition_path)
-    customlog.log_warning(f'The video {acquisition_path} is in color: only the first channel of its frames (blue, in '
-                          f'the BGR order of OpenCV) is kept, as a grayscale image.')
+    throw_warning(f'The video {acquisition_path} is in color: only the first channel of its frames (blue, in '
+                  f'the BGR order of OpenCV) is kept, as a grayscale image.')
 
 
 def read_frames(video: cv2.VideoCapture, framenumbers: np.ndarray, acquisition_path: str) -> np.ndarray:

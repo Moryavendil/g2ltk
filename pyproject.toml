@@ -44,6 +44,10 @@ video = [
 [tool.hatch.version]
 path = "src/g2ltk/__init__.py"
 
+[tool.pytest.ini_options]
+# A warning of g2ltk that a test does not expect (with pytest.warns) fails it
+filterwarnings = ["error::g2ltk.G2LWarning"]
+
 [project.urls]
 Homepage = "https://github.com/Moryavendil/g2ltk"
 Issues = "https://github.com/Moryavendil/g2ltk/issues"

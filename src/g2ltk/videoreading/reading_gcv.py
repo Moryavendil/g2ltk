@@ -80,7 +80,8 @@ def get_number_of_available_frames_gcv(acquisition_path:str) -> int:
     n_frames_rawvideo = get_number_of_available_frames_rawvideo(acquisition_path)
 
     if (n_frames_stamps != n_frames_rawvideo) and (n_frames_rawvideo > 0):
-        customlog.log_warning(f'Video {acquisition_path}: The stamps file mentions {n_frames_stamps} frames while there are {n_frames_rawvideo} frames availables in the raw video file.')
+        throw_warning(f'Video {acquisition_path}: The stamps file mentions {n_frames_stamps} frames while there are '
+                      f'{n_frames_rawvideo} frames available in the raw video file.')
     if n_frames_rawvideo > 0:
         return n_frames_rawvideo
     return n_frames_stamps
@@ -457,16 +458,18 @@ def get_regularly_spaced_stamps(full_stamps:Stamps, start_framenumber:int = 0, e
     if interval < 1:
         raise ValueError(f'The interval between the frames ({interval}) must be positive')
     if end_framenumber > last_framenumber:
-        customlog.log_warning(f'The requested end frame ({end_framenumber}) is after the last recorded frame ({last_framenumber}).')
-        customlog.log_warning(f'Changing the end frame to {last_framenumber}. You might get less frames than expected.')
+        throw_warning(f'The requested end frame ({end_framenumber}) is after the last recorded frame '
+                      f'({last_framenumber}): the frames are selected up to it, you might get fewer frames than '
+                      f'expected.')
         end_framenumber = last_framenumber
 
-    ### Check for missing frames
+    ### Check for missing frames, among those requested
     missing_framenumbers = identify_missing_framenumbers(all_framenumbers)
-    if not len(missing_framenumbers) == 0:
-        customlog.log_warning(f'There are missing frames ! Frames {missing_framenumbers.tolist()} are missing.')
-    if np.any((missing_framenumbers >= start_framenumber) & (missing_framenumbers <= end_framenumber)):
-        customlog.log_warning('There are missing frames in the requested interval. The returned frames will not be evenly spaced.')
+    requested_framenumbers = np.arange(start_framenumber, end_framenumber + 1, interval)
+    missing_requested = np.intersect1d(requested_framenumbers, missing_framenumbers)
+    if len(missing_requested) > 0:
+        throw_warning(f'The frames {missing_requested.tolist()} requested are missing: the frames returned are not '
+                      f'evenly spaced.')
 
     frames_correctly_spaced = (all_framenumbers - start_framenumber) % interval == 0
     frames_after_start = all_framenumbers >= start_framenumber
@@ -502,7 +505,7 @@ def get_number_of_available_frames_rawvideo(acquisition_path: str) -> int:
     rawvideo_filename = rawvideofiles[0]
     rawvideo_path = os.path.join(gcv_path, rawvideo_filename)
     if not(os.path.isfile(rawvideo_path)):
-        customlog.log_warning(f'Video {acquisition_path}: No rawvideo file.')
+        throw_warning(f'Video {acquisition_path}: No rawvideo file.')
         return 0
     file_size:int = os.path.getsize(rawvideo_path)
 
@@ -510,7 +513,7 @@ def get_number_of_available_frames_rawvideo(acquisition_path: str) -> int:
     img_s:int = img_w * img_h
     n_frames_tot:int = file_size // img_s
     if img_s == 0 or file_size % img_s != 0:
-        customlog.log_warning(f'Video {acquisition_path}: Bad formatting of rawvideo file')
+        throw_warning(f'Video {acquisition_path}: Bad formatting of rawvideo file')
     return n_frames_tot
 
 def get_frames_rawvideo(acquisition_path:str, framenumbers:np.ndarray) -> np.ndarray:

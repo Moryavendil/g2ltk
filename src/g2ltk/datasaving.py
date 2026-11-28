@@ -3,7 +3,7 @@ import numpy as np
 import os
 
 from g2ltk import __version__
-from g2ltk import customlog
+from g2ltk import customlog, throw_warning
 from g2ltk import settings
 from g2ltk._acquisition_paths import split_acquisition_path
 
@@ -348,7 +348,7 @@ def framenumbers_available(parameters: dict) -> Optional[np.ndarray]:
             )
             return framenumbers
         else:
-            customlog.log_warning(f'framenumbers_available: index entry "{item}" has no file ?!')
+            throw_warning(f'framenumbers_available: index entry "{item}" has no file ?!')
 
     return np.empty(0, int)
 
@@ -423,7 +423,7 @@ def erase_items(parameters: dict, total_match: bool = False) -> None:
             os.remove(file_path)
             customlog.log_trace(f'erase_items: deleted file "{file_path}"')
         else:
-            customlog.log_warning(f'erase_items: expected file "{file_path}" not found on disk')
+            throw_warning(f'erase_items: expected file "{file_path}" not found on disk')
 
     set_index(index)
 
@@ -493,8 +493,8 @@ def nuke_all() -> None:
         os.remove(_index_path())
     other_files = sorted(os.listdir(save_directory))
     if other_files:
-        customlog.log_warning(f'nuke_all: the save directory "{save_directory}" is kept, since it contains files that '
-                              f'are not saved data of g2ltk: {other_files}')
+        customlog.log_info(f'nuke_all: the save directory "{save_directory}" is kept, since it contains files that '
+                           f'are not saved data of g2ltk: {other_files}')
     else:
         os.rmdir(save_directory)
     customlog.log_info('nuke_all: done')
@@ -525,10 +525,7 @@ def add_item_to_index(item: str, parameters: dict,
 
     # SANITY: item should be a bare filename, not a full path
     if os.sep in item:
-        customlog.log_warning(
-            f'add_item_to_index: "item" contains a path separator — '
-            f'expected a bare filename, got "{item}"'
-        )
+        throw_warning(f'add_item_to_index: "item" contains a path separator — expected a bare filename, got "{item}"')
 
     if remove_similar_older_entries:
         customlog.log_trace(f'add_item_to_index: erasing similar older entries before adding "{item}"')
