@@ -779,13 +779,12 @@ def test_migrate_from_1x_without_old_cache(tmp_path):
         datasaving.migrate_from_1x(tmp_path)
 
 
-def test_old_cache_is_warned_about(tmp_path, monkeypatch, capsys):
+def test_old_cache_is_warned_about(tmp_path, monkeypatch):
     write_cache_1x(tmp_path / 'old', OLD_ENTRIES)
     monkeypatch.setattr(datasaving, '_warned_old_caches', set())
     cache = Cache(tmp_path / 'old')
-    with customlog.verbosity('warning'):
+    with pytest.warns(g2ltk.G2LWarning, match='migrate_from_1x') as record:
         for _ in range(2):
             with pytest.raises(KeyError):
                 cache.load('psd', dataset='ds', acquisition='acq', zpf=4)
-    output = capsys.readouterr().out
-    assert output.count('migrate_from_1x') == 1  # once per folder
+    assert len(record) == 1  # once per folder

@@ -32,7 +32,7 @@ from dataclasses import dataclass
 import numpy as np
 
 from g2ltk import __version__
-from g2ltk import customlog
+from g2ltk import customlog, throw_warning
 from g2ltk import settings
 from g2ltk._acquisition_paths import split_acquisition_path
 
@@ -330,8 +330,8 @@ def _warn_if_old_cache(directory: str) -> None:
     if directory in _warned_old_caches or not os.path.isfile(os.path.join(directory, 'index.npz')):
         return
     _warned_old_caches.add(directory)
-    customlog.log_warning(f'The folder {directory} holds data saved by g2ltk 1.x, which g2ltk 2 does not read: '
-                          f'convert it with datasaving.migrate_from_1x({directory!r}).')
+    throw_warning(f'The folder {directory} holds data saved by g2ltk 1.x, which g2ltk 2 does not read: '
+                  f'convert it with datasaving.migrate_from_1x({directory!r}).')
 
 
 ### ENTRIES AND CACHES
@@ -1027,8 +1027,8 @@ def nuke_all() -> None:
             customlog.log_trace(f'nuke_all: deleted "{full_path}"')
     other_files = sorted(os.listdir(save_directory))
     if other_files:
-        customlog.log_warning(f'nuke_all: the cache folder "{save_directory}" is kept, since it contains files that '
-                              f'are not saved data of g2ltk: {other_files}')
+        customlog.log_info(f'nuke_all: the cache folder "{save_directory}" is kept, since it contains files that '
+                           f'are not saved data of g2ltk: {other_files}')
     else:
         os.rmdir(save_directory)
     customlog.log_info('nuke_all: done')
