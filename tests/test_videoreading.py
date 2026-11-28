@@ -14,7 +14,8 @@ import numpy as np
 import pytest
 
 from g2ltk import customlog
-from g2ltk import videoreading as vr
+
+vr = pytest.importorskip('g2ltk.videoreading')  # skipped without the optional dependencies (g2ltk[video])
 from g2ltk.videoreading import reading_gcv
 
 DATA_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'test_data')

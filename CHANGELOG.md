@@ -96,6 +96,8 @@ updating code is a search and replace.
 - `datasaving`: fetching data returned data saved with more parameters (e.g. another zero padding), and saving data
   erased the data saved with more parameters.
 - `fetch_or_generate_data_from_parameters` modified the parameters it was given.
+- `datasaving` needed the optional dependencies of `videoreading` (`g2ltk[video]`) as soon as the parameters had an
+  acquisition.
 - Reading frames of a gcv video read the raw file from its start (the whole file, for the last frames), and read
   non-consecutive frames as consecutive ones as soon as the largest step between them was 1 (`[3, 2, 3]` gave the
   frames 3, 4 and 5). Two raw files in a gcv video were not detected, and the raw file was left open.

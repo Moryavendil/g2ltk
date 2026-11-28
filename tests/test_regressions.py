@@ -3,6 +3,8 @@ Regression tests for the bugs fixed for g2ltk 2.0: each test failed before its f
 """
 import os
 import shutil
+import subprocess
+import sys
 
 import numpy as np
 import pytest
@@ -92,6 +94,14 @@ def test_save_does_not_erase_data_saved_with_more_parameters(ds):
     ds.save_data(np.arange(2), {'datatype': 'psd', 'window': 'hann'})
     np.testing.assert_array_equal(ds.fetch_saved_data({'datatype': 'psd', 'window': 'hann'}), np.arange(2))
     assert len(ds.get_index()) == 2
+
+
+def test_datasaving_does_not_need_videoreading():
+    # cache_parameters imported g2ltk.videoreading, which needs the optional dependencies g2ltk[video]
+    code = ("import sys; from g2ltk import datasaving; "
+            "assert datasaving.cache_parameters({'acquisition': 'acq.mp4'}) == {'acquisition': 'acq'}; "
+            "assert 'g2ltk.videoreading' not in sys.modules and 'cv2' not in sys.modules")
+    subprocess.run([sys.executable, '-c', code], check=True)
 
 
 def test_fetch_or_generate_does_not_modify_the_parameters(ds):

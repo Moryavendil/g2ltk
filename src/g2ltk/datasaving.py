@@ -4,6 +4,7 @@ import os
 
 from g2ltk import __version__
 from g2ltk import customlog
+from g2ltk._acquisition_paths import split_acquisition_path
 
 save_directory: str = '.datacache'
 index_name: str = 'index'
@@ -21,8 +22,6 @@ def cache_parameters(parameters: Dict[str, Any]) -> Dict[str, Any]:
     acquisition = parameters.get('acquisition', None)
     if not isinstance(acquisition, str):
         return parameters
-    # Imported here: this module avoids importing videoreading when it is loaded
-    from g2ltk.videoreading import split_acquisition_path
     return {**parameters, 'acquisition': split_acquisition_path(acquisition)[0]}
 
 
