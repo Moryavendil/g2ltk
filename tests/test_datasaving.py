@@ -508,6 +508,55 @@ def _save_and_load_repeatedly(directory, worker, repeats):
     return torn
 
 
+@pytest.fixture
+def windows(monkeypatch):
+    """As on Windows, where the files that other processes use raise PermissionError for a moment (without delay)"""
+    monkeypatch.setattr(datasaving.sys, 'platform', 'win32')
+    monkeypatch.setattr(datasaving, '_RETRY_DELAY', 0)
+
+
+def fails_first(function, n_failures: int):
+    """function, raising PermissionError the first n_failures times it is called"""
+    calls = []
+
+    def flaky(*args, **kwargs):
+        calls.append(None)
+        if len(calls) <= n_failures:
+            raise PermissionError('in use by another process')
+        return function(*args, **kwargs)
+    return flaky
+
+
+def test_permission_errors_are_tried_again_on_windows_only(monkeypatch):
+    monkeypatch.setattr(datasaving, '_RETRY_DELAY', 0)
+    monkeypatch.setattr(datasaving.sys, 'platform', 'win32')
+    assert datasaving._retrying_on_windows(fails_first(lambda: 'done', 3)) == 'done'
+    with pytest.raises(PermissionError):  # for 5 s at most
+        datasaving._retrying_on_windows(fails_first(lambda: 'done', datasaving._RETRY_ATTEMPTS))
+    monkeypatch.setattr(datasaving.sys, 'platform', 'linux')
+    with pytest.raises(PermissionError):  # a real lack of permission
+        datasaving._retrying_on_windows(fails_first(lambda: 'done', 1))
+
+
+def test_load_an_entry_that_another_process_replaces_on_windows(cache, windows, monkeypatch):
+    # the record and the data file cannot be opened for a moment, while another process replaces them
+    cache.save(np.arange(3), 'shared')
+    monkeypatch.setattr(datasaving.np, 'load', fails_first(np.load, 2))
+    monkeypatch.setattr('builtins.open', fails_first(open, 2))
+    assert_same(cache.load('shared'), np.arange(3))
+
+
+def test_save_and_erase_an_entry_that_another_process_reads_on_windows(cache, windows, monkeypatch):
+    # a file open by another process cannot be replaced or removed for a moment
+    cache.save(np.arange(3), 'shared')
+    monkeypatch.setattr(datasaving.os, 'replace', fails_first(os.replace, 2))
+    cache.save(np.arange(4), 'shared')
+    assert_same(cache.load('shared'), np.arange(4))
+    monkeypatch.setattr(datasaving.os, 'remove', fails_first(os.remove, 2))
+    cache.erase('shared')
+    assert not cache.contains('shared')
+
+
 def test_several_processes_at_once(cache):
     n_workers, repeats = 4, 25
     context = multiprocessing.get_context('spawn')

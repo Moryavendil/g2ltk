@@ -269,24 +269,36 @@ def _unflatten(structure: Dict[str, Any], arrays: Mapping[str, np.ndarray]) -> A
 
 def _load_data_file(path: str) -> Any:
     """The data of a .npz file of a cache, read without pickle."""
-    with np.load(path, allow_pickle=False) as npz:
-        arrays = {name: npz[name] for name in npz.files}
+    def read_arrays() -> Dict[str, np.ndarray]:
+        with np.load(path, allow_pickle=False) as npz:
+            return {name: npz[name] for name in npz.files}
+    arrays = _retrying_on_windows(read_arrays)
     structure = json.loads(str(arrays.pop(_STRUCTURE_KEY)[()]))
     return _unflatten(structure, arrays)
 
 
 ### FILES
 
-def _replace(source: str, destination: str) -> None:
-    """os.replace (atomic). On Windows, a file cannot be replaced while another process reads it: retry for 5 s."""
-    for attempt in range(50):
+# On Windows, several processes using a cache at once collide: a file that another process has open cannot be replaced
+# or removed, and a file that another process is replacing cannot be opened for a moment. These raise PermissionError,
+# and are tried again, for 5 s. Elsewhere, PermissionError is a real lack of permission: it is raised at once.
+_RETRY_ATTEMPTS = 50
+_RETRY_DELAY = 0.1  # s
+
+def _retrying_on_windows(operation: Callable[[], Any]) -> Any:
+    """operation(), tried again on Windows if it raises PermissionError (see _RETRY_ATTEMPTS)."""
+    for attempt in range(_RETRY_ATTEMPTS):
         try:
-            os.replace(source, destination)
-            return
+            return operation()
         except PermissionError:
-            if sys.platform != 'win32' or attempt == 49:
+            if sys.platform != 'win32' or attempt == _RETRY_ATTEMPTS - 1:
                 raise
-            time.sleep(0.1)
+            time.sleep(_RETRY_DELAY)
+
+
+def _replace(source: str, destination: str) -> None:
+    """os.replace (atomic), tried again on Windows while another process reads the destination."""
+    _retrying_on_windows(lambda: os.replace(source, destination))
 
 
 def _write_atomically(path: str, write: Callable[[Any], None]) -> None:
@@ -312,9 +324,11 @@ def _write_atomically(path: str, write: Callable[[Any], None]) -> None:
 
 def _read_record(path: str) -> Optional[Dict[str, Any]]:
     """The content of the .json file of an entry, or None if there is none, or it is not one of an entry."""
-    try:
+    def read_record() -> Any:
         with open(path, encoding='utf-8') as file:
-            record = json.load(file)
+            return json.load(file)
+    try:
+        record = _retrying_on_windows(read_record)  # (while another process replaces it, on Windows)
     except FileNotFoundError:  # erased meanwhile
         return None
     except (ValueError, UnicodeDecodeError):  # not written by datasaving (its writings are atomic)
@@ -739,7 +753,7 @@ def _erase_entry(entry: Entry) -> None:
     # The description first: without it, the entry no longer exists, even if the data file cannot be removed
     for path in (os.path.splitext(entry.path)[0] + '.json', entry.path):
         with contextlib.suppress(FileNotFoundError):
-            os.remove(path)
+            _retrying_on_windows(lambda: os.remove(path))  # (while another process reads it, on Windows)
 
 
 def default_cache() -> Cache:
