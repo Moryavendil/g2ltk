@@ -9,6 +9,9 @@ All notable changes to g2ltk are written here, starting with version 2.0.0. The 
 and the deprecated pieces and the code specific to one lab are removed. Each change of name is listed below, so that
 updating code is a search and replace.
 
+**g2ltk is distributed under the BSD 3-Clause license** from 2.0.0, instead of the GPL 3.0 of the versions 1.x (which
+stay under it): programs and packages using g2ltk can have any license.
+
 ### Changed (breaking)
 
 - **Errors raise exceptions** instead of being logged with a placeholder value returned (`None`, `-1.`, `1.`, `[]`),

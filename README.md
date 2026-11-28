@@ -93,3 +93,7 @@ arrtools.interp_roots(y, x)                # [0, 3.1417, 6.2830, 9.4249]
 * Package on [PyPI](https://pypi.org/project/g2ltk/)
 * Source code on [GitHub](https://github.com/Moryavendil/g2ltk)
 * Changes in [CHANGELOG.md](CHANGELOG.md)
+
+## License
+
+BSD 3-Clause (see [LICENSE](LICENSE)).
