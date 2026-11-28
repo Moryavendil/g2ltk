@@ -449,9 +449,19 @@ def erase_all() -> None:
     set_index({})
 
 
+def _is_a_data_file(filename: str) -> bool:
+    """Whether a file name is one given by generate_appropriate_filename to the data saved by g2ltk."""
+    return filename.startswith('g2ltk_v') and filename.endswith('.npz')
+
+
 def nuke_all() -> None:
     """
-    Irrevocably delete every file in the save directory and the directory itself.
+    Irrevocably delete all the files of the saved data: the data files, the index, and the save directory if nothing
+    else is in it.
+
+    Only the files written by g2ltk are deleted: the data files of the index, the index, and the data files left
+    without an entry in the index (their names start with 'g2ltk_v'). If the save directory (g2ltk.settings.
+    cache_directory) also contains other files or folders, they are kept, and so is the directory, with a warning.
 
     .. danger::
         This cannot be undone.  All cached data and the index are permanently
@@ -461,13 +471,26 @@ def nuke_all() -> None:
     -------
     None
     """
-    customlog.log_info(f'nuke_all: deleting everything in "{_save_directory()}"')
-    for file in os.listdir(_save_directory()):
-        full_path = os.path.join(_save_directory(), file)
-        if os.path.isfile(full_path):
+    save_directory = _save_directory()
+    if not os.path.isdir(save_directory):
+        customlog.log_info(f'nuke_all: there is no save directory "{save_directory}": nothing to delete')
+        return
+    customlog.log_info(f'nuke_all: deleting the saved data in "{save_directory}"')
+    erase_all()
+    # the data files left without an entry in the index (e.g. by an index written by another process)
+    for file in os.listdir(save_directory):
+        full_path = os.path.join(save_directory, file)
+        if _is_a_data_file(file) and os.path.isfile(full_path):
             os.remove(full_path)
             customlog.log_trace(f'nuke_all: deleted "{full_path}"')
-    os.rmdir(_save_directory())
+    if os.path.isfile(_index_path()):
+        os.remove(_index_path())
+    other_files = sorted(os.listdir(save_directory))
+    if other_files:
+        customlog.log_warning(f'nuke_all: the save directory "{save_directory}" is kept, since it contains files that '
+                              f'are not saved data of g2ltk: {other_files}')
+    else:
+        os.rmdir(save_directory)
     customlog.log_info('nuke_all: done')
 
 

@@ -177,6 +177,27 @@ def ds(tmp_path):
         yield datasaving
 
 
+def test_nuke_all_deletes_only_the_files_of_g2ltk(ds, tmp_path):
+    # Every file of the save directory was deleted: with cache_directory set to a folder of other data, they were lost
+    folder = tmp_path / 'my_data'
+    (folder / 'subfolder').mkdir(parents=True)
+    (folder / 'precious.txt').write_text('measurements')
+    (folder / 'g2ltk_v1.3.4-psd-orphan.npz').write_bytes(b'')  # a data file without entry in the index
+    with g2ltk.using(cache_directory=folder):
+        ds.save_data(np.arange(3), {'datatype': 'psd', 'acquisition': 'acq'})
+        ds.nuke_all()
+    assert sorted(os.listdir(folder)) == ['precious.txt', 'subfolder']
+    assert (folder / 'precious.txt').read_text() == 'measurements'
+
+
+def test_nuke_all_deletes_a_save_directory_of_g2ltk_only(ds, tmp_path):
+    ds.save_data(np.arange(3), {'datatype': 'psd', 'acquisition': 'acq'})
+    assert os.path.isdir(tmp_path / 'cache')
+    ds.nuke_all()
+    assert not os.path.exists(tmp_path / 'cache')
+    ds.nuke_all()  # nothing to delete
+
+
 def test_fetch_does_not_return_data_saved_with_more_parameters(ds):
     # Fetching {psd, hann} returned the data saved with {psd, hann, zpf=4}
     ds.save_data(np.arange(4), {'datatype': 'psd', 'window': 'hann', 'zpf': 4})

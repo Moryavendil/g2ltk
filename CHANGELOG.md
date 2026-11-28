@@ -148,6 +148,9 @@ updating code is a search and replace.
 - The meta and stamps files of gcv videos lost the last character of their last line when it had no end of line
   (`captureFrequency=100` was read as 10, the last computer time divided by 10). A line that cannot be parsed is
   warned about (with its number), instead of raising `AttributeError`.
+- `datasaving.nuke_all` deleted every file of the save directory, not only the saved data: with `cache_directory` set to
+  a folder of other files, they were lost. It now deletes the files written by g2ltk only, and the directory only if
+  nothing else is in it.
 - `get_computer_timestamps` gave wrong values in `'ns'` and `'us'` (divided by 10⁶ and 10³ instead of multiplied).
 - `rpsd1d` doubled the one-sided spectrum along axis 0, whatever the axis of the transform (up to 50 % off for
   several signals transformed along their last axis).
