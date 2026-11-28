@@ -138,6 +138,10 @@ updating code is a search and replace.
 - `videoreading.camera_framenumbers_gcv`, the camera numbers of the frames recorded in a gcv video.
 - `.tif` images are read as tiff videos, like `.tiff` ones.
 - The docstrings document every parameter, and the exceptions raised.
+- `g2ltk`, `fourier`, `plotting`, `plotting.styling`, `videoreading` and `datasaving` list their public names in their
+  `__all__`: the names documented in the API reference. `from g2ltk.videoreading import *` no longer imports `np`,
+  `os`, `cv2`, `Optional`... The modules they use (`customlog`, `settings`...) are still attributes, but not part of
+  their API.
 
 ### Fixed
 

@@ -7,6 +7,12 @@ from g2ltk import customlog
 from g2ltk import settings
 from g2ltk._acquisition_paths import split_acquisition_path
 
+# The public names of g2ltk.datasaving
+__all__ = ['cache_parameters', 'ensure_save_directory_exists', 'find_filename_without_duplicates',
+           'generate_appropriate_filename', 'set_index', 'clean_index', 'get_index', 'get_items',
+           'framenumbers_available', 'fetch_saved_data', 'erase_items', 'erase_datatype', 'erase_all', 'nuke_all',
+           'add_item_to_index', 'save_data', 'fetch_or_generate', 'fetch_or_generate_data_from_parameters']
+
 _INDEX_NAME = 'index'
 
 

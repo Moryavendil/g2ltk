@@ -5,6 +5,13 @@ import g2ltk
 from g2ltk import customlog
 from .latexstyles import general_latex_preamble, jfm_latex_preamble
 
+# The public names of g2ltk.plotting.styling
+__all__ = ['fetch_styledict', 'styled', 'register_style', 'get_screen_dpi', 'figsize', 'set_figw',
+           # from g2ltk.plotting.styling.latexstyles
+           'latex_preamble', 'general_latex_preamble', 'jfm_latex_preamble',
+           # from g2ltk.plotting.styling.mplstyles
+           'configure_mpl']
+
 def fetch_styledict(style:Optional[str]=None) -> Dict[str, Any]:
     """
     Returns the settings of a style.

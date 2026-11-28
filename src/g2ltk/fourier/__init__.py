@@ -10,6 +10,23 @@ from g2ltk.arrtools import step, span, attenuate_power
 # The verbosity of g2ltk can also be set from here (fourier.set_verbose('debug')): it applies to all of g2ltk
 from g2ltk.customlog import set_verbose, verbosity
 
+# The public names of g2ltk.fourier
+__all__ = ['DEFAULT_WINDOW', 'dual', 'ft', 'ift', 'psd', 'rdual', 'rft', 'rpsd', 'log_amplitude_range',
+           'log_amplitude_cbticks', 'alias_argument',
+           # also available here: from g2ltk.arrtools and g2ltk.customlog
+           'step', 'span', 'attenuate_power', 'set_verbose', 'verbosity',
+           # from g2ltk.fourier.FFT1D
+           'detrend_dtype', 'dual1d', 'rdual1d', 'prepare_signal_for_ft1d', 'rft1d', 'ft1d', 'ift1d', 'window_factor1d',
+           'psd1d', 'rpsd1d', 'welch1d', 'rwelch1d', 'estimate_signal_frequency', 'peak_contour1d', 'peak_vicinity1d',
+           'power_near_peak1d', 'estimate_phase', 'hilbert', 'monogenic1d', 'local_frequency1d',
+           'synchronous_envelope_detection',
+           # from g2ltk.fourier.FFT2D
+           'dual2d', 'rdual2d', 'prepare_signal_for_ft2d', 'ft2d', 'rft2d', 'ift2d', 'riesz2d', 'monogenic2d',
+           'local_frequency2d', 'window_factor2d', 'psd2d', 'rpsd2d', 'find_shapely_contours', 'contour_contains_point',
+           'contour_contains_points', 'contours_contain_any_point', 'contours_areas', 'contours_perimeters',
+           'draw_multipolygon_edge', 'DEFAULT_PEAK_MAX_AREA', 'DEFAULT_PEAK_MIN_CIRCULARITY', 'peak_contour2d',
+           'grid_points_in_contour', 'peak_vicinity2d', 'power_near_peak2d']
+
 ### ARRAYS QOL routines
 # These are the real deal, with the dimensions encoded.
 # floatarray1D = np.ndarray[tuple[int], np.dtype[np.floating]]

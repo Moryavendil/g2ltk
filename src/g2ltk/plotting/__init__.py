@@ -12,6 +12,24 @@ from g2ltk.customlog import log_debug
 # The verbosity of g2ltk can also be set from here (plotting.set_verbose('debug')): it applies to all of g2ltk
 from g2ltk.customlog import set_verbose, verbosity
 
+# The public names of g2ltk.plotting
+__all__ = ['IN_PER_MM', 'IN_PER_PT', 'IN_PER_PC', 'activate_saveplot', 'deactivate_saveplot', 'is_saveplot_activated',
+           'save_figure', 'saveif',
+           # also available here: from g2ltk.plotting.styling, g2ltk.arrtools and g2ltk.customlog
+           'configure_mpl', 'set_figw', 'latex_preamble', 'figsize', 'register_style', 'correct_limits',
+           'correct_extent', 'set_verbose', 'verbosity',
+           # from g2ltk.plotting.colorscheme
+           'errorbar_kw_default', 'fill_between_kw_default', 'gray', 'red', 'blue', 'green', 'anglecmap', 'anglecmap_r',
+           'anglecmap_shifted', 'anglecmap_shifted_r', 'cmap_from_white',
+           # from g2ltk.plotting.figlayout
+           'force_aspect_ratio', 'subplots_adjust',
+           # from g2ltk.plotting.axessetup
+           'colorbar_kw_default', 'set_yaxis_rad', 'set_yaxis_log', 'remove_ticklabels_trailing_zeros',
+           'set_bottom_xlabels', 'set_top_xlabels', 'set_left_ylabels', 'set_right_ylabels', 'set_ylabel_right',
+           'grids',
+           # from g2ltk.plotting.voila
+           'is_voila_active', 'apply_css', 'end_slide']
+
 # Conversions of lengths to inches: millimeters, points and picas (of TeX)
 IN_PER_MM = 1 / 25.4
 IN_PER_PT = 0.01384

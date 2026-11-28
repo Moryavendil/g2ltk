@@ -168,3 +168,73 @@ def test_all_lists_every_public_name_of_module(module):
     assert not missing, (f'{module} defines public names that are not in its __all__, so the packages that '
                          f're-export it do not get them: {missing}. Add them to __all__ (and to the import of the '
                          f'package), or start their name with _ if they are private')
+
+
+### THE __all__ OF THE PACKAGES
+# The packages users import list their public names in their __all__: what they define, what they re-export from their
+# modules (REEXPORTS), and a few names of other modules that are also available in them (set_verbose...). The modules
+# they import for their own use (numpy, os, typing, customlog, settings...) are not in it.
+
+PACKAGES = ['g2ltk', 'g2ltk.fourier', 'g2ltk.plotting', 'g2ltk.plotting.styling', 'g2ltk.videoreading',
+            'g2ltk.datasaving']
+
+
+def imported_names(module: str) -> dict:
+    """{name: absolute name of the module it is imported from} for the imports at the top level of a module"""
+    path = module_path(module)
+    names = {}
+    for statement in ast.parse(path.read_text(encoding='utf-8')).body:
+        if isinstance(statement, ast.ImportFrom):
+            source = imported_module(module, path.name == '__init__.py', statement)
+            names.update({alias.asname or alias.name: source for alias in statement.names})
+        elif isinstance(statement, ast.Import):
+            names.update({(alias.asname or alias.name).split('.')[0]: alias.name for alias in statement.names})
+    return names
+
+
+def is_a_module(name: str) -> bool:
+    path = PACKAGE_DIR.parent.joinpath(*name.split('.'))
+    return path.is_dir() or path.with_suffix('.py').is_file()
+
+
+@pytest.mark.parametrize('package', PACKAGES)
+def test_package_has_all(package):
+    exported = declared_all(module_tree(package))
+    assert exported is not None, f'{package} has no __all__ listing its public names'
+    duplicates = sorted({name for name in exported if exported.count(name) > 1})
+    assert not duplicates, f'{package}.__all__ lists some names twice: {duplicates}'
+
+
+@pytest.mark.parametrize('package', PACKAGES)
+def test_package_all_lists_names_it_has(package):
+    tree = module_tree(package)
+    unknown = sorted(set(declared_all(tree)) - defined_names(tree) - set(imported_names(package)))
+    assert not unknown, f'{package}.__all__ lists names that {package} neither defines nor imports: {unknown}'
+
+
+@pytest.mark.parametrize('package', PACKAGES)
+def test_package_all_lists_its_functions(package):
+    tree = module_tree(package)
+    public = {node.name for node in tree.body if isinstance(node, (ast.FunctionDef, ast.ClassDef))
+              and not node.name.startswith('_')}
+    missing = sorted(public - set(declared_all(tree)))
+    assert not missing, (f'{package} defines public functions that are not in its __all__: {missing}. Add them to '
+                         f'__all__ (and to the API reference), or start their name with _ if they are private')
+
+
+@pytest.mark.parametrize('package', PACKAGES)
+def test_package_all_lists_what_it_reexports(package):
+    exported = set(declared_all(module_tree(package)))
+    for imported in REEXPORTS.get(package, []):
+        missing = sorted(set(declared_all(module_tree(imported))) - exported)
+        assert not missing, f'{package}.__all__ does not list these names it re-exports from {imported}: {missing}'
+
+
+@pytest.mark.parametrize('package', PACKAGES)
+def test_package_all_lists_no_module_nor_outside_name(package):
+    imported = imported_names(package)
+    outside = sorted(name for name in declared_all(module_tree(package))
+                     if name in imported and (not imported[name].startswith('g2ltk')
+                                              or is_a_module(f'{imported[name]}.{name}')))
+    assert not outside, (f'{package}.__all__ lists modules, or names imported from outside g2ltk: {outside}. They '
+                         f'are imported for the use of {package}, not part of its API')

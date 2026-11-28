@@ -15,6 +15,47 @@ from g2ltk import settings
 # The verbosity of g2ltk can also be set from here (videoreading.set_verbose('debug')): it applies to all of g2ltk
 from g2ltk.customlog import set_verbose, verbosity
 
+# The public names of g2ltk.videoreading
+__all__ = ['VIDEOTYPES', 'TIME_UNITS', 'warn_if_no_video', 'is_this_a_video', 'video_path_for_type',
+           'find_available_videos', 'set_default_root_path', 'describe_root_path', 'is_this_a_dataset',
+           'find_available_datasets', 'find_default_dataset', 'find_dataset', 'generate_dataset_path',
+           'describe_dataset', 'find_default_acquisition', 'generate_acquisition_path', 'resolve_acquisition_path',
+           'describe_acquisition', 'get_video_type', 'get_number_of_available_frames', 'get_acquisition_frequency',
+           'seconds_to', 'get_acquisition_duration', 'format_framenumbers', 'get_t_frames', 'get_times', 'get_t_s',
+           'get_t_ms', 'get_recording_settings', 'missing_frames', 'missing_frames_in_framenumbers',
+           'are_there_missing_frames', 'get_geometry', 'get_z_px', 'get_x_px', 'get_x_mm', 'get_x_m', 'get_x_um',
+           'get_frames', 'get_frame', 'remove_background_from_frames', 'remove_background_from_frame', 'crop_frames',
+           'crop_frame', 'resize_frames', 'resize_frame', 'convert_frames_to_8_bits',
+           # also available here: from g2ltk._acquisition_paths and g2ltk.customlog
+           'VIDEO_EXTENSIONS', 'split_acquisition_path', 'set_verbose', 'verbosity',
+           # from g2ltk.videoreading.reading_gcv
+           'Meta', 'Stamps', 'find_available_gcv', 'gcv_path_of', 'is_this_a_gcv', 'get_number_of_available_frames_gcv',
+           'get_acquisition_frequency_gcv', 'get_acquisition_duration_gcv', 'get_times_gcv', 'get_frames_gcv',
+           'clear_gcv_cache', 'retrieve_meta', 'get_frame_geometry_gcv', 'retrieve_stamps',
+           'get_number_of_available_frames_stamps', 'missing_framenumbers_gcv', 'camera_framenumbers_gcv',
+           'identify_missing_framenumbers', 'get_camera_timestamps', 'get_computer_timestamps',
+           'get_monotonic_timebound', 'get_regularly_spaced_stamps', 'get_number_of_available_frames_rawvideo',
+           'get_frames_rawvideo',
+           # from g2ltk.videoreading.reading_tiffs
+           'find_available_tiffs', 'find_available_t16', 'find_available_t8', 'is_this_a_tiff', 'is_this_a_t16',
+           'is_this_a_t8', 'get_number_of_available_frames_t16', 'get_number_of_available_frames_t8', 'get_frames_t16',
+           'get_frames_t8', 'set_acquisition_frequency', 'get_acquisition_frequency_t16',
+           'get_acquisition_frequency_t8',
+           # from g2ltk.videoreading.reading_videotags
+           'parse_recording_settings', 'recorded_capture_frequency', 'recorded_lost_frames',
+           'get_recording_settings_of_file', 'read_mkv_tag_strings', 'read_mp4_tag_strings',
+           # from g2ltk.videoreading.reading_mkv
+           'find_available_mkv', 'is_this_a_mkv', 'capture_mkv', 'get_number_of_available_frames_mkv',
+           'get_recording_settings_mkv', 'get_acquisition_frequency_mkv', 'get_frame_geometry_mkv', 'get_frames_mkv',
+           # from g2ltk.videoreading.reading_mp4
+           'find_available_mp4', 'is_this_a_mp4', 'capture_mp4', 'get_number_of_available_frames_mp4',
+           'get_recording_settings_mp4', 'get_acquisition_frequency_mp4', 'get_frame_geometry_mp4', 'get_frames_mp4',
+           # from g2ltk.videoreading.reading_mov
+           'find_available_mov', 'is_this_a_mov', 'capture_mov', 'get_number_of_available_frames_mov',
+           'get_acquisition_frequency_mov', 'get_frame_geometry_mov', 'get_frames_mov',
+           # from g2ltk.videoreading.saving_videos
+           'save_frames_to_video', 'save_acquisition_to_video', 'save_all_gcv_videos', 'convert_tiff_to_gcv']
+
 # Custom typing
 Framenumbers = Optional[Union[np.ndarray, List[int]]]
 Subregion = Optional[
