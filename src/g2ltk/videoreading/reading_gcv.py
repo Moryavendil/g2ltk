@@ -154,6 +154,10 @@ def retrieve_meta(acquisition_path: str) -> Meta:
     # a copy, so that changing the meta returned does not change the cached one
     return dict(_parse_meta_file(meta_path, *_file_version(meta_path)))
 
+# The prefix of the fields of the meta files that are tags of tiff images (written by convert_tiff_to_gcv): their
+# values are the texts of the tags, which can contain "="
+_TIFF_FIELD_PREFIX = 'tiff:'
+
 @lru_cache(maxsize=16)
 def _parse_meta_file(meta_path: str, mtime_ns: int, size: int) -> Meta:
     """Content of a meta file. Cached: mtime_ns and size (see _file_version) are not used, but are part of the cache key."""
@@ -170,7 +174,7 @@ def _parse_meta_file(meta_path: str, mtime_ns: int, size: int) -> Meta:
         if not line:
             continue
         if '=' in line:
-            if line.count('=') > 1:
+            if line.count('=') > 1 and not line.startswith(_TIFF_FIELD_PREFIX):
                 throw_warning(f'Ambiguity when parsing line {i_line + 1} of the {meta_path} meta file: is there a '
                               f'rogue "=" somewhere in it?')
             variable, value = line.split('=', 1)

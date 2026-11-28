@@ -1485,6 +1485,40 @@ def test_mp4_without_capture_frequency_uses_its_frame_rate(tmp_path):
     np.testing.assert_allclose(vr.get_t_s(acquisition_path), np.arange(EXPECTED['test_mp4']['n_frames']) / 30.)
 
 
+def test_convert_tiff_to_gcv_keeps_the_tiff_tags_apart(tmp_path):
+    # tiff images written like ImageJ does: their description has several lines, of the form key=value
+    import tifffile
+    acquisition_path = str(tmp_path / 'acq')
+    os.makedirs(acquisition_path)
+    for i_frame in range(3):
+        tifffile.imwrite(os.path.join(acquisition_path, f'img_{i_frame:04d}.tif'), np.full((4, 6), 10 * i_frame, np.uint8),
+                         imagej=True)
+    vr.convert_tiff_to_gcv(acquisition_path, acquisition_frequency=10., exposure_time=100)
+    with no_warning():  # in particular, not for the "=" of the description
+        meta = vr.retrieve_meta(str(tmp_path / 'acq_gcv'))
+    # the tags, with the prefix tiff:, each on one line
+    assert meta['tiff:ImageWidth'] == '6' and meta['tiff:ImageLength'] == '4'
+    assert meta['tiff:ImageDescription'].startswith('ImageJ=')
+    assert '\\nimages=' in meta['tiff:ImageDescription']
+    # apart from the fields of the gcv video, which have no prefix
+    assert 'images' not in meta and 'ImageWidth' not in meta
+    assert all(key.startswith('tiff:') for key in meta if key[0].isupper())
+    assert meta['cameraRegionWidth'] == '6' and meta['captureFrequency'] == '10.0'
+
+
+def test_convert_tiff_to_gcv_names_the_camera_of_the_tiff_tags(tmp_path):
+    from PIL import Image
+    acquisition_path = str(tmp_path / 'acq')
+    os.makedirs(acquisition_path)
+    for i_frame in range(2):
+        Image.fromarray(np.zeros((4, 6), np.uint8)).save(os.path.join(acquisition_path, f'img_{i_frame}.tiff'),
+                                                         tiffinfo={272: 'Camera 3'})  # the tag Model
+    vr.convert_tiff_to_gcv(acquisition_path, acquisition_frequency=10., exposure_time=100)
+    meta = vr.retrieve_meta(str(tmp_path / 'acq_gcv'))
+    assert meta['tiff:Model'] == 'Camera 3'
+    assert meta['captureCameraName'] == 'Camera 3'
+
+
 def test_convert_tiff_to_gcv_does_not_overwrite_a_gcv(tmp_path):
     acquisition_path = write_tiff_video(tmp_path / 'acq', np.zeros((2, 4, 4), np.uint8))
     vr.convert_tiff_to_gcv(acquisition_path, acquisition_frequency=10., exposure_time=100)

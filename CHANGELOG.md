@@ -82,6 +82,10 @@ updating code is a search and replace.
   number. For a video whose camera numbers start at 1, subtract 1 from the frame numbers given.
 - `videoreading.save_all_gcv_videos` takes the root path of the dataset (`root_path`) as its second argument, like
   `find_available_videos` and `describe_dataset`: it could only save the videos of the default root path.
+- `videoreading.convert_tiff_to_gcv` writes the tags of the tiff images in the meta file with the prefix `tiff:`
+  (`tiff:ImageWidth`, `tiff:Model`...), apart from the fields of the gcv video, and each on one line (its line breaks
+  written `\n`): a tag of several lines, such as the description written by ImageJ, gave fields of its own (`images=`,
+  `mode=`...), and was warned about each time the meta file was read.
 
 ### Renamed
 

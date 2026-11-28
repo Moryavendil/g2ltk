@@ -11,6 +11,7 @@ from . import are_there_missing_frames, resize_frames, find_available_videos, ge
 from . import generate_acquisition_path, split_acquisition_path, convert_frames_to_8_bits
 from . import is_this_a_gcv, get_video_type
 from .reading_tiffs import _tiff_images
+from .reading_gcv import _TIFF_FIELD_PREFIX
 
 # The names g2ltk.videoreading imports from this module: add new public functions here and to that import
 __all__ = ['save_frames_to_video', 'save_acquisition_to_video', 'save_all_gcv_videos',
@@ -220,10 +221,19 @@ def save_all_gcv_videos(dataset: str, root_path: Optional[str] = None, do_timest
             throw_warning(f'GCV acquisition {acquisition} is found but does not exist ?')
 
 
+def _one_line(value) -> str:
+    """The value of a tiff tag, as text on one line (for the meta file): its line breaks are written \\n"""
+    return str(value).replace('\r\n', '\n').replace('\r', '\n').replace('\n', '\\n')
+
+
 def convert_tiff_to_gcv(acquisition_path, acquisition_frequency, exposure_time, framenumbers=None, subregion=None,
                         bit_depth: Optional[int] = None):
     """
     Converts a tiff acquisition (t16 or t8) to a gcv video, saved next to it (acq -> acq_gcv.gcv).
+
+    The meta file of the gcv video has its fields (geometry, captureFrequency, captureExposureTime...), and the tags
+    of the first tiff image, with the prefix ``tiff:`` (``tiff:ImageWidth``, ``tiff:Model``...), each on one line
+    (their line breaks written ``\\n``).
 
     Parameters
     ----------
@@ -264,23 +274,23 @@ def convert_tiff_to_gcv(acquisition_path, acquisition_frequency, exposure_time, 
     # The dictonary that will contain the info
     metainfo = {}
 
-    # retreive the TIFF metadata
+    # retreive the TIFF metadata: the tags of the first image, {name: value}
     from PIL import Image
     from PIL.TiffTags import TAGS
 
     all_images = _tiff_images(acquisition_path)
     with Image.open(os.path.join(acquisition_path, all_images[0])) as img_metaprobe:
-        tiff_meta_dict = {TAGS.get(key, str(key)) : img_metaprobe.tag[key] for key in img_metaprobe.tag_v2}
+        tiff_tags = {TAGS.get(key, str(key)): _one_line(img_metaprobe.tag[key][0]) for key in img_metaprobe.tag_v2}
 
-    # convert the tiff metadata to our kind of metadata
-    for key in tiff_meta_dict:
-        metainfo[key] = str(tiff_meta_dict[key][0])
+    # The tags, which are not fields of gcv videos, are kept with the prefix tiff: (tiff:ImageWidth...)
+    for name, value in tiff_tags.items():
+        metainfo[_TIFF_FIELD_PREFIX + name] = value
 
     # the region of the images converted, in the format of the meta files (and of their legacy format, subRegion...)
     start_x, start_y = 0, 0
     if subregion is not None:
-        start_x = slice(subregion[0], subregion[2]).indices(int(metainfo['ImageWidth']))[0]
-        start_y = slice(subregion[1], subregion[3]).indices(int(metainfo['ImageLength']))[0]
+        start_x = slice(subregion[0], subregion[2]).indices(int(tiff_tags['ImageWidth']))[0]
+        start_y = slice(subregion[1], subregion[3]).indices(int(tiff_tags['ImageLength']))[0]
     metainfo['usingROI'] = 'false'
     for prefix in ('cameraRegion', 'subRegion'):
         metainfo[prefix + 'X'] = str(start_x)
@@ -289,7 +299,7 @@ def convert_tiff_to_gcv(acquisition_path, acquisition_frequency, exposure_time, 
         metainfo[prefix + 'Height'] = str(height)
     metainfo['pixelFormat'] = '"Mono8"'
     # the camera model, if the camera wrote it in the tiff images
-    camera_model = metainfo.get('UniqueCameraModel', metainfo.get('Model', 'unknown'))
+    camera_model = tiff_tags.get('UniqueCameraModel', tiff_tags.get('Model', 'unknown'))
     metainfo['captureCameraName'] = camera_model
     metainfo['captureFrequency'] = str(acquisition_frequency) # cahier de manip
     metainfo['captureExposureTime'] = str(exposure_time) # in us. RIGHT CLIC ON A .TIFF AND GO TO PROPERTIES -> IMAGE
