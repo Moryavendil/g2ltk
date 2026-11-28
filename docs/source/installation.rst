@@ -29,7 +29,8 @@ Plotting
 
     $ pip install "g2ltk[plot]"
 
-This also installs ``matplotlib`` and ``ipython``, needed by ``g2ltk.plotting``.
+This also installs ``matplotlib``, needed by ``g2ltk.plotting``, and ``ipython``, needed by its helpers for presentations
+with Voilà (and imported only when they are used).
 
 Video reading
 ~~~~~~~~~~~~~

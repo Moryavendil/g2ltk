@@ -1,7 +1,9 @@
 import os
+import uuid
 
 import matplotlib.pyplot as plt
-from IPython.display import HTML, display
+
+from g2ltk._optional import require_extra
 from . import activate_saveplot
 
 # The names g2ltk.plotting imports from this module: add new public functions here and to that import
@@ -12,6 +14,12 @@ def is_voila_active():
     are_we_in_voila = os.environ.get('SERVER_SOFTWARE', '').startswith('voila')
     # are_we_in_voila = ('SERVER_SOFTWARE' in os.environ and 'voila' in os.environ['SERVER_SOFTWARE']) or 'QUERY_STRING' in os.environ # also works
     return are_we_in_voila
+
+def _display_html(html: str) -> None:
+    """Displays HTML in the notebook. IPython is imported here, so that importing g2ltk.plotting does not import it"""
+    require_extra('The Voilà helpers of g2ltk.plotting', 'plot', {'IPython': 'ipython'})
+    from IPython.display import HTML, display
+    display(HTML(html))
 
 def apply_css(latex=False, font_size=18):
     """Sets up matplotlib and the page for presentations with Voilà."""
@@ -204,15 +212,13 @@ def apply_css(latex=False, font_size=18):
         #         });
         #     </script>
         #     """
-    display(HTML(HTML_string))
-
-import uuid
+    _display_html(HTML_string)
 
 def end_slide(label="Next ↓"):
     """Ends a slide of a Voilà presentation, with a button to the next one (does nothing outside Voilà)."""
     if not is_voila_active(): return
     uid = uuid.uuid4().hex[:8]
-    display(HTML(f"""
+    _display_html(f"""
     <div id="before-{uid}"></div>
     <div style='position:sticky; bottom:0; display:flex; justify-content:center; 
                 padding: 16px 0; background: linear-gradient(transparent, white 40%);'>
@@ -243,4 +249,4 @@ def end_slide(label="Next ↓"):
             after.style.height = el.clientHeight + 'px';
         }}, 300);
     </script>
-    """))
+    """)

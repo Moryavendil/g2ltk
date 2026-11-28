@@ -1,7 +1,8 @@
 import os
 
 from g2ltk._optional import require_extra
-require_extra('g2ltk.plotting', 'plot', {'matplotlib': 'matplotlib', 'IPython': 'ipython'})
+# IPython (also in the extra plot) is needed only by the Voilà helpers, which import it when they are used
+require_extra('g2ltk.plotting', 'plot', {'matplotlib': 'matplotlib'})
 
 import matplotlib.pyplot as plt
 
@@ -56,12 +57,24 @@ def is_saveplot_activated():
     return plt.rcParams['text.usetex']
 
 
-def save_figure(graph_name, imageonly=False, **kwargs):
-    """Saves the current figure in the figures folder, as png, pdf and svg (or jpg with imageonly)."""
-    figures_directory = 'figures'
-    if not os.path.isdir(figures_directory):
-        os.mkdir(figures_directory)
-    raw_path = os.path.join(figures_directory, graph_name)
+def save_figure(graph_name, imageonly=False, directory='figures', **kwargs):
+    """
+    Saves the current figure as png, pdf and svg (or jpg with imageonly), in a folder.
+
+    Parameters
+    ----------
+    graph_name : str
+        The name of the files, without extension.
+    imageonly : bool, optional
+        Whether to save only a jpg image, instead of png, pdf and svg. Default is False.
+    directory : str or path-like, optional
+        The folder of the files, created if needed. Default is 'figures' (in the current folder).
+    **kwargs
+        Passed to matplotlib's savefig. By default, bbox_inches='tight', pad_inches=0, and dpi=600 for png, pdf and
+        svg.
+    """
+    os.makedirs(directory, exist_ok=True)
+    raw_path = os.path.join(directory, graph_name)
     if 'bbox_inches' not in kwargs:
         kwargs['bbox_inches'] = 'tight'
     if 'pad_inches' not in kwargs:
@@ -75,10 +88,10 @@ def save_figure(graph_name, imageonly=False, **kwargs):
         plt.savefig(raw_path + '.pdf', **kwargs)
         plt.savefig(raw_path + '.svg', **kwargs)
 
-def saveif(graph_name, imageonly=False, **kwargs):
-    """Saves the current figure with save_figure, if activate_saveplot is active."""
+def saveif(graph_name, imageonly=False, directory='figures', **kwargs):
+    """Saves the current figure with save_figure (same arguments), if activate_saveplot is active."""
     if is_saveplot_activated():
-        save_figure(graph_name, imageonly=imageonly, **kwargs)
+        save_figure(graph_name, imageonly=imageonly, directory=directory, **kwargs)
 
 from .colorscheme import (errorbar_kw_default, fill_between_kw_default, gray, red, blue, green, anglecmap, anglecmap_r,
                           anglecmap_shifted, anglecmap_shifted_r, cmap_from_white)

@@ -81,3 +81,66 @@ def test_cmap_from_white():
     cmap = plotting.cmap_from_white('#ff0000')
     assert cmap(0.) == pytest.approx((1., 1., 1., 1.))
     assert cmap(1.) == pytest.approx((1., 0., 0., 1.))
+
+
+@pytest.fixture
+def figure():
+    import matplotlib.pyplot as plt
+    fig = plt.figure(figsize=(1, 1))
+    plt.plot([0, 1], [0, 1])
+    plt.axis('off')  # no text: saved without LaTeX, even when text.usetex is set
+    yield fig
+    plt.close(fig)
+
+
+def test_save_figure_in_a_directory(figure, tmp_path):
+    directory = tmp_path / 'paper' / 'figures'  # created, with its parents
+    plotting.save_figure('line', directory=directory, dpi=50)
+    assert sorted(path.name for path in directory.iterdir()) == ['line.pdf', 'line.png', 'line.svg']
+    plotting.save_figure('line_image', imageonly=True, directory=str(directory))
+    assert (directory / 'line_image.jpg').is_file()
+
+
+def test_save_figure_in_figures_by_default(figure, tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    plotting.save_figure('line', imageonly=True)
+    assert (tmp_path / 'figures' / 'line.jpg').is_file()
+
+
+def test_saveif_in_a_directory(figure, tmp_path):
+    import matplotlib
+    with matplotlib.rc_context({'text.usetex': False}):
+        plotting.saveif('line', imageonly=True, directory=tmp_path)  # LaTeX not active: not saved
+        assert list(tmp_path.iterdir()) == []
+    with matplotlib.rc_context({'text.usetex': True}):
+        plotting.saveif('line', imageonly=True, directory=tmp_path)
+    assert (tmp_path / 'line.jpg').is_file()
+
+
+def test_ipython_is_imported_only_by_the_voila_helpers():
+    import os
+    import subprocess
+    import sys
+    code = ("import sys, g2ltk.plotting as plotting; assert 'IPython' not in sys.modules; "
+            "plotting.end_slide(); assert 'IPython' not in sys.modules; "  # outside Voilà: does nothing
+            "plotting.apply_css(); assert 'IPython' in sys.modules")
+    subprocess.run([sys.executable, '-c', code], check=True, env={**os.environ, 'MPLBACKEND': 'Agg'})
+
+
+def test_voila_helpers_display_html(monkeypatch, capsys):
+    import matplotlib
+    monkeypatch.setenv('SERVER_SOFTWARE', 'voila/0.5.8')
+    assert plotting.is_voila_active()
+    with matplotlib.rc_context():
+        plotting.apply_css()
+    plotting.end_slide('Next')
+    assert capsys.readouterr().out.count('<IPython.core.display.HTML object>') == 2  # displayed outside a notebook
+
+
+def test_voila_helpers_without_ipython(monkeypatch):
+    import matplotlib
+    from g2ltk import _optional
+    real_find_spec = _optional.find_spec
+    monkeypatch.setattr(_optional, 'find_spec', lambda name: None if name == 'IPython' else real_find_spec(name))
+    with matplotlib.rc_context(), pytest.raises(ModuleNotFoundError, match=r'ipython.*g2ltk\[plot\]'):
+        plotting.apply_css()

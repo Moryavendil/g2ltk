@@ -83,6 +83,9 @@ updating code is a search and replace.
 - `plotting.register_style`, to add a style (font sizes, figure widths, LaTeX preamble).
 - `plotting.set_screen_dpi`, to display the figures at their real size.
 - `plotting.cmap_from_white`, the colormap from white to a color.
+- `plotting.save_figure` and `plotting.saveif` take the folder of the files (`directory`, `'figures'` by default).
+- `g2ltk.plotting` is imported without importing IPython, which only its Voilà helpers need (they import it when they
+  are used; it is still installed by the extra `plot`).
 - `videoreading.get_frame_geometry_mkv`.
 - `.tif` images are read as tiff videos, like `.tiff` ones.
 - The docstrings document every parameter, and the exceptions raised.
