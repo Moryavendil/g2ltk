@@ -4,7 +4,7 @@ Python functions for the analysis of experimental data:
 
 * Fourier transforms and power spectral densities with physical units, in 1-D and 2-D (`g2ltk.fourier`)
 * Peak finding with subpixel resolution, on sampled data (`g2ltk.arrtools`)
-* Reading and writing videos: gcv, tiff folders, mkv, mp4, mov (`g2ltk.videoreading`)
+* Reading and writing videos: gcv, tiff folders, mkv, mp4, mov, avi (`g2ltk.videoreading`)
 * Matplotlib setup for figures sized for articles and presentations (`g2ltk.plotting`)
 * A cache of computed data (`g2ltk.datasaving`)
 

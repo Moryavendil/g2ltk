@@ -272,8 +272,8 @@ def test_no_acquisition_to_auto_select(tmp_path):
 
 def test_unknown_videotype_raises(tmp_path):
     (tmp_path / 'dataset').mkdir()
-    with pytest.raises(ValueError, match='avi'):
-        vr.find_available_videos(dataset='dataset', root_path=str(tmp_path), videotype='avi')
+    with pytest.raises(ValueError, match='webm'):
+        vr.find_available_videos(dataset='dataset', root_path=str(tmp_path), videotype='webm')
 
 
 @pytest.mark.parametrize('function', [vr.get_frames, vr.get_number_of_available_frames, vr.get_acquisition_frequency,
@@ -462,6 +462,7 @@ EXTENSIONS = {'test_mp4': '.mp4', 'test_mkv': '.mkv', 'test_gcv': '.gcv'}
     ('d/acq.mkv', ('d/acq', 'mkv')),
     ('d/acq.MOV', ('d/acq', 'mov')),
     ('d/acq.mov', ('d/acq', 'mov')),  # extensions are recognized case-insensitively
+    ('d/acq.avi', ('d/acq', 'avi')),
     ('d/flow_1.5mlmin', ('d/flow_1.5mlmin', None)),  # unknown suffix: part of the name
     ('d/flow_1.5mlmin.mp4', ('d/flow_1.5mlmin', 'mp4')),
 ])
@@ -1298,6 +1299,7 @@ def test_find_available_videos_by_type(tmp_path):
     dataset_path = make_dataset(tmp_path, {'g.gcv': 'test_gcv.gcv', 'm.mp4': 'test_mp4.mp4', 'k.mkv': 'test_mkv.mkv'})
     write_tiff_video(dataset_path / 't8', np.zeros((2, 4, 4), np.uint8))
     write_tiff_video(dataset_path / 't16', np.full((2, 4, 4), 1000, np.uint16))
+    vr.save_frames_to_video(str(dataset_path / 'a'), np.zeros((2, 8, 8), np.uint8), filetype='avi')
     (dataset_path / 'notes.txt').write_text('not a video')
     (dataset_path / 'empty').mkdir()
 
@@ -1307,10 +1309,11 @@ def test_find_available_videos_by_type(tmp_path):
     assert find('gcv') == ['g']
     assert find('mp4') == ['m']
     assert find('mkv') == ['k']
+    assert find('avi') == ['a']
     assert find('t8') == ['t8']
     assert find('t16') == ['t16']
     assert find('tiff') == ['t16', 't8']
-    assert find(None) == find('all') == ['g', 'k', 'm', 't16', 't8']
+    assert find(None) == find('all') == ['a', 'g', 'k', 'm', 't16', 't8']
 
 
 def test_describe_root_path(tmp_path, capsys):
@@ -1459,3 +1462,50 @@ def test_convert_tiff_to_gcv_does_not_overwrite_a_gcv(tmp_path):
     with pytest.raises(FileExistsError, match='already exists'):
         vr.convert_tiff_to_gcv(acquisition_path, acquisition_frequency=20., exposure_time=100)
     assert float(vr.retrieve_meta(str(tmp_path / 'acq_gcv'))['captureFrequency']) == 10.
+
+
+### VIDEOS WRITTEN BY g2ltk (save_frames_to_video), READ BACK
+
+def frames_to_write(n_frames: int = 30, height: int = 48, width: int = 64) -> np.ndarray:
+    """Frames of distinct levels, with a moving square (sharp edges): frame i is at 8 i, its square at 255 - 8 i"""
+    frames = np.zeros((n_frames, height, width), np.uint8)
+    for i in range(n_frames):
+        frames[i] = 8 * i
+        frames[i, 10:30, 10 + i:30 + i] = 255 - 8 * i
+    return frames
+
+
+@pytest.mark.parametrize('filetype', ['mkv', 'mp4', 'avi'])
+def test_videos_written_by_g2ltk_are_read(tmp_path, capsys, filetype):
+    # with the default codecs: FFV1 (mkv), mp4v (mp4) and MJPG (avi)
+    frames = frames_to_write()
+    acquisition_path = str(tmp_path / 'acq')
+    vr.save_frames_to_video(acquisition_path, frames, fps=12., filetype=filetype)
+    with customlog.verbosity('warning'):
+        assert vr.get_video_type(acquisition_path) == filetype
+        assert vr.get_video_type(acquisition_path + '.' + filetype) == filetype
+        assert vr.get_geometry(acquisition_path) == frames.shape
+        assert vr.get_acquisition_frequency(acquisition_path, unit='Hz') == pytest.approx(12.)
+        np.testing.assert_allclose(vr.get_t_s(acquisition_path), np.arange(len(frames)) / 12.)
+        read = vr.get_frames(acquisition_path)
+    # in particular, not warned about as a video in color: the frames are written in grayscale
+    assert 'WARN' not in capsys.readouterr().out
+    if filetype == 'mkv':
+        np.testing.assert_array_equal(read, frames)  # lossless
+    else:
+        # each frame read is the one written (their mean levels differ by 6), with the errors of a lossy codec
+        np.testing.assert_allclose(read.mean(axis=(1, 2)), frames.mean(axis=(1, 2)), atol=2)
+        assert np.abs(read.astype(int) - frames).max() <= 32
+    # frames read in any order, seeking in the video, are the same
+    order = [17, 3, 29, 0, 16, 16]
+    np.testing.assert_array_equal(vr.get_frames(acquisition_path, framenumbers=order), read[order])
+
+
+def test_gcv_saved_as_mp4_and_avi_videos_are_read(tmp_path):
+    dataset_path = make_dataset(tmp_path, {'acq.gcv': 'test_gcv.gcv'})
+    for filetype in ['mp4', 'avi']:
+        vr.save_acquisition_to_video(str(dataset_path / 'acq.gcv'), do_timestamp=False, filetype=filetype, fps=10.)
+        video_path = str(dataset_path / f'acq.{filetype}')
+        assert vr.get_geometry(video_path) == vr.get_geometry(path_of('test_gcv'))
+        assert vr.get_acquisition_frequency(video_path, unit='Hz') == pytest.approx(10.)
+    assert vr.find_available_videos(dataset='dataset', root_path=str(tmp_path), videotype='all') == ['acq'] * 3

@@ -29,7 +29,8 @@ REEXPORTS = {
     'g2ltk.videoreading': ['g2ltk._acquisition_paths', 'g2ltk.videoreading.reading_gcv',
                            'g2ltk.videoreading.reading_tiffs', 'g2ltk.videoreading.reading_videotags',
                            'g2ltk.videoreading.reading_mkv', 'g2ltk.videoreading.reading_mp4',
-                           'g2ltk.videoreading.reading_mov', 'g2ltk.videoreading.saving_videos'],
+                           'g2ltk.videoreading.reading_mov', 'g2ltk.videoreading.reading_avi',
+                           'g2ltk.videoreading.saving_videos'],
 }
 REEXPORTED_MODULES = sorted({imported for modules in REEXPORTS.values() for imported in modules})
 REEXPORT_PAIRS = [(importer, imported) for importer, modules in REEXPORTS.items() for imported in modules]

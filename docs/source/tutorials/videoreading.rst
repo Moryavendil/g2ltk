@@ -1,8 +1,8 @@
 Video reading
 =============
 
-``g2ltk.videoreading`` reads videos of several formats with the same functions: GevCapture videos (gcv), mp4 and mov
-videos, losslessly compressed mkv videos, and folders of 8-bit or 16-bit tiff images.
+``g2ltk.videoreading`` reads videos of several formats with the same functions: GevCapture videos (gcv), mp4, mov and
+avi videos, losslessly compressed mkv videos, and folders of 8-bit or 16-bit tiff images.
 
 .. code-block:: python
 

@@ -43,8 +43,8 @@ Practical functions
 Video reading
 -------------
 
-``g2ltk.videoreading`` reads the frames of videos (gcv, mp4, mkv, mov, and folders of tiff images) with the same
-functions, whatever their format, and helps organise them into datasets.
+``g2ltk.videoreading`` reads the frames of videos (gcv, mp4, mkv, mov, avi, and folders of tiff images) with the
+same functions, whatever their format, and helps organise them into datasets.
 
 Plotting
 --------

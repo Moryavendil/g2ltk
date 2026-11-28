@@ -159,8 +159,11 @@ Losslessly compressed videos (mkv)
 .. autofunction:: get_frame_geometry_mkv
 .. autofunction:: get_frames_mkv
 
-Lossy compressed videos (mp4)
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+Compressed videos (mp4)
+~~~~~~~~~~~~~~~~~~~~~~~
+
+With any codec that OpenCV reads: H.264 for the videos recorded with Limrendir, mp4v for those written by
+``save_frames_to_video``.
 
 .. autofunction:: find_available_mp4
 .. autofunction:: is_this_a_mp4
@@ -171,8 +174,8 @@ Lossy compressed videos (mp4)
 .. autofunction:: get_frame_geometry_mp4
 .. autofunction:: get_frames_mp4
 
-Lossy compressed videos (mov)
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+Compressed videos (mov)
+~~~~~~~~~~~~~~~~~~~~~~~
 
 .. autofunction:: find_available_mov
 .. autofunction:: is_this_a_mov
@@ -181,6 +184,19 @@ Lossy compressed videos (mov)
 .. autofunction:: get_acquisition_frequency_mov
 .. autofunction:: get_frame_geometry_mov
 .. autofunction:: get_frames_mov
+
+Compressed videos (avi)
+~~~~~~~~~~~~~~~~~~~~~~~
+
+With any codec that OpenCV reads, e.g. MJPG for the videos written by ``save_frames_to_video``.
+
+.. autofunction:: find_available_avi
+.. autofunction:: is_this_a_avi
+.. autofunction:: capture_avi
+.. autofunction:: get_number_of_available_frames_avi
+.. autofunction:: get_acquisition_frequency_avi
+.. autofunction:: get_frame_geometry_avi
+.. autofunction:: get_frames_avi
 
 Recording settings in the tags of the videos (mkv, mp4)
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~

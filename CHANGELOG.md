@@ -123,6 +123,10 @@ updating code is a search and replace.
 ### Added
 
 - `videoreading.set_acquisition_frequency`, to give the frame rate of a tiff video.
+- avi videos, with any codec that OpenCV reads (MJPG for those written by `save_frames_to_video`): the video type
+  `'avi'`, read by the functions reading videos, and `videoreading.find_available_avi`, `is_this_a_avi`,
+  `capture_avi`, `get_number_of_available_frames_avi`, `get_acquisition_frequency_avi`, `get_frame_geometry_avi` and
+  `get_frames_avi`.
 - `plotting.register_style`, to add a style (font sizes, figure widths, LaTeX preamble).
 - **`g2ltk.settings`**, the settings of g2ltk in one object: `root_path` (the folder of the datasets),
   `cache_directory` (of the saved data), `figures_directory` (of the figures saved by `save_figure`) and `screen_dpi`
@@ -193,3 +197,8 @@ updating code is a search and replace.
 - `find_available_tiffs` listed empty folders; the tiff images probed were not closed.
 - The style `'thezprez'` did not get its LaTeX preamble (misspelled `'thezpresz'`).
 - `plotting.correct_extent` returned `None` for an unknown origin: it is now `arrtools.correct_extent`.
+- g2ltk could not read the mp4 and avi videos written by `save_frames_to_video`: mp4 videos were read only with the
+  codec H.264, which the opencv-python packages cannot write (they write mp4v), and avi videos not at all. mp4 videos
+  are read with any codec that OpenCV reads, and avi videos are read (see Added). `save_frames_to_video` writes the
+  frames in grayscale, instead of in color with three equal channels: they came back in color from the mp4 videos
+  (warned about), whose codec subsamples the colors, and the lossless mkv videos are a third smaller.

@@ -53,6 +53,9 @@ __all__ = ['VIDEOTYPES', 'TIME_UNITS', 'warn_if_no_video', 'is_this_a_video', 'v
            # from g2ltk.videoreading.reading_mov
            'find_available_mov', 'is_this_a_mov', 'capture_mov', 'get_number_of_available_frames_mov',
            'get_acquisition_frequency_mov', 'get_frame_geometry_mov', 'get_frames_mov',
+           # from g2ltk.videoreading.reading_avi
+           'find_available_avi', 'is_this_a_avi', 'capture_avi', 'get_number_of_available_frames_avi',
+           'get_acquisition_frequency_avi', 'get_frame_geometry_avi', 'get_frames_avi',
            # from g2ltk.videoreading.saving_videos
            'save_frames_to_video', 'save_acquisition_to_video', 'save_all_gcv_videos', 'convert_tiff_to_gcv']
 
@@ -101,8 +104,9 @@ def is_this_a_video(acquisition_path: Optional[str] = None,
     """
     return get_video_type(acquisition_path, dataset=dataset, acquisition=acquisition, root_path=root_path) is not None
 
-# Video types that find_available_videos can look for ('mkv' is a losslessly compressed video, with codec FFV1)
-VIDEOTYPES = ['gcv', 't16', 't8', 'mkv', 'mp4', 'mov']
+# Video types that find_available_videos can look for ('mkv' is a losslessly compressed video, with codec FFV1; 'mp4',
+# 'mov' and 'avi' are videos with any codec that OpenCV reads), in the order in which they are looked for
+VIDEOTYPES = ['gcv', 't16', 't8', 'mkv', 'mp4', 'mov', 'avi']
 
 # The extension of each video type stored as a file or folder with an extension, and split_acquisition_path, are in
 # g2ltk._acquisition_paths, so that g2ltk.datasaving can use them without the optional dependencies of videoreading
@@ -201,8 +205,8 @@ def find_available_videos(dataset: Optional[str] = None, root_path: Optional[str
     root_path : str, optional
         folder containing the dataset. The default is g2ltk.settings.root_path.
     videotype : str, optional
-        the type of videos to list: one of VIDEOTYPES ('gcv', 't16', 't8', 'mkv', 'mp4', 'mov'), 'tiff' (t16 and t8)
-        or 'all'. The default (None) is all the types.
+        the type of videos to list: one of VIDEOTYPES ('gcv', 't16', 't8', 'mkv', 'mp4', 'mov', 'avi'), 'tiff' (t16
+        and t8) or 'all'. The default (None) is all the types.
 
     Returns
     -------
@@ -246,6 +250,8 @@ def find_available_videos(dataset: Optional[str] = None, root_path: Optional[str
         available_acquisitions = find_available_mp4(dataset_path)
     elif videotype == 'mov':
         available_acquisitions = find_available_mov(dataset_path)
+    elif videotype == 'avi':
+        available_acquisitions = find_available_avi(dataset_path)
     else:
         raise ValueError(f"Unsupported video type {videotype!r}: use one of {VIDEOTYPES}, 'tiff' or 'all'.")
     available_acquisitions.sort()
@@ -680,7 +686,7 @@ def get_video_type(acquisition_path: Optional[str] = None,
     Returns
     -------
     str or None
-        one of VIDEOTYPES ('gcv', 't16', 't8', 'mkv', 'mp4', 'mov'), or None if there is no video. If there are
+        one of VIDEOTYPES ('gcv', 't16', 't8', 'mkv', 'mp4', 'mov', 'avi'), or None if there is no video. If there are
         several videos for this acquisition (e.g. 'acq.gcv' and 'acq.mp4'), the first type in this order.
 
     Notes
@@ -1439,30 +1445,37 @@ from .reading_mkv import (find_available_mkv, is_this_a_mkv, capture_mkv, get_nu
                           get_recording_settings_mkv, get_acquisition_frequency_mkv, get_frame_geometry_mkv,
                           get_frames_mkv)
 
-### LOSSY COMPRESSED VIDEO (mp4) READING
+### COMPRESSED VIDEO (mp4) READING
 
 from .reading_mp4 import (find_available_mp4, is_this_a_mp4, capture_mp4, get_number_of_available_frames_mp4,
                           get_recording_settings_mp4, get_acquisition_frequency_mp4, get_frame_geometry_mp4,
                           get_frames_mp4)
 
-### LOSSY COMPRESSED VIDEO (mov) READING
+### COMPRESSED VIDEO (mov) READING
 
 from .reading_mov import (find_available_mov, is_this_a_mov, capture_mov, get_number_of_available_frames_mov,
                           get_acquisition_frequency_mov, get_frame_geometry_mov, get_frames_mov)
+
+### COMPRESSED VIDEO (avi) READING
+
+from .reading_avi import (find_available_avi, is_this_a_avi, capture_avi, get_number_of_available_frames_avi,
+                          get_acquisition_frequency_avi, get_frame_geometry_avi, get_frames_avi)
 
 
 ### DISPATCH BY VIDEO TYPE (see get_video_type)
 
 _TYPE_CHECKERS = {'gcv': is_this_a_gcv, 't16': is_this_a_t16, 't8': is_this_a_t8,
-                  'mkv': is_this_a_mkv, 'mp4': is_this_a_mp4, 'mov': is_this_a_mov}
+                  'mkv': is_this_a_mkv, 'mp4': is_this_a_mp4, 'mov': is_this_a_mov, 'avi': is_this_a_avi}
 _NUMBER_OF_FRAMES = {'gcv': get_number_of_available_frames_gcv, 't16': get_number_of_available_frames_t16,
                      't8': get_number_of_available_frames_t8, 'mkv': get_number_of_available_frames_mkv,
-                     'mp4': get_number_of_available_frames_mp4, 'mov': get_number_of_available_frames_mov}
+                     'mp4': get_number_of_available_frames_mp4, 'mov': get_number_of_available_frames_mov,
+                     'avi': get_number_of_available_frames_avi}
 _ACQUISITION_FREQUENCY = {'gcv': get_acquisition_frequency_gcv, 't16': get_acquisition_frequency_t16,
                           't8': get_acquisition_frequency_t8, 'mkv': get_acquisition_frequency_mkv,
-                          'mp4': get_acquisition_frequency_mp4, 'mov': get_acquisition_frequency_mov}
+                          'mp4': get_acquisition_frequency_mp4, 'mov': get_acquisition_frequency_mov,
+                          'avi': get_acquisition_frequency_avi}
 _FRAMES = {'gcv': get_frames_gcv, 't16': get_frames_t16, 't8': get_frames_t8,
-           'mkv': get_frames_mkv, 'mp4': get_frames_mp4, 'mov': get_frames_mov}
+           'mkv': get_frames_mkv, 'mp4': get_frames_mp4, 'mov': get_frames_mov, 'avi': get_frames_avi}
 
 ### ACQUISITIONS DATA EDITING
 pass

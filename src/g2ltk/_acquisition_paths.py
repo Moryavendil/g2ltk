@@ -10,7 +10,7 @@ from typing import Optional, Tuple
 __all__ = ['VIDEO_EXTENSIONS', 'split_acquisition_path']
 
 # Extension of each video type stored as a file or folder with an extension (tiffs are folders without extension)
-VIDEO_EXTENSIONS = {'gcv': '.gcv', 'mkv': '.mkv', 'mp4': '.mp4', 'mov': '.MOV'}
+VIDEO_EXTENSIONS = {'gcv': '.gcv', 'mkv': '.mkv', 'mp4': '.mp4', 'mov': '.MOV', 'avi': '.avi'}
 
 
 def split_acquisition_path(acquisition_path: str) -> Tuple[str, Optional[str]]:

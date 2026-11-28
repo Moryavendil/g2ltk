@@ -20,7 +20,10 @@ __all__ = ['save_frames_to_video', 'save_acquisition_to_video', 'save_all_gcv_vi
 
 def save_frames_to_video(video_rawpath:str, frames:np.ndarray, fps:float = 25., filetype:str = 'mkv', codec:Optional[str] = None, resize_factor:int = 1):
     """
-    Saves frames as a video file (mkv with the FFV1 codec by default).
+    Saves frames as a video file (mkv with the FFV1 codec by default), in grayscale.
+
+    The videos written with the default codecs are read by g2ltk: mkv as losslessly compressed videos, mp4 and avi as
+    compressed videos (with any codec that OpenCV reads).
 
     Parameters
     ----------
@@ -81,7 +84,9 @@ def save_frames_to_video(video_rawpath:str, frames:np.ndarray, fps:float = 25., 
     force_print(f'Saving video {video_path}...', end='\r')
 
     fourcc = cv2.VideoWriter_fourcc(*codec)
-    writer= cv2.VideoWriter(video_path, fourcc, fps, (width, height))
+    # In grayscale: frames written in color (three equal channels) come back in color from the lossy codecs, their
+    # chroma being subsampled (and the lossless mkv videos are a third larger)
+    writer = cv2.VideoWriter(video_path, fourcc, fps, (width, height), isColor=False)
     if not writer.isOpened():
         # OpenCV does not raise: without this check, nothing is written
         writer.release()
@@ -89,7 +94,7 @@ def save_frames_to_video(video_rawpath:str, frames:np.ndarray, fps:float = 25., 
                       f'another filetype (mkv with FFV1, avi with MJPG, mp4 with mp4v).')
 
     for framenumber in range(length):
-        writer.write( np.repeat(frames[framenumber], 3).reshape((height, width, 3)).astype(np.uint8, copy=False) )
+        writer.write(np.ascontiguousarray(frames[framenumber], dtype=np.uint8))
 
     writer.release()
 

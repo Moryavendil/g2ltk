@@ -1,5 +1,5 @@
 """
-Reading videos with OpenCV (cv2.VideoCapture): the part common to the mkv, mp4 and mov readers.
+Reading videos with OpenCV (cv2.VideoCapture): the part common to the mkv, mp4, mov and avi readers.
 """
 from typing import Callable, Optional, Sequence, Set, Tuple
 import os
@@ -36,7 +36,7 @@ def open_video(video_path: Optional[str], videotype: str, codecs: Optional[Seque
     video_path : str or None
         The path of the video file (None if the acquisition path has the extension of another video type).
     videotype : str
-        The type of video, for the error messages ('mkv', 'mp4', 'mov').
+        The type of video, for the error messages ('mkv', 'mp4', 'mov', 'avi').
     codecs : sequence of str, optional
         The codecs accepted (compared in lower case). By default, any codec is accepted.
 
@@ -79,7 +79,7 @@ def is_readable(acquisition_path: str, capture: Callable[[str], cv2.VideoCapture
     acquisition_path : str
         path to the acquisition
     capture : callable
-        The function opening the video of the acquisition (capture_mkv, capture_mp4, capture_mov).
+        The function opening the video of the acquisition (capture_mkv, capture_mp4, capture_mov, capture_avi).
 
     Returns
     -------
