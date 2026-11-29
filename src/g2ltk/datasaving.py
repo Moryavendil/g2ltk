@@ -1023,7 +1023,7 @@ def nuke_all() -> None:
     Only the files written by g2ltk are deleted: the entries (see Cache.clear), the files of entries left incomplete,
     the temporary files of the saves that were interrupted, and the files of a cache of g2ltk 1.x (index.npz and
     g2ltk_v*.npz: see migrate_from_1x to keep their data). If the folder (g2ltk.settings.cache_directory) also contains
-    other files or folders, they are kept, and so is the folder, with a warning.
+    other files or folders, they are kept, and so is the folder (this is logged at the info level).
 
     .. danger::
         This cannot be undone. All the saved data of the folder is removed.
