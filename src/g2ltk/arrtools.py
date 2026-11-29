@@ -8,7 +8,7 @@ from g2ltk import customlog, throw_warning
 # The public names of this module
 __all__ = ['is_regularly_spaced', 'step', 'span', 'argval', 'interp_implicit_roots',
            'interp_roots', 'der', 'find_extrema', 'find_global_peak', 'find_global_max',
-           'correct_limits', 'correct_extent', 'attenuate_power', 'gaussian', 'gaussian_unnormalized']
+           'correct_limits', 'correct_extent', 'attenuate_power', 'attenuate_amplitude', 'gaussian', 'gaussian_unnormalized']
 
 # QOL for manipulating arrays
 
@@ -338,14 +338,40 @@ def correct_extent(arr_x: np.ndarray, arr_y: np.ndarray, origin='upper') -> Tupl
 # Decibels
 def attenuate_power(value, attenuation_factor_dB):
     """
-    Returns the amplitude value attenuated by attenuation_factor_dB decibels (also g2ltk.fourier.attenuate_power).
+    Returns a power attenuated by attenuation_factor_dB decibels (also g2ltk.fourier.attenuate_power).
+
+    The convention of powers: a power spectral density, an energy, the square of an amplitude. 10 dB divide them by
+    10 (and 20 dB by 100). For an amplitude, see attenuate_amplitude.
+
+    Parameters
+    ----------
+    value : float or np.ndarray
+        The power.
+    attenuation_factor_dB : float
+        The attenuation, in dB: 10 dB divide the power by 10.
+
+    Returns
+    -------
+    float or np.ndarray
+        value / 10**(attenuation_factor_dB / 10)
+    """
+    return value / math.pow(10, attenuation_factor_dB / 10)
+
+
+def attenuate_amplitude(value, attenuation_factor_dB):
+    """
+    Returns an amplitude attenuated by attenuation_factor_dB decibels (also g2ltk.fourier.attenuate_amplitude).
+
+    The convention of amplitudes: a signal, the modulus of a Fourier transform, the square root of a power. 20 dB divide
+    them by 10, so that an amplitude and its power attenuated by the same number of decibels stay the square root of
+    one another. For a power, see attenuate_power.
 
     Parameters
     ----------
     value : float or np.ndarray
         The amplitude.
     attenuation_factor_dB : float
-        The attenuation, in dB: 20 dB divides the amplitude by 10.
+        The attenuation, in dB: 20 dB divide the amplitude by 10.
 
     Returns
     -------

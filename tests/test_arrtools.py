@@ -162,15 +162,33 @@ def test_correct_extent_unsupported_origin():
 ### DECIBELS
 
 def test_attenuate_power():
-    assert arrtools.attenuate_power(1., 20) == pytest.approx(0.1)
+    # a power: 10 dB divide it by 10
+    assert arrtools.attenuate_power(1., 10) == pytest.approx(0.1)
+    assert arrtools.attenuate_power(1., 20) == pytest.approx(0.01)
     assert arrtools.attenuate_power(3., 0) == pytest.approx(3.)
-    assert arrtools.attenuate_power(1., -40) == pytest.approx(100.)
-    np.testing.assert_allclose(arrtools.attenuate_power(np.array([1., 2.]), 6), np.array([1., 2.]) / 10**0.3)
+    assert arrtools.attenuate_power(1., -40) == pytest.approx(1e4)
+    np.testing.assert_allclose(arrtools.attenuate_power(np.array([1., 2.]), 3), np.array([1., 2.]) / 10**0.3)
+
+
+def test_attenuate_amplitude():
+    # an amplitude: 20 dB divide it by 10
+    assert arrtools.attenuate_amplitude(1., 20) == pytest.approx(0.1)
+    assert arrtools.attenuate_amplitude(3., 0) == pytest.approx(3.)
+    assert arrtools.attenuate_amplitude(1., -40) == pytest.approx(100.)
+    np.testing.assert_allclose(arrtools.attenuate_amplitude(np.array([1., 2.]), 6), np.array([1., 2.]) / 10**0.3)
+
+
+@pytest.mark.parametrize('attenuation_dB', [3., 10., 37.5])
+def test_attenuated_power_is_the_square_of_the_attenuated_amplitude(attenuation_dB):
+    amplitude = 2.5
+    assert arrtools.attenuate_power(amplitude ** 2, attenuation_dB) == \
+        pytest.approx(arrtools.attenuate_amplitude(amplitude, attenuation_dB) ** 2)
 
 
 def test_attenuate_power_is_also_in_fourier():
     from g2ltk import fourier
     assert fourier.attenuate_power is arrtools.attenuate_power
+    assert fourier.attenuate_amplitude is arrtools.attenuate_amplitude
 
 
 def test_findiff_is_imported_only_by_der():

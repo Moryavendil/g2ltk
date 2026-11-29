@@ -143,21 +143,22 @@ def plane_wave_psd2d(zpf):
 
 def test_peak_max_area_does_not_depend_on_the_zero_padding():
     # The maximum area was in pixels of the spectrum: with zpf=4 (16 times more pixels per peak), the contour of the
-    # peak at -30 dB (115 px², 7 resolution cells) was too big for the default maximum area (100)
+    # peak at -15 dB (115 px², 7 resolution cells) was too big for the default maximum area (100). (The depth is in
+    # decibels of the PSD: this test gave 30, which was 15 dB before the depths were counted in decibels of power.)
     peak_x, peak_y, psd, kx, ky = plane_wave_psd2d(zpf=4)
-    contours = ft.peak_contour2d(peak_x, peak_y, psd, 30, x=kx, y=ky, zpf=4)
-    unlimited = ft.peak_contour2d(peak_x, peak_y, psd, 30, x=kx, y=ky, peak_max_area=np.inf)
+    contours = ft.peak_contour2d(peak_x, peak_y, psd, 15, x=kx, y=ky, zpf=4)
+    unlimited = ft.peak_contour2d(peak_x, peak_y, psd, 15, x=kx, y=ky, peak_max_area=np.inf)
     assert len(contours) == len(unlimited) == 2
     assert [c.area for c in contours] == pytest.approx([c.area for c in unlimited])
     # in resolution cells, the contour of the peak (4 to 7 cells) is accepted whatever the zero padding
     for zpf in (1, 2, 4):
         peak_x, peak_y, psd, kx, ky = plane_wave_psd2d(zpf=zpf)
         cell = zpf * ft.step(kx) * zpf * ft.step(ky)
-        contours = ft.peak_contour2d(peak_x, peak_y, psd, 30, x=kx, y=ky, zero_pad_factor=zpf, peak_max_area=10)
-        unlimited = ft.peak_contour2d(peak_x, peak_y, psd, 30, x=kx, y=ky, peak_max_area=np.inf)
+        contours = ft.peak_contour2d(peak_x, peak_y, psd, 15, x=kx, y=ky, zero_pad_factor=zpf, peak_max_area=10)
+        unlimited = ft.peak_contour2d(peak_x, peak_y, psd, 15, x=kx, y=ky, peak_max_area=np.inf)
         assert [c.area for c in contours] == pytest.approx([c.area for c in unlimited])
         assert all(4 < c.area / cell < 10 for c in contours)
-        power = ft.power_near_peak2d(peak_x, peak_y, psd, 30, x=kx, y=ky, zpf=zpf)
+        power = ft.power_near_peak2d(peak_x, peak_y, psd, 15, x=kx, y=ky, zpf=zpf)
         assert np.sqrt(2 * power) == pytest.approx(0.5, rel=0.03)
 
 

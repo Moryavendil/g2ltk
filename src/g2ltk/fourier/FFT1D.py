@@ -592,9 +592,32 @@ def estimate_signal_frequency(sig: floatarray1D, x: Optional[floatarray1D] = Non
 
 
 # find the edges of the peak (1D, everything is easy)
-def peak_contour1d(peak_x, sig_psd: floatarray1D, peak_depth_dB: Optional[int] = 40, x: Optional[floatarray1D] = None,
+def peak_contour1d(peak_x, sig_psd: floatarray1D, peak_depth_dB: Optional[int] = 20, x: Optional[floatarray1D] = None,
                    peak_max_length: Optional[float] = None):
-    """Returns the bounds of a peak of a PSD, where it is peak_depth_dB decibels below the peak."""
+    """
+    Returns the bounds of a peak of a PSD: where the PSD is peak_depth_dB decibels below its value at the peak.
+
+    Parameters
+    ----------
+    peak_x : float
+        The position of the peak, in the units of x.
+    sig_psd : np.ndarray
+        The power spectral density, for the frequencies x.
+    peak_depth_dB : float, optional
+        The depth below the top of the peak, in decibels of the PSD, which is a power: the bounds are where the PSD is
+        10**(-peak_depth_dB / 10) times its value at the peak (10 dB: a tenth, 20 dB: a hundredth, 40 dB: 1e-4, see
+        attenuate_power). If the peak is longer than peak_max_length there, the depth is decreased by 10 dB, down to
+        10 dB. Default is 20.
+    x : np.ndarray, optional
+        The frequencies of sig_psd. The default (None) is the indices of sig_psd.
+    peak_max_length : float, optional
+        The maximum length of the peak, in the units of x. The default (None) is no maximum.
+
+    Returns
+    -------
+    (float, float)
+        The bounds (x_before, x_after) of the peak, each peak_x if the PSD does not go that deep on its side.
+    """
     if x is None: x = np.arange(sig_psd.shape[0])
 
     peak_index = np.argmin((x - peak_x) ** 2)
@@ -607,7 +630,7 @@ def peak_contour1d(peak_x, sig_psd: floatarray1D, peak_depth_dB: Optional[int] =
 
     min_peak_depth_dB = 10
     while True:  # the return is in the loop: peak_depth_dB decreases down to min_peak_depth_dB
-        zintercept = attenuate_power(sig_psd[peak_index], peak_depth_dB)
+        zintercept = attenuate_power(sig_psd[peak_index], peak_depth_dB)  # a PSD is a power
         x1_intercept = interp_roots(sig_psd - zintercept, x=x)
         x1_before = peak_x
         x1_after = peak_x
@@ -634,9 +657,12 @@ def peak_contour1d(peak_x, sig_psd: floatarray1D, peak_depth_dB: Optional[int] =
             customlog.log_debug(f"Couldn't find any valid contour: Trying peak_depth={peak_depth_dB} dB")
 
 
-def peak_vicinity1d(peak_x, sig_psd: floatarray1D, peak_depth_dB: Optional[int] = 40, x: Optional[floatarray1D] = None,
+def peak_vicinity1d(peak_x, sig_psd: floatarray1D, peak_depth_dB: Optional[int] = 20, x: Optional[floatarray1D] = None,
                     peak_contour: Optional[list] = None):
-    """Returns the mask of the points of x around a peak of a PSD (see peak_contour1d)."""
+    """
+    Returns the mask of the points of x around a peak of a PSD, between its bounds (see peak_contour1d: peak_depth_dB
+    is in decibels of the PSD, 10 dB being a tenth of its value at the peak).
+    """
     if x is None: x = np.arange(sig_psd.shape[0])
 
     if peak_contour is None:
@@ -653,7 +679,7 @@ def peak_vicinity1d(peak_x, sig_psd: floatarray1D, peak_depth_dB: Optional[int] 
     return vicinity
 
 
-def power_near_peak1d(peak_x, sig_psd: floatarray1D, peak_depth_dB: Optional[int] = 40,
+def power_near_peak1d(peak_x, sig_psd: floatarray1D, peak_depth_dB: Optional[int] = 20,
                       x: Optional[floatarray1D] = None,
                       peak_vicinity: Optional[np.ndarray] = None,
                       peak_contour: Optional[list] = None):
@@ -668,8 +694,9 @@ def power_near_peak1d(peak_x, sig_psd: floatarray1D, peak_depth_dB: Optional[int
         The position of the peak, in the units of x.
     sig_psd : np.ndarray
         The power spectral density, for the frequencies x.
-    peak_depth_dB : int, optional
-        The depth below the top of the peak, in dB, at which its bounds are taken (see peak_contour1d). Default is 40.
+    peak_depth_dB : float, optional
+        The depth below the top of the peak at which its bounds are taken, in decibels of the PSD: 10 dB is a tenth of
+        its value at the peak, 20 dB a hundredth (see peak_contour1d). Default is 20.
     x : np.ndarray, optional
         The frequencies of sig_psd. The default (None) is the indices of sig_psd.
     peak_vicinity : np.ndarray of bool, optional

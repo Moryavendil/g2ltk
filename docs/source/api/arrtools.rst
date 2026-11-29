@@ -43,7 +43,12 @@ Limits and extent for showing arrays as images (``plt.imshow``).
 Decibels
 --------
 
+A power (e.g. a power spectral density) and an amplitude (e.g. a signal, or the modulus of its Fourier transform) are
+attenuated differently by the same number of decibels: 10 dB divide a power by 10, and an amplitude by
+:math:`\sqrt{10}`, so that the power stays the square of the amplitude.
+
 .. autofunction:: attenuate_power
+.. autofunction:: attenuate_amplitude
 
 Gaussians
 ---------

@@ -3,9 +3,9 @@ import numpy as np
 
 from g2ltk import customlog
 from g2ltk.arrtools import argval
-# Re-exported so that fourier.step, fourier.span and fourier.attenuate_power work (attenuate_power is in arrtools, so
-# that g2ltk.plotting can use it without importing g2ltk.fourier)
-from g2ltk.arrtools import step, span, attenuate_power
+# Re-exported so that fourier.step, fourier.span, fourier.attenuate_power and fourier.attenuate_amplitude work (they are
+# in arrtools, so that g2ltk.plotting can use them without importing g2ltk.fourier)
+from g2ltk.arrtools import step, span, attenuate_power, attenuate_amplitude
 
 # The verbosity of g2ltk can also be set from here (fourier.set_verbose('debug')): it applies to all of g2ltk
 from g2ltk.customlog import set_verbose, verbosity
@@ -14,7 +14,7 @@ from g2ltk.customlog import set_verbose, verbosity
 __all__ = ['DEFAULT_WINDOW', 'dual', 'ft', 'ift', 'psd', 'rdual', 'rft', 'rpsd', 'log_amplitude_range',
            'log_amplitude_cbticks', 'alias_argument',
            # also available here: from g2ltk.arrtools and g2ltk.customlog
-           'step', 'span', 'attenuate_power', 'set_verbose', 'verbosity',
+           'step', 'span', 'attenuate_power', 'attenuate_amplitude', 'set_verbose', 'verbosity',
            # from g2ltk.fourier.FFT1D
            'detrend_dtype', 'dual1d', 'rdual1d', 'prepare_signal_for_ft1d', 'rft1d', 'ft1d', 'ift1d', 'window_factor1d',
            'psd1d', 'rpsd1d', 'welch1d', 'rwelch1d', 'estimate_signal_frequency', 'peak_contour1d', 'peak_vicinity1d',
@@ -46,12 +46,18 @@ DEFAULT_WINDOW: str = 'boxcar'
 
 ### log
 def log_amplitude_range(maximum_amplitude: float, range_db: Union[float, int]):
-    """Returns the range (maximum, maximum - range_db decibels) of an amplitude in log scale."""
-    return maximum_amplitude, attenuate_power(maximum_amplitude, range_db)
+    """
+    Returns the range (maximum, maximum - range_db decibels) of an amplitude in log scale, in decibels of amplitude
+    (20 dB is a factor 10, see attenuate_amplitude).
+    """
+    return maximum_amplitude, attenuate_amplitude(maximum_amplitude, range_db)
 
 
 def log_amplitude_cbticks(maximum_amplitude: float, range_db: Union[int, float]):
-    """Returns the colorbar ticks and their labels (0 dB, -10 dB...) of an amplitude in log scale."""
+    """
+    Returns the colorbar ticks and their labels (0 dB, -10 dB...) of an amplitude in log scale, in decibels of
+    amplitude (20 dB is a factor 10, see attenuate_amplitude).
+    """
     step_major = 20
     step_minor = 5
     if range_db < 60:
@@ -63,8 +69,8 @@ def log_amplitude_cbticks(maximum_amplitude: float, range_db: Union[int, float])
     # it seems unreasonable to have range_db > 100 or < 10
     att_db_major = np.arange(0, range_db + 1, step_major)
     att_db_minor = np.arange(0, range_db + 1, step_minor)
-    cbticks_major = [attenuate_power(maximum_amplitude, att_db) for att_db in att_db_major]
-    cbticks_minor = [attenuate_power(maximum_amplitude, att_db) for att_db in att_db_minor]
+    cbticks_major = [attenuate_amplitude(maximum_amplitude, att_db) for att_db in att_db_major]
+    cbticks_minor = [attenuate_amplitude(maximum_amplitude, att_db) for att_db in att_db_minor]
     cbticklabels = ['0 dB' if att_db == 0 else f'-{att_db} dB' for att_db in att_db_major]
     return cbticks_major, cbticklabels
 

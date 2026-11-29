@@ -3,8 +3,8 @@ import numpy as np
 from typing import Union, Tuple, Optional
 import math
 
-# attenuate_power from arrtools, not fourier: importing g2ltk.fourier (and scipy.signal) takes 0.2 s
-from g2ltk.arrtools import step, correct_limits, correct_extent, attenuate_power
+# attenuate_amplitude from arrtools, not fourier: importing g2ltk.fourier (and scipy.signal) takes 0.2 s
+from g2ltk.arrtools import step, correct_limits, correct_extent, attenuate_amplitude
 
 # The names g2ltk.plotting imports from this module: add new public functions here and to that import
 __all__ = ['colorbar_kw_default', 'set_yaxis_rad', 'set_yaxis_log',
@@ -64,7 +64,10 @@ def set_yaxis_rad(ax: plt.Axes):
 
 def set_yaxis_log(ax: plt.Axes, maximum_amplitude:float, range_db:Union[int, float], text:bool=True,
                   step_minor=None):
-    """Puts the ticks of the y axis of ax in decibels below maximum_amplitude."""
+    """
+    Puts the ticks of the y axis of ax in decibels below maximum_amplitude, in decibels of amplitude (20 dB is a
+    factor 10, see g2ltk.arrtools.attenuate_amplitude).
+    """
     step_major = 40
     if range_db < 200:
         step_major = 20
@@ -87,9 +90,9 @@ def set_yaxis_log(ax: plt.Axes, maximum_amplitude:float, range_db:Union[int, flo
     # it seems unreasonable to have range_db > 100 or < 10
     att_db_major = np.arange(0, range_db+1, step_major)
     att_db_minor = np.arange(0, range_db+1, step_minor)
-    cbticks_major = [attenuate_power(maximum_amplitude, att_db) for att_db in att_db_major]
+    cbticks_major = [attenuate_amplitude(maximum_amplitude, att_db) for att_db in att_db_major]
     cbticklabels = ['0 dB' if att_db == 0 else f'-{att_db} dB' for att_db in att_db_major]
-    cbticks_minor = [attenuate_power(maximum_amplitude, att_db) for att_db in att_db_minor]
+    cbticks_minor = [attenuate_amplitude(maximum_amplitude, att_db) for att_db in att_db_minor]
 
     ax.set_yticks(cbticks_major, minor=False)
     ax.set_yticklabels(cbticklabels if text else [], minor=False)

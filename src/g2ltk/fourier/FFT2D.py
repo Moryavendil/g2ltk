@@ -883,8 +883,9 @@ def peak_contour2d(peak_x: float, peak_y: float, z: np.ndarray, peak_depth_dB: f
     z : np.ndarray
         The 2-D power spectral density, shaped (len(y), len(x)).
     peak_depth_dB : float
-        The depth below the top of the peak, in dB, at which the contour is taken. If no valid contour is found, it is
-        decreased by 5 dB, down to 10 dB.
+        The depth below the top of the peak at which the contour is taken, in decibels of the PSD, which is a power:
+        the contour is where z is 10**(-peak_depth_dB / 10) times its value at the peak (10 dB: a tenth, 20 dB: a
+        hundredth, see attenuate_power). If no valid contour is found, the depth is decreased by 5 dB, down to 10 dB.
     x : np.ndarray, optional
         The coordinates along axis 1 of z (e.g. frequencies). The default (None) is the indices.
     y : np.ndarray, optional
@@ -954,7 +955,7 @@ def peak_contour2d(peak_x: float, peak_y: float, z: np.ndarray, peak_depth_dB: f
     min_peak_depth_dB = 10
 
     while True:  # the return is in the loop: peak_depth_dB decreases down to min_peak_depth_dB
-        zintercept = attenuate_power(zpeak, peak_depth_dB)
+        zintercept = attenuate_power(zpeak, peak_depth_dB)  # a PSD is a power
 
         multipolygons = find_shapely_contours(cg, zintercept)
 
@@ -1011,7 +1012,8 @@ def peak_vicinity2d(peak_x, peak_y, z: np.ndarray[np.ndarray[float]], peak_depth
     """
     Returns the mask of the points of z around a peak, inside its contours (see peak_contour2d).
 
-    The arguments are those of peak_contour2d; peak_contours, if given, are the contours to use instead.
+    The arguments are those of peak_contour2d (peak_depth_dB is in decibels of the PSD: 10 dB is a tenth of its value
+    at the peak); peak_contours, if given, are the contours to use instead.
     """
     if x is None:
         x = np.arange(z.shape[1])
@@ -1045,7 +1047,8 @@ def power_near_peak2d(peak_x, peak_y, z, peak_depth_dB, x=None, y=None,
     """
     Integrates the PSD z around a peak, over its vicinity (see peak_vicinity2d).
 
-    The arguments are those of peak_vicinity2d; peak_vicinity, if given, is the mask of the points to integrate.
+    The arguments are those of peak_vicinity2d (peak_depth_dB is in decibels of the PSD: 10 dB is a tenth of its value
+    at the peak); peak_vicinity, if given, is the mask of the points to integrate.
     Give the zpf given to psd2d, so that the maximum area of the contours is measured in resolution cells.
     """
     customlog.log_debug(f'Measuring the power around     ({round(peak_x, 3)}, {round(peak_y, 3)})')

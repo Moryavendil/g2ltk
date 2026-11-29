@@ -98,6 +98,17 @@ stay under it): programs and packages using g2ltk can have any license.
   (`tiff:ImageWidth`, `tiff:Model`...), apart from the fields of the gcv video, and each on one line (its line breaks
   written `\n`): a tag of several lines, such as the description written by ImageJ, gave fields of its own (`images=`,
   `mode=`...), and was warned about each time the meta file was read.
+- **Decibels follow the convention of what they measure.** `arrtools.attenuate_power` (also `fourier.attenuate_power`)
+  attenuates a power, 10 dB dividing it by 10: it divided by 10**(dB / 20), the convention of amplitudes, which is
+  now that of `attenuate_amplitude` (see Added). The ranges and colorbar ticks of amplitudes in decibels
+  (`fourier.log_amplitude_range`, `log_amplitude_cbticks`, `plotting.set_yaxis_log`) use `attenuate_amplitude`, and
+  are unchanged.
+- **The depth of the peaks of a PSD is in decibels of the PSD**, which is a power: `peak_depth_dB` of
+  `fourier.peak_contour1d`, `peak_vicinity1d`, `power_near_peak1d`, `peak_contour2d`, `peak_vicinity2d` and
+  `power_near_peak2d` takes the bounds of a peak where the PSD is 10**(-peak_depth_dB / 10) times its value at the
+  peak (10 dB: a tenth). It was counted as for an amplitude, 10**(-peak_depth_dB / 20): a depth of 40 dB was 20 dB of
+  the PSD. The default depth of the 1-D functions is 20 dB, which gives the bounds that the former default (40) gave;
+  give half the depths given before to get the same bounds.
 
 ### Renamed
 
@@ -162,6 +173,8 @@ stay under it): programs and packages using g2ltk can have any license.
 - `datasaving.default_cache`, the cache of the module functions, in `g2ltk.settings.cache_directory`.
 - `datasaving.migrate_from_1x`, converting the caches of g2ltk 1.x.
 - `videoreading.set_acquisition_frequency`, to give the frame rate of a tiff video.
+- `arrtools.attenuate_amplitude` (also `fourier.attenuate_amplitude`): an amplitude attenuated by a number of decibels,
+  20 dB dividing it by 10 (`attenuate_power` attenuates a power, 10 dB dividing it by 10).
 - avi videos, with any codec that OpenCV reads (MJPG for those written by `save_frames_to_video`): the video type
   `'avi'`, read by the functions reading videos, and `videoreading.find_available_avi`, `is_this_a_avi`,
   `capture_avi`, `get_number_of_available_frames_avi`, `get_acquisition_frequency_avi`, `get_frame_geometry_avi` and

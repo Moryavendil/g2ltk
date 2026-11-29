@@ -234,3 +234,18 @@ def test_peak_contour1d_needs_a_positive_depth(peak_depth_dB):
     t, sig = generate_sig1D(1024)
     with pytest.raises(ValueError, match='peak_depth_dB'):
         ft.peak_contour1d(1., ft.rpsd1d(sig, t), peak_depth_dB=peak_depth_dB, x=ft.rdual1d(t))
+
+
+### PEAKS: their depth is in decibels of the PSD, a power (10 dB: a tenth)
+
+@pytest.mark.parametrize('depth_dB', [10, 20, 40])
+def test_peak_depth_is_in_decibels_of_the_psd(depth_dB):
+    # a gaussian peak exp(-f**2 / 2) is depth_dB below its top (10**(-depth_dB / 10) times) at f**2 = 2 ln(10) depth_dB / 10
+    f = np.linspace(-10, 10, 20001)
+    psd = np.exp(-f ** 2 / 2)
+    expected = np.sqrt(2 * np.log(10) * depth_dB / 10)
+    before, after = ft.peak_contour1d(0., psd, peak_depth_dB=depth_dB, x=f)
+    assert before == pytest.approx(-expected, abs=1e-3)
+    assert after == pytest.approx(expected, abs=1e-3)
+    vicinity = ft.peak_vicinity1d(0., psd, peak_depth_dB=depth_dB, x=f)
+    assert f[vicinity].min() == pytest.approx(-expected, abs=1e-3) and f[vicinity].max() == pytest.approx(expected, abs=1e-3)

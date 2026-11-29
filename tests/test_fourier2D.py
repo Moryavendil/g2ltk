@@ -942,3 +942,17 @@ def test_peak_contour2d_needs_a_positive_depth(peak_depth_dB):
 def test_peak_contour2d_needs_a_2d_array():
     with pytest.raises(ValueError, match='2D'):
         ft.peak_contour2d(0., 0., np.ones((2, 8, 10)), 20)
+
+
+### PEAKS: their depth is in decibels of the PSD, a power (10 dB: a tenth)
+
+@pytest.mark.parametrize('depth_dB', [10, 20])
+def test_peak_contour2d_depth_is_in_decibels_of_the_psd(depth_dB):
+    # a gaussian peak exp(-r**2 / 2) is depth_dB below its top on the circle r**2 = 2 ln(10) depth_dB / 10
+    x = np.linspace(-5, 5, 201)
+    y = np.linspace(-5, 5, 161)
+    psd = np.exp(-(x[np.newaxis, :] ** 2 + y[:, np.newaxis] ** 2) / 2)
+    radius2 = 2 * np.log(10) * depth_dB / 10
+    contours = ft.peak_contour2d(0., 0., psd, depth_dB, x=x, y=y, peak_max_area=np.inf)
+    assert len(contours) == 1
+    assert contours[0].area == pytest.approx(np.pi * radius2, rel=1e-2)
