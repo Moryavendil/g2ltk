@@ -263,3 +263,6 @@ stay under it): programs and packages using g2ltk can have any license.
 - `welch1d` rounded the length of the segments averaged, nfft / welch_factor, down, and `rwelch1d` to the nearest
   integer: both round it to the nearest. A `welch_factor` below 1 raises `ValueError` (scipy failed with an error that
   did not name it), and so does one too large to leave any sample in the segments.
+- `videoreading.get_number_of_available_frames_rawvideo` of a gcv video whose meta file gives no frame size raised
+  `ZeroDivisionError`: it warns, and returns 0 (the number of frames is then that of the stamps). Reading the frames of
+  such a video raises `ValueError`, instead of returning empty frames.

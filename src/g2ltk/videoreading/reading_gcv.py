@@ -515,8 +515,13 @@ def get_number_of_available_frames_rawvideo(acquisition_path: str) -> int:
 
     img_h, img_w = get_frame_geometry_gcv(acquisition_path)
     img_s:int = img_w * img_h
+    if img_s == 0:
+        throw_warning(f'Video {acquisition_path}: its meta file gives no frame size (cameraRegionWidth and '
+                      f'cameraRegionHeight, or subRegionWidth and subRegionHeight): the frames of its raw video file '
+                      f'cannot be counted')
+        return 0
     n_frames_tot:int = file_size // img_s
-    if img_s == 0 or file_size % img_s != 0:
+    if file_size % img_s != 0:
         throw_warning(f'Video {acquisition_path}: Bad formatting of rawvideo file')
     return n_frames_tot
 
@@ -542,9 +547,14 @@ def get_frames_rawvideo(acquisition_path:str, framenumbers:np.ndarray) -> np.nda
     ------
     NotImplementedError
         If the pixel format of the video is not Mono8 (e.g. Mono12, Mono16 or a color format).
+    ValueError
+        If the meta file gives no frame size.
     """
     _check_pixel_format(acquisition_path)
     height, width = get_frame_geometry_gcv(acquisition_path)
+    if height * width == 0:
+        raise ValueError(f'The frames of the gcv video {acquisition_path} cannot be read: its meta file gives no frame '
+                         f'size (cameraRegionWidth and cameraRegionHeight, or subRegionWidth and subRegionHeight)')
     framenumbers = np.asarray(framenumbers, dtype=np.int64)
     length:int = len(framenumbers)
 

@@ -1571,3 +1571,15 @@ def test_gcv_saved_as_mp4_and_avi_videos_are_read(tmp_path):
         assert vr.get_geometry(video_path) == vr.get_geometry(path_of('test_gcv'))
         assert vr.get_acquisition_frequency(video_path, unit='Hz') == pytest.approx(10.)
     assert vr.find_available_videos(dataset='dataset', root_path=str(tmp_path), videotype='all') == ['acq'] * 3
+
+
+def test_gcv_whose_meta_file_gives_no_frame_size(tmp_path):
+    # the frames of the raw video cannot be counted (it raised ZeroDivisionError), nor read
+    acquisition_path = write_gcv(tmp_path / 'acq', [0, 1, 2])
+    (tmp_path / 'acq.gcv' / 'metainfo.meta').write_text('usingROI=false\npixelFormat="Mono8"\ncaptureFrequency=99.0\n')
+    with pytest.warns(g2ltk.G2LWarning, match='gives no frame size'):
+        assert vr.get_number_of_available_frames_rawvideo(acquisition_path) == 0
+    with pytest.warns(g2ltk.G2LWarning, match='gives no frame size'):
+        assert vr.get_number_of_available_frames(acquisition_path) == 3  # from the stamps
+        with pytest.raises(ValueError, match='gives no frame size'):
+            vr.get_frames(acquisition_path)
