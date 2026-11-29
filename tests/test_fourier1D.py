@@ -276,3 +276,31 @@ def test_psd_has_the_power_of_the_signal_whatever_nfft(nfft, zpf, window):
     sig = np.sin(2 * np.pi * 7.3 * t)
     f = ft.rdual1d(t, nfft=nfft, zpf=zpf)
     assert np.sum(ft.rpsd1d(sig, t, window=window, nfft=nfft, zpf=zpf)) * ft.step(f) == pytest.approx(0.5, rel=1e-2)
+
+
+### WELCH: segments of nfft / welch_factor samples, rounded to the nearest integer, welch_factor >= 1
+
+def test_welch1d_and_rwelch1d_use_the_same_segments():
+    # nfft / welch_factor = 666.7: welch1d took segments of 666 samples, rwelch1d of 667
+    sig = np.random.default_rng(0).normal(size=1000)
+    two_sided = ft.welch1d(sig, welch_factor=1.5)
+    one_sided = ft.rwelch1d(sig, welch_factor=1.5)
+    f = ft.dual1d(np.arange(1000))
+    # a real signal: the one-sided PSD is twice the two-sided one, between 0 and the Nyquist frequency
+    np.testing.assert_allclose(one_sided[1:-1], 2 * two_sided[f > 0])
+
+
+@pytest.mark.parametrize('function', [ft.welch1d, ft.rwelch1d, ft.psd, ft.rpsd])
+@pytest.mark.parametrize('welch_factor', [0.5, 0, -2, float('nan')])
+def test_welch_factor_below_1_raises(function, welch_factor):
+    # scipy failed with "nfft must be greater than or equal to nperseg", which does not name welch_factor
+    with pytest.raises(ValueError, match='welch_factor must be at least 1'):
+        function(np.random.default_rng(0).normal(size=100), welch_factor=welch_factor)
+
+
+def test_welch_factor_that_leaves_no_sample_or_is_not_a_number_raises():
+    sig = np.random.default_rng(0).normal(size=100)
+    with pytest.raises(ValueError, match='no sample'):
+        ft.welch1d(sig, welch_factor=1000)
+    with pytest.raises(TypeError, match='welch_factor must be a number'):
+        ft.rwelch1d(sig, welch_factor='2')

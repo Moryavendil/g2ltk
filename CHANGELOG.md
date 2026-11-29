@@ -260,3 +260,6 @@ stay under it): programs and packages using g2ltk can have any license.
   the PSD was divided by the duration of the whole signal (it was nfft / N times too small), and `nfft` was ignored
   when `nfft * zpf` was at least the length of the signal (the whole signal was transformed). The first `nfft` samples
   of the signal are transformed, as if it had only them.
+- `welch1d` rounded the length of the segments averaged, nfft / welch_factor, down, and `rwelch1d` to the nearest
+  integer: both round it to the nearest. A `welch_factor` below 1 raises `ValueError` (scipy failed with an error that
+  did not name it), and so does one too large to leave any sample in the segments.

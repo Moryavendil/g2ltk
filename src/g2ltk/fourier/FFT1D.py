@@ -1,4 +1,5 @@
 from typing import Optional, Literal, Union, Tuple
+import numbers
 import numpy as np
 from scipy import signal
 from scipy.signal.windows import get_window  # FFT windowing
@@ -453,6 +454,31 @@ def rpsd1d(sig: floatarray1D, x: Optional[np.ndarray] = None,
     return esd / _duration(n_used, x)
 
 
+def _welch_segment_length(nfft: int, welch_factor: Union[float, int]) -> int:
+    """
+    The length of the segments of Welch's method (welch1d, rwelch1d): nfft / welch_factor, rounded to the nearest
+    integer.
+
+    Raises
+    ------
+    TypeError
+        If welch_factor is not a number.
+    ValueError
+        If welch_factor is below 1 (the segments would be longer than nfft), or so large that the segments would have
+        no sample.
+    """
+    if isinstance(welch_factor, bool) or not isinstance(welch_factor, numbers.Real):
+        raise TypeError(f'welch_factor must be a number, not {welch_factor!r}')
+    if not welch_factor >= 1:  # (also NaN)
+        raise ValueError(f'welch_factor must be at least 1, not {welch_factor}: the segments that are averaged are '
+                         f'nfft / welch_factor samples long, and cannot be longer than nfft ({nfft})')
+    nperseg = int(np.rint(nfft / welch_factor))
+    if nperseg < 1:
+        raise ValueError(f'welch_factor ({welch_factor}) is too large for nfft = {nfft}: the segments that are averaged '
+                         f'(nfft / welch_factor samples long) would have no sample')
+    return nperseg
+
+
 @alias_argument('zpf', 'zero_pad_factor')
 def welch1d(sig: floatarray1D, x: Optional[np.ndarray] = None,
             welch_factor: Union[float, int] = 1,
@@ -471,16 +497,18 @@ def welch1d(sig: floatarray1D, x: Optional[np.ndarray] = None,
     x : np.ndarray, optional
         The coordinates of the samples (e.g. the times), regularly spaced. The default (None) is a spacing of 1.
     welch_factor : float, optional
-        The ratio between nfft and the length of the segments that are averaged: the spectrum is welch_factor times less
-        resolved in frequency, and less noisy. The default is 1 (a single segment).
+        The ratio between nfft and the length of the segments that are averaged, at least 1: the spectrum is
+        welch_factor times less resolved in frequency, and less noisy. The segments are nfft / welch_factor samples
+        long, rounded to the nearest integer. The default is 1 (a single segment).
     window : str, optional
         The window applied to the signal, as named by scipy.signal.get_window ('boxcar', 'hann'...). The default is
         'boxcar' (no windowing).
     remove_mean : bool, optional
         Default is True
     nfft : int or 'auto', optional
-        The size of the nfft. The default (None) is the length of the signal, and 'auto' the next length for which
-        the FFT is fast.
+        The size of the FFT of the segments, in samples, without zero padding: the segments are nfft / welch_factor
+        samples long, and cover the whole signal. The default (None) is the length of the signal, and 'auto' the next
+        length for which the FFT is fast.
     zpf : int, optional
         The zero padding factor: the FFT is computed over nfft * zpf points. The default is 1 (no padding). An alias is
         ``zero_pad_factor``.
@@ -498,7 +526,7 @@ def welch1d(sig: floatarray1D, x: Optional[np.ndarray] = None,
     detrend: detrend_dtype = 'constant' if remove_mean else False
 
     fs = 1 / step(x)
-    nperseg: int = int(nfft / welch_factor)
+    nperseg = _welch_segment_length(nfft, welch_factor)
     noverlap: int = recommended_welch_overlap(nperseg, window)
     if nperseg <= sig.shape[axis]:
         sig_for_welch = sig
@@ -532,16 +560,18 @@ def rwelch1d(sig: floatarray1D, x: Optional[np.ndarray] = None,
     x : np.ndarray, optional
         The coordinates of the samples (e.g. the times), regularly spaced. The default (None) is a spacing of 1.
     welch_factor : float, optional
-        The ratio between nfft and the length of the segments that are averaged: the spectrum is welch_factor times
-        less resolved in frequency, and less noisy. The default is 1 (a single segment).
+        The ratio between nfft and the length of the segments that are averaged, at least 1: the spectrum is
+        welch_factor times less resolved in frequency, and less noisy. The segments are nfft / welch_factor samples
+        long, rounded to the nearest integer. The default is 1 (a single segment).
     window : str, optional
         The window applied to each segment, as named by scipy.signal.get_window ('boxcar', 'hann'...). The default is
         'boxcar' (no windowing).
     remove_mean : bool, optional
         Default is True
     nfft : int or 'auto', optional
-        The size of the nfft. The default (None) is the length of the signal, and 'auto' the next length for which
-        the FFT is fast.
+        The size of the FFT of the segments, in samples, without zero padding: the segments are nfft / welch_factor
+        samples long, and cover the whole signal. The default (None) is the length of the signal, and 'auto' the next
+        length for which the FFT is fast.
     zpf : int, optional
         The zero padding factor: the FFT is computed over nfft * zpf points. The default is 1 (no padding). An alias is
         ``zero_pad_factor``.
@@ -558,7 +588,7 @@ def rwelch1d(sig: floatarray1D, x: Optional[np.ndarray] = None,
     detrend: detrend_dtype = 'constant' if remove_mean else False
 
     fs = 1 / step(x)
-    nperseg: int = int(np.rint(nfft / welch_factor))
+    nperseg = _welch_segment_length(nfft, welch_factor)
     noverlap: int = recommended_welch_overlap(nperseg, window)
     if nperseg <= sig.shape[axis]:
         sig_for_welch = sig
