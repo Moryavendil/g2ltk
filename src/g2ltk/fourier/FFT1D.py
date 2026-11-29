@@ -36,8 +36,9 @@ def dual1d(arr: floatarray1D,
     arr : np.ndarray
         An ordered, regularly spaced array of real values
     nfft : int or 'auto', optional
-        The size of the nfft. The default (None) is the length of the signal, and 'auto' the next length for which
-        the FFT is fast.
+        The size of the FFT, in samples of the signal: smaller than the signal, only its first nfft samples are
+        transformed; larger, the signal is zero-padded to nfft. The default (None) is the length of the signal, and
+        'auto' the next length for which the FFT is fast.
     zpf : int, optional
         The zero padding factor. An alias is ``zero_pad_factor``
 
@@ -71,8 +72,9 @@ def rdual1d(arr: floatarray1D,
     arr : np.ndarray
         An ordered, regularly spaced array of real values
     nfft : int or 'auto', optional
-        The size of the nfft. The default (None) is the length of the signal, and 'auto' the next length for which
-        the FFT is fast.
+        The size of the FFT, in samples of the signal: smaller than the signal, only its first nfft samples are
+        transformed; larger, the signal is zero-padded to nfft. The default (None) is the length of the signal, and
+        'auto' the next length for which the FFT is fast.
     zpf : int, optional
         The zero padding factor. An alias is ``zero_pad_factor``
 
@@ -94,6 +96,15 @@ def rdual1d(arr: floatarray1D,
 
 
 # FT: computing the Fourier Transform
+
+def _samples_used(nfft: int, n: int) -> int:
+    """
+    The number of samples of a signal of n samples that a transform of size nfft uses: the first nfft ones if nfft is
+    smaller than n, else all of them (zero-padded to nfft).
+    """
+    return min(nfft, n)
+
+
 @alias_argument('zpf', 'zero_pad_factor')
 def prepare_signal_for_ft1d(sig: complexarray1D,
                             window: str = DEFAULT_WINDOW, remove_mean: bool = True,
@@ -113,8 +124,9 @@ def prepare_signal_for_ft1d(sig: complexarray1D,
     remove_mean : bool, optional
         Default is True
     nfft : int or 'auto', optional
-        The size of the nfft. The default (None) is the length of the signal, and 'auto' the next length for which
-        the FFT is fast.
+        The size of the FFT, in samples of the signal: smaller than the signal, only its first nfft samples are
+        transformed; larger, the signal is zero-padded to nfft. The default (None) is the length of the signal, and
+        'auto' the next length for which the FFT is fast.
     zpf : int, optional
         The zero padding factor: the FFT is computed over nfft * zpf points. The default is 1 (no padding). An alias is
         ``zero_pad_factor``.
@@ -127,38 +139,38 @@ def prepare_signal_for_ft1d(sig: complexarray1D,
     Returns
     -------
     np.ndarray
-        The signal without its mean and windowed, padded (or truncated) to nfft * zpf points along axis, and rolled.
+        The first nfft samples of the signal (all of them if nfft is larger), without their mean and windowed,
+        zero-padded to nfft * zpf points along axis, and rolled.
     """
     fname = 'prepare_signal_for_ft1d'
     customlog.log_trace(f'{fname}: Called with {sig.shape} array, nfft = {nfft}, zpf = {zpf}')
 
     N = sig.shape[axis]
-
-    # Removing mean
-    customlog.log_trace(f'{fname}: Mean removal: {remove_mean}')
-    sig_nozero = sig.copy() - np.mean(sig, axis=axis, keepdims=True) * remove_mean
-
-    # windowing
-    target_shape = [1] * sig_nozero.ndim
-    target_shape[axis] = N
-    sig_windowed = sig_nozero * get_window(window, N).reshape(target_shape)
-
-
-    # padding
     nfft = sanitize_nfft_1d(nfft, N)
     zpf = sanitize_zpf_1d(zpf)
     nfft_final = nfft * zpf
 
-    customlog.log_debug(f'{fname}: {N} -> {nfft_final} ({nfft} x {zpf})')
+    # The samples transformed: the first nfft ones if nfft is smaller than the signal. The mean is removed, and the
+    # window applied, over them (a window over the whole signal, then cut, would not be a window)
+    n_used = _samples_used(nfft, N)
+    customlog.log_debug(f'{fname}: {N} -> {n_used} samples, padded to {nfft_final} ({nfft} x {zpf})')
+    used = [slice(None)] * sig.ndim
+    used[axis] = slice(0, n_used)
+    sig_used = sig[tuple(used)]
 
+    # Removing mean
+    customlog.log_trace(f'{fname}: Mean removal: {remove_mean}')
+    sig_nozero = sig_used - np.mean(sig_used, axis=axis, keepdims=True) * remove_mean
+
+    # windowing
+    target_shape = [1] * sig_nozero.ndim
+    target_shape[axis] = n_used
+    sig_windowed = sig_nozero * get_window(window, n_used).reshape(target_shape)
+
+    # zero padding (at the end) to nfft * zpf
     pad_width = [(0, 0)] * sig_windowed.ndim
-    if nfft_final < sig_windowed.shape[axis]:
-        slices = [slice(None)] * sig_windowed.ndim
-        slices[axis] = slice(0, nfft_final)
-        sig_padded = sig_windowed[tuple(slices)]
-    else:
-        pad_width[axis] = (0, nfft_final - N)
-        sig_padded = np.pad(sig_windowed, pad_width=pad_width, mode='constant', constant_values=0)
+    pad_width[axis] = (0, nfft_final - n_used)
+    sig_padded = np.pad(sig_windowed, pad_width=pad_width, mode='constant', constant_values=0)
 
     # second mean removal. It is unorthodox. Is it necessary? most often, not, it is useless
     # sig_padded = sig_padded - np.mean(sig_padded, keepdims=True) * remove_mean
@@ -192,8 +204,9 @@ def rft1d(sig: floatarray1D, x: Optional[floatarray1D] = None,
     remove_mean : bool, optional
         Default is True
     nfft : int or 'auto', optional
-        The size of the nfft. The default (None) is the length of the signal, and 'auto' the next length for which
-        the FFT is fast.
+        The size of the FFT, in samples of the signal: smaller than the signal, only its first nfft samples are
+        transformed; larger, the signal is zero-padded to nfft. The default (None) is the length of the signal, and
+        'auto' the next length for which the FFT is fast.
     zpf : int, optional
         The zero padding factor: the FFT is computed over nfft * zpf points. The default is 1 (no padding). An alias is
         ``zero_pad_factor``.
@@ -241,8 +254,9 @@ def ft1d(sig: complexarray1D, x: Optional[floatarray1D] = None,
     remove_mean : bool, optional
         Default is True
     nfft : int or 'auto', optional
-        The size of the nfft. The default (None) is the length of the signal, and 'auto' the next length for which
-        the FFT is fast.
+        The size of the FFT, in samples of the signal: smaller than the signal, only its first nfft samples are
+        transformed; larger, the signal is zero-padded to nfft. The default (None) is the length of the signal, and
+        'auto' the next length for which the FFT is fast.
     zpf : int, optional
         The zero padding factor: the FFT is computed over nfft * zpf points. The default is 1 (no padding). An alias is
         ``zero_pad_factor``.
@@ -347,8 +361,9 @@ def psd1d(sig: np.ndarray, x: Optional[np.ndarray] = None,
     remove_mean : bool, optional
         Default is True
     nfft : int or 'auto', optional
-        The size of the nfft. The default (None) is the length of the signal, and 'auto' the next length for which
-        the FFT is fast.
+        The size of the FFT, in samples of the signal: smaller than the signal, only its first nfft samples are
+        transformed; larger, the signal is zero-padded to nfft. The default (None) is the length of the signal, and
+        'auto' the next length for which the FFT is fast.
     zpf : int, optional
         The zero padding factor: the FFT is computed over nfft * zpf points. The default is 1 (no padding). An alias is
         ``zero_pad_factor``.
@@ -369,11 +384,13 @@ def psd1d(sig: np.ndarray, x: Optional[np.ndarray] = None,
     # It is the total energy (i.e., during all the sampling time) of the signal at this frequency
     # It is useful in itself for time-limited signals (impulsions)
     # if the unit of z(t) is [V(s)], then the unit of $ESD(z)$ is [V^2/Hz^2(Hz)]
-    esd = np.abs(sig_hat) ** 2 * window_factor1d(window, nwin=sig.shape[axis])
+    # (the window and the duration are those of the samples transformed: the first nfft ones, if nfft is smaller)
+    n_used = _samples_used(sanitize_nfft_1d(nfft, sig.shape[axis]), sig.shape[axis])
+    esd = np.abs(sig_hat) ** 2 * window_factor1d(window, nwin=n_used)
     ### Step 3: compute the PSD (Power Spectral Density)
     # Assuming that the signal is periodic, then PSD = ESD / duration
     # Thus if the unit of z(t) is [V(s)], then the unit of PSD(z)$ is [V^2/Hz(Hz)]
-    return esd / _duration(sig.shape[axis], x)
+    return esd / _duration(n_used, x)
 
 
 @alias_argument('zpf', 'zero_pad_factor')
@@ -396,8 +413,9 @@ def rpsd1d(sig: floatarray1D, x: Optional[np.ndarray] = None,
     remove_mean : bool, optional
         Default is True
     nfft : int or 'auto', optional
-        The size of the nfft. The default (None) is the length of the signal, and 'auto' the next length for which
-        the FFT is fast.
+        The size of the FFT, in samples of the signal: smaller than the signal, only its first nfft samples are
+        transformed; larger, the signal is zero-padded to nfft. The default (None) is the length of the signal, and
+        'auto' the next length for which the FFT is fast.
     zpf : int, optional
         The zero padding factor: the FFT is computed over nfft * zpf points. The default is 1 (no padding). An alias is
         ``zero_pad_factor``.
@@ -418,10 +436,12 @@ def rpsd1d(sig: floatarray1D, x: Optional[np.ndarray] = None,
     # It is the total energy (i.e., during all the sampling time) of the signal at this frequency
     # It is useful in itself for time-limited signals (impulsions)
     # if the unit of z(t) is [V(s)], then the unit of $ESD(z)$ is [V^2/Hz^2(Hz)]
-    esd = np.abs(sig_hat) ** 2 * window_factor1d(window, nwin=sig.shape[axis])
+    # (the window and the duration are those of the samples transformed: the first nfft ones, if nfft is smaller)
+    nfft = sanitize_nfft_1d(nfft, sig.shape[axis])
+    n_used = _samples_used(nfft, sig.shape[axis])
+    esd = np.abs(sig_hat) ** 2 * window_factor1d(window, nwin=n_used)
     # x 2 because of rfft which truncates the spectrum, except the 0 harmonic, and the last one (the Nyquist
     # frequency) if the length of the FFT is even. Along axis, since the signal can have several dimensions.
-    nfft = sanitize_nfft_1d(nfft, sig.shape[axis])
     zpf = sanitize_zpf_1d(zpf)
     n_doubled_end = esd.shape[axis] - (1 if (nfft * zpf) % 2 == 0 else 0)
     doubled = [slice(None)] * esd.ndim
@@ -430,7 +450,7 @@ def rpsd1d(sig: floatarray1D, x: Optional[np.ndarray] = None,
     ### Step 3: compute the PSD (Power Spectral Density)
     # Assuming that the signal is periodic, then PSD = ESD / duration
     # Thus if the unit of z(t) is [V(s)], then the unit of PSD(z)$ is [V^2/Hz(Hz)]
-    return esd / _duration(sig.shape[axis], x)
+    return esd / _duration(n_used, x)
 
 
 @alias_argument('zpf', 'zero_pad_factor')

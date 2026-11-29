@@ -8,7 +8,7 @@ from g2ltk import customlog
 from g2ltk.arrtools import step
 from . import floatarray1D, floatarray2D, complexarray2D, attenuate_power, alias_argument, DEFAULT_WINDOW
 from .FFTHelp import sanitize_nfft_2d, sanitize_zpf_2d, dtype_nfft_2d, dtype_zpf_2d, dtype_shift_2d, split_2d_argument
-from .FFT1D import dual1d, rdual1d, _duration, _dual_span
+from .FFT1D import dual1d, rdual1d, _duration, _dual_span, _samples_used
 
 # The names g2ltk.fourier imports from this module: add new public functions here and to that import
 __all__ = ['dual2d', 'rdual2d', 'prepare_signal_for_ft2d', 'ft2d', 'rft2d', 'ift2d', 'riesz2d',
@@ -119,8 +119,10 @@ def prepare_signal_for_ft2d(arr: complexarray2D,
     remove_mean : bool, optional
         Default is True
     nfft : int, 'auto' or (axis0, axis1), optional
-        The size of the FFT: an int, or 'auto' (the next length for which the FFT is fast), for both axes, or a pair
-        (nfft_axis0, nfft_axis1). The default (None) is the shape of the array.
+        The size of the FFT, in samples of the array: an int, or 'auto' (the next length for which the FFT is fast),
+        for both axes, or a pair (nfft_axis0, nfft_axis1). Smaller than the array along an axis, only its first nfft
+        samples along it are transformed; larger, the array is zero-padded to nfft. The default (None) is the shape of
+        the array.
     zpf : int or (int, int), optional
         The zero padding factor: an int for both axes, or a pair (zpf_axis0, zpf_axis1). The default is 1 (no padding).
         An alias is ``zero_pad_factor``.
@@ -131,17 +133,27 @@ def prepare_signal_for_ft2d(arr: complexarray2D,
     Returns
     -------
     np.ndarray
-        The array without its mean and windowed, padded (or truncated) to nfft * zpf points along each axis,
-        and rolled.
+        The first nfft samples of the array along each axis (all of them if nfft is larger), without their mean and
+        windowed, zero-padded to nfft * zpf points along each axis, and rolled.
     """
     fname = 'prepare_signal_for_ft2d'
     customlog.log_trace(f'{fname}: Called with {arr.shape} array, nfft = {nfft}, zpf = {zpf}')
 
     N0, N1 = arr.shape
+    nfft0, nfft1 = sanitize_nfft_2d(nfft, (N0, N1))
+    zpf0, zpf1 = sanitize_zpf_2d(zpf)
+    nfft_final = (nfft0 * zpf0, nfft1 * zpf1)
+
+    # The samples transformed: along each axis, the first nfft ones if nfft is smaller than the array. The mean is
+    # removed, and the window applied, over them (a window over the whole array, then cut, would not be a window)
+    n0_used, n1_used = _samples_used(nfft0, N0), _samples_used(nfft1, N1)
+    customlog.log_debug(f'{fname}: ({N0}, {N1}) -> ({n0_used}, {n1_used}) samples, padded to {nfft_final} '
+                        f'(({nfft0}, {nfft1}) x ({zpf0}, {zpf1}))')
+    arr_used = arr[:n0_used, :n1_used]
 
     # Removing mean
     customlog.log_trace(f'{fname}: Mean removal: {remove_mean}')
-    arr_nozero = arr - np.mean(arr) * remove_mean
+    arr_nozero = arr_used - np.mean(arr_used) * remove_mean
 
     # windowing
     if winstyle is None:
@@ -149,24 +161,16 @@ def prepare_signal_for_ft2d(arr: complexarray2D,
     winstyle = str(winstyle)
     customlog.log_subtrace(f'{fname}: Using windowing | window={window} | style={winstyle}')
     if winstyle == 'outer':
-        arr_windowed = arr_nozero * np.expand_dims(get_window(window, N0), axis=1) \
-                       * np.expand_dims(get_window(window, N1), axis=0)
+        arr_windowed = arr_nozero * np.expand_dims(get_window(window, n0_used), axis=1) \
+                       * np.expand_dims(get_window(window, n1_used), axis=0)
     elif winstyle == 'circular':
-        arr_windowed = arr_nozero * filters.window(window, (N0, N1), warp_kwargs={'order': 3})
+        arr_windowed = arr_nozero * filters.window(window, (n0_used, n1_used), warp_kwargs={'order': 3})
     else:
         raise ValueError(f"{fname}: unrecognized 2d-windowing style {winstyle!r}: use 'outer' or 'circular'.")
 
-    # padding
-    nfft0, nfft1 = sanitize_nfft_2d(nfft, (N0, N1))
-    zpf0, zpf1 = sanitize_zpf_2d(zpf)
-    nfft_final = (nfft0 * zpf0, nfft1 * zpf1)
-
-    customlog.log_debug(f'{fname}: ({N0}, {N1}) -> {nfft_final} (({nfft0}, {nfft1}) x ({zpf0}, {zpf1}))')
-
-    # truncate along the axes where nfft_final is smaller than the signal, zero-pad (at the end) the others
-    arr_cut = arr_windowed[:nfft_final[0], :nfft_final[1]]
-    pad_width = ((0, nfft_final[0] - arr_cut.shape[0]), (0, nfft_final[1] - arr_cut.shape[1]))
-    arr_padded = np.pad(arr_cut, pad_width=pad_width, mode='constant', constant_values=0)
+    # zero padding (at the end) to nfft * zpf along each axis
+    pad_width = ((0, nfft_final[0] - n0_used), (0, nfft_final[1] - n1_used))
+    arr_padded = np.pad(arr_windowed, pad_width=pad_width, mode='constant', constant_values=0)
 
     # second mean removal. It is unorthodox. Is it necessary? most often, not, it is useless
     # arr_padded = arr_padded - np.mean(arr_padded) * remove_mean
@@ -217,8 +221,10 @@ def ft2d(arr: complexarray2D, x: Optional[floatarray1D] = None, y: Optional[floa
     remove_mean : bool, optional
         Default is True
     nfft : int, 'auto' or (axis0, axis1), optional
-        The size of the FFT: an int, or 'auto' (the next length for which the FFT is fast), for both axes, or a pair
-        (nfft_axis0, nfft_axis1). The default (None) is the shape of the array.
+        The size of the FFT, in samples of the array: an int, or 'auto' (the next length for which the FFT is fast),
+        for both axes, or a pair (nfft_axis0, nfft_axis1). Smaller than the array along an axis, only its first nfft
+        samples along it are transformed; larger, the array is zero-padded to nfft. The default (None) is the shape of
+        the array.
     zpf : int or (int, int), optional
         The zero padding factor: an int for both axes, or a pair (zpf_axis0, zpf_axis1). The default is 1 (no padding).
         An alias is ``zero_pad_factor``.
@@ -273,8 +279,10 @@ def rft2d(arr: floatarray2D, x: Optional[floatarray1D] = None, y: Optional[float
     remove_mean : bool, optional
         Default is True
     nfft : int, 'auto' or (axis0, axis1), optional
-        The size of the FFT: an int, or 'auto' (the next length for which the FFT is fast), for both axes, or a pair
-        (nfft_axis0, nfft_axis1). The default (None) is the shape of the array.
+        The size of the FFT, in samples of the array: an int, or 'auto' (the next length for which the FFT is fast),
+        for both axes, or a pair (nfft_axis0, nfft_axis1). Smaller than the array along an axis, only its first nfft
+        samples along it are transformed; larger, the array is zero-padded to nfft. The default (None) is the shape of
+        the array.
     zpf : int or (int, int), optional
         The zero padding factor: an int for both axes, or a pair (zpf_axis0, zpf_axis1). The default is 1 (no padding).
         An alias is ``zero_pad_factor``.
@@ -635,6 +643,12 @@ def window_factor2d(window: str, winstyle: Optional[str] = None, shape: Tuple[in
     raise ValueError(f"window_factor2d: unrecognized 2d-windowing style {winstyle!r}: use 'outer' or 'circular'.")
 
 
+def _samples_used_2d(nfft: dtype_nfft_2d, shape: Tuple[int, int]) -> Tuple[int, int]:
+    """The numbers of samples along each axis of an array of this shape that a transform of size nfft uses."""
+    nfft0, nfft1 = sanitize_nfft_2d(nfft, shape)
+    return _samples_used(nfft0, shape[0]), _samples_used(nfft1, shape[1])
+
+
 @alias_argument('zpf', 'zero_pad_factor')
 def psd2d(z: np.ndarray, x: Optional[np.ndarray] = None, y: Optional[np.ndarray] = None,
           window: str = DEFAULT_WINDOW, winstyle: Optional[str] = None, remove_mean: bool = True,
@@ -660,8 +674,10 @@ def psd2d(z: np.ndarray, x: Optional[np.ndarray] = None, y: Optional[np.ndarray]
     remove_mean : bool, optional
         Default is True
     nfft : int, 'auto' or (axis0, axis1), optional
-        The size of the FFT: an int, or 'auto' (the next length for which the FFT is fast), for both axes, or a pair
-        (nfft_axis0, nfft_axis1). The default (None) is the shape of the array.
+        The size of the FFT, in samples of the array: an int, or 'auto' (the next length for which the FFT is fast),
+        for both axes, or a pair (nfft_axis0, nfft_axis1). Smaller than the array along an axis, only its first nfft
+        samples along it are transformed; larger, the array is zero-padded to nfft. The default (None) is the shape of
+        the array.
     zpf : int or (int, int), optional
         The zero padding factor: an int for both axes, or a pair (zpf_axis0, zpf_axis1). The default is 1 (no padding).
         An alias is ``zero_pad_factor``.
@@ -681,11 +697,13 @@ def psd2d(z: np.ndarray, x: Optional[np.ndarray] = None, y: Optional[np.ndarray]
     # It is the total energy (i.e., during all the sampling time) of the signal at this 2-frequency
     # It is useful in itself for space-time-limited signals (wavelets)
     # if the unit of z(t, x) is [V(s, mm)], then the unit of $ESD(z)$ is [V^2/Hz^2/mm^{-2}(Hz, mm-1)]
-    esd = np.abs(y_ft) ** 2 * window_factor2d(window, winstyle=winstyle, shape=z.shape)
+    # (the window and the durations are those of the samples transformed: the first nfft ones, if nfft is smaller)
+    n0_used, n1_used = _samples_used_2d(nfft, z.shape)
+    esd = np.abs(y_ft) ** 2 * window_factor2d(window, winstyle=winstyle, shape=(n0_used, n1_used))
     ### Step 3 : compute the PSD (Power Spectral Density)
     # Assuming that the signal is 2-D periodic, then PSD = ESD / (duration_1.duration_2)
     # Thus if the unit of z(t, x) is [V(s, mm)], then the unit of PSD(z)$ is [V^2/Hz/mm^{-1}(Hz, mm-1)]
-    return esd / _duration(z.shape[1], x) / _duration(z.shape[0], y)
+    return esd / _duration(n1_used, x) / _duration(n0_used, y)
 
 
 @alias_argument('zpf', 'zero_pad_factor')
@@ -715,8 +733,10 @@ def rpsd2d(z: np.ndarray, x: Optional[np.ndarray] = None, y: Optional[np.ndarray
     remove_mean : bool, optional
         Default is True
     nfft : int, 'auto' or (axis0, axis1), optional
-        The size of the FFT: an int, or 'auto' (the next length for which the FFT is fast), for both axes, or a pair
-        (nfft_axis0, nfft_axis1). The default (None) is the shape of the array.
+        The size of the FFT, in samples of the array: an int, or 'auto' (the next length for which the FFT is fast),
+        for both axes, or a pair (nfft_axis0, nfft_axis1). Smaller than the array along an axis, only its first nfft
+        samples along it are transformed; larger, the array is zero-padded to nfft. The default (None) is the shape of
+        the array.
     zpf : int or (int, int), optional
         The zero padding factor: an int for both axes, or a pair (zpf_axis0, zpf_axis1). The default is 1 (no padding).
         An alias is ``zero_pad_factor``.
@@ -736,13 +756,15 @@ def rpsd2d(z: np.ndarray, x: Optional[np.ndarray] = None, y: Optional[np.ndarray
     # It is the total energy (i.e., during all the sampling time) of the signal at this 2-frequency
     # It is useful in itself for space-time-limited signals (wavelets)
     # if the unit of z(t, x) is [V(s, mm)], then the unit of $ESD(z)$ is [V^2/Hz^2/mm^{-2}(Hz, mm-1)]
-    esd = np.abs(y_ft) ** 2 * window_factor2d(window, winstyle=winstyle, shape=z.shape)
+    # (the window and the durations are those of the samples transformed: the first nfft ones, if nfft is smaller)
+    n0_used, n1_used = _samples_used_2d(nfft, z.shape)
+    esd = np.abs(y_ft) ** 2 * window_factor2d(window, winstyle=winstyle, shape=(n0_used, n1_used))
     n1 = sanitize_nfft_2d(nfft, z.shape)[1] * sanitize_zpf_2d(zpf)[1]
     esd[:, 1:esd.shape[1] - (1 - n1 % 2)] *= 2  # x 2 because of rfft which truncates the spectrum (except the 0 harmonic, and last depending on the parity)
     ### Step 3 : compute the PSD (Power Spectral Density)
     # Assuming that the signal is 2-D periodic, then PSD = ESD / (duration_1.duration_2)
     # Thus if the unit of z(t, x) is [V(s, mm)], then the unit of PSD(z)$ is [V^2/Hz/mm^{-1}(Hz, mm-1)]
-    return esd / _duration(z.shape[1], x) / _duration(z.shape[0], y)
+    return esd / _duration(n1_used, x) / _duration(n0_used, y)
 
 
 ### 2D peak finding (life is pain)

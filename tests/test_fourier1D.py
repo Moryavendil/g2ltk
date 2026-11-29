@@ -249,3 +249,30 @@ def test_peak_depth_is_in_decibels_of_the_psd(depth_dB):
     assert after == pytest.approx(expected, abs=1e-3)
     vicinity = ft.peak_vicinity1d(0., psd, peak_depth_dB=depth_dB, x=f)
     assert f[vicinity].min() == pytest.approx(-expected, abs=1e-3) and f[vicinity].max() == pytest.approx(expected, abs=1e-3)
+
+
+### NFFT SMALLER THAN THE SIGNAL: its first nfft samples are transformed
+
+def signal_with_a_mean(n=1000):
+    t = np.arange(n) * 0.01
+    return t, 2. + np.sin(2 * np.pi * 7.3 * t) + 0.3 * np.random.default_rng(0).normal(size=n)
+
+
+@pytest.mark.parametrize('function', [ft.ft1d, ft.rft1d, ft.psd1d, ft.rpsd1d])
+@pytest.mark.parametrize('window', ['boxcar', 'hann'])
+@pytest.mark.parametrize('zpf', [1, 4])
+def test_nfft_smaller_than_the_signal_transforms_its_first_samples(function, window, zpf):
+    # the window, the mean removed and the normalization are those of these samples (whatever the zero padding)
+    t, sig = signal_with_a_mean()
+    np.testing.assert_allclose(function(sig, t, window=window, nfft=500, zpf=zpf),
+                               function(sig[:500], t[:500], window=window, zpf=zpf))
+
+
+@pytest.mark.parametrize('nfft, zpf, window', [(None, 1, 'boxcar'), (500, 1, 'boxcar'), (500, 4, 'boxcar'),
+                                               (500, 1, 'hann'), (2000, 1, 'boxcar')])
+def test_psd_has_the_power_of_the_signal_whatever_nfft(nfft, zpf, window):
+    # a sine of amplitude 1 has a mean power of 1/2 (Parseval): the PSD with nfft = 500 was half of it
+    t = np.arange(1000) * 0.01
+    sig = np.sin(2 * np.pi * 7.3 * t)
+    f = ft.rdual1d(t, nfft=nfft, zpf=zpf)
+    assert np.sum(ft.rpsd1d(sig, t, window=window, nfft=nfft, zpf=zpf)) * ft.step(f) == pytest.approx(0.5, rel=1e-2)

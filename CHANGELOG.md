@@ -254,3 +254,9 @@ stay under it): programs and packages using g2ltk can have any license.
   are read with any codec that OpenCV reads, and avi videos are read (see Added). `save_frames_to_video` writes the
   frames in grayscale, instead of in color with three equal channels: they came back in color from the mp4 videos
   (warned about), whose codec subsamples the colors, and the lossless mkv videos are a third smaller.
+- The Fourier transforms and the PSDs with `nfft` smaller than the signal (`ft1d`, `rft1d`, `psd1d`, `rpsd1d`, `ft2d`,
+  `rft2d`, `psd2d`, `rpsd2d`, and `ft`, `rft`, `psd` and `rpsd`): the window was computed over the whole signal and
+  then cut (half a Hann window, for nfft half the length of the signal), the mean removed was that of the whole signal,
+  the PSD was divided by the duration of the whole signal (it was nfft / N times too small), and `nfft` was ignored
+  when `nfft * zpf` was at least the length of the signal (the whole signal was transformed). The first `nfft` samples
+  of the signal are transformed, as if it had only them.

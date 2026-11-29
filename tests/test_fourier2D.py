@@ -956,3 +956,25 @@ def test_peak_contour2d_depth_is_in_decibels_of_the_psd(depth_dB):
     contours = ft.peak_contour2d(0., 0., psd, depth_dB, x=x, y=y, peak_max_area=np.inf)
     assert len(contours) == 1
     assert contours[0].area == pytest.approx(np.pi * radius2, rel=1e-2)
+
+
+### NFFT SMALLER THAN THE ARRAY: its first nfft samples along each axis are transformed
+
+@pytest.mark.parametrize('function', [ft.ft2d, ft.rft2d, ft.psd2d, ft.rpsd2d])
+@pytest.mark.parametrize('window', ['boxcar', 'hann'])
+@pytest.mark.parametrize('zpf', [1, 2])
+def test_nfft_smaller_than_the_array_transforms_its_first_samples(function, window, zpf):
+    z = 2. + np.random.default_rng(1).normal(size=(64, 80))
+    np.testing.assert_allclose(function(z, window=window, nfft=(32, 40), zpf=zpf),
+                               function(z[:32, :40], window=window, zpf=zpf))
+    # along one axis only
+    np.testing.assert_allclose(function(z, window=window, nfft=(64, 50), zpf=zpf),
+                               function(z[:, :50], window=window, zpf=zpf))
+
+
+def test_psd2d_has_the_power_of_the_array_whatever_nfft():
+    # white noise of variance 1: the PSD with nfft = (32, 40) was 4 times too small
+    z = np.random.default_rng(1).normal(size=(64, 80))
+    for nfft in [None, (32, 40), (64, 40), (128, 160)]:
+        psd = ft.psd2d(z, nfft=nfft)
+        assert np.mean(psd) == pytest.approx(1., rel=0.05)
